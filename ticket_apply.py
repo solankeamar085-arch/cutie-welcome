@@ -408,6 +408,17 @@ class TicketOpenView(discord.ui.View):
                     log.exception("Could not clean up channel after ticket database failure")
                 await i.followup.send("CUTIE created a channel but couldn't save its ticket record. Cleanup was attempted; please check the channel list and host database/logs before trying again 🌷",ephemeral=True)
                 return
+            except discord.HTTPException:
+                log.exception("Could not rename ticket channel after database insert")
+                try:
+                    with connect() as con:
+                        con.execute("DELETE FROM cutie_tickets WHERE channel_id=? AND status='open'",(ch.id,))
+                        con.commit()
+                except sqlite3.Error: log.exception("Could not roll back ticket DB record after channel rename failure")
+                try: await ch.delete(reason="CUTIE ticket rename failed cleanup")
+                except discord.HTTPException: log.exception("Could not clean up ticket channel after rename failure")
+                await i.followup.send("CUTIE couldn't finish naming your ticket channel; cleanup was attempted. Please try again or contact staff 🌷",ephemeral=True)
+                return
             try:
                 await ch.send(embed=embed("🎫 Support Ticket",f"Hi {i.user.mention}! Describe your issue here and our staff will help.\n\n"
                     f"Support role: {sr.mention if sr else 'Not configured'}\nUse Claim or Close & Transcript below.",color=PURPLE),
@@ -561,6 +572,10 @@ class ApplicationModal(discord.ui.Modal):
     async def on_submit(self,i):
         cfg=config(self.gid); ch=i.guild.get_channel(cfg.get('apply_review_channel')) if cfg.get('apply_review_channel') else None
         if not isinstance(ch,discord.TextChannel): return await i.response.send_message('Application review channel is not configured 🌷',ephemeral=True)
+        staff_role=i.guild.get_role(cfg.get('apply_staff_role')) if cfg.get('apply_staff_role') else None
+        if not staff_role: return await i.response.send_message('Application review staff role is not configured. Please contact a server admin 🌷',ephemeral=True)
+        if not i.guild.me or not i.guild.me.guild_permissions.manage_channels:
+            return await i.response.send_message('CUTIE needs Manage Channels permission to create private application channels 💗',ephemeral=True)
         application_embed=embed('📝 New Team Application',f'Applicant: {i.user.mention} (ID {i.user.id})\\nSubmitted {datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}',color=PURPLE)
         for n,field in enumerate(self.fields,1):
             question=(cfg.get(f'question_{n}') or QUESTIONS[n-1])[:256]
@@ -582,8 +597,21 @@ class ApplicationModal(discord.ui.Modal):
                     con.execute('INSERT INTO cutie_applications(guild_id,applicant_id,review_channel_id,review_message_id,created_at) VALUES(?,?,?,?,?)',(i.guild_id,i.user.id,application_channel.id,msg.id,datetime.now(timezone.utc).isoformat()))
                     con.commit()
                     app_row=con.execute('SELECT application_id FROM cutie_applications WHERE review_message_id=?',(msg.id,)).fetchone()
-                await application_channel.edit(name=numbered_channel_name('Apply',app_row['application_id']),reason='Set sequential application channel name')
-                await ch.send(embed=embed('📝 New Application Received',f'Applicant: {i.user.mention}\\nPrivate review channel: {application_channel.mention}',color=PURPLE),allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
+                try:
+                    await application_channel.edit(name=numbered_channel_name('Apply',app_row['application_id']),reason='Set sequential application channel name')
+                except discord.HTTPException:
+                    log.exception('Could not rename application channel after DB insert')
+                    with connect() as con:
+                        con.execute("DELETE FROM cutie_applications WHERE review_message_id=? AND status='pending'",(msg.id,))
+                        con.commit()
+                    try: await application_channel.delete(reason='CUTIE application rename failed cleanup')
+                    except discord.HTTPException: log.exception('Could not clean up application channel after rename failure')
+                    await i.followup.send('CUTIE could not finish naming your application channel; cleanup was attempted. Please try again 🌷',ephemeral=True)
+                    return
+                try:
+                    await ch.send(embed=embed('📝 New Application Received',f'Applicant: {i.user.mention}\\nPrivate review channel: {application_channel.mention}',color=PURPLE),allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
+                except discord.HTTPException:
+                    log.exception('Application submitted but staff review-channel notification failed')
             except sqlite3.IntegrityError:
                 try: await application_channel.delete(reason='CUTIE duplicate application cleanup')
                 except discord.HTTPException: log.exception('Could not clean up duplicate application channel')

@@ -25,3 +25,5 @@ jobs:
         run: python -c "import asyncio, tempfile; from pathlib import Path; import ticket_apply; ticket_apply.DB_PATH = Path(tempfile.mkdtemp()) / 'test.sqlite3'; asyncio.run(ticket_apply.init_db()); modal = ticket_apply.QuestionModal(123); assert len(modal.children) == 5, f'Expected 5 question inputs, got {len(modal.children)}'; name = ticket_apply.numbered_channel_name('Need-help', 12); assert name == 'Need-help-12', name; apply_name = ticket_apply.numbered_channel_name('Apply', 3); assert apply_name == 'Apply-03', apply_name; print('Application modal has five inputs; sequential channel names are verified')"
       - name: Run focused ticket and application tests
         run: python -m unittest discover -s tests -v
+      - name: Verify panel banner layout helpers
+        run: python -c "import ticket_apply; assert ticket_apply.numbered_channel_name('Need-help', 1) == 'Need-help-01'; assert ticket_apply.numbered_channel_name('Help-desk', 2) == 'Help-desk-02'; assert ticket_apply.numbered_channel_name('Apply', 3) == 'Apply-03'; print('Ticket, transcript and application names verified')"

@@ -410,10 +410,12 @@ class TicketOpenView(discord.ui.View):
                 category=cat if isinstance(cat,discord.CategoryChannel) else None,overwrites=overwrites,reason="CUTIE support ticket")
             try:
                 with connect() as con:
-                    con.execute("INSERT INTO cutie_tickets(guild_id,channel_id,opener_id,created_at) VALUES(?,?,?,?)",(i.guild_id,ch.id,i.user.id,datetime.now(timezone.utc).isoformat()))
+                    con.execute("BEGIN IMMEDIATE")
+                    number=con.execute("SELECT COALESCE(MAX(ticket_number),0)+1 FROM cutie_tickets WHERE guild_id=?",(i.guild_id,)).fetchone()[0]
+                    con.execute("INSERT INTO cutie_tickets(guild_id,ticket_number,channel_id,opener_id,created_at) VALUES(?,?,?,?,?)",(i.guild_id,number,ch.id,i.user.id,datetime.now(timezone.utc).isoformat()))
                     con.commit()
-                    ticket_row=con.execute("SELECT ticket_id FROM cutie_tickets WHERE channel_id=?",(ch.id,)).fetchone()
-                await ch.edit(name=numbered_channel_name("Need-help",ticket_row["ticket_id"]),reason="Set sequential CUTIE ticket channel name")
+                    ticket_row=con.execute("SELECT ticket_id,ticket_number FROM cutie_tickets WHERE channel_id=?",(ch.id,)).fetchone()
+                await ch.edit(name=numbered_channel_name("Need-help",ticket_row["ticket_number"]),reason="Set per-server sequential CUTIE ticket channel name")
             except sqlite3.IntegrityError:
                 # Another click may have created a ticket after our initial lookup.
                 try:
@@ -541,7 +543,7 @@ class TicketControls(discord.ui.View):
             if staff_role: log_overwrites[staff_role]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
             if manager_role: log_overwrites[manager_role]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
             category=i.guild.get_channel(cfg.get('ticket_category')) if cfg.get('ticket_category') else None
-            log_channel=await i.guild.create_text_channel(numbered_channel_name('Help-desk',row['ticket_id']),category=category if isinstance(category,discord.CategoryChannel) else None,overwrites=log_overwrites,reason='CUTIE ticket transcript log')
+            log_channel=await i.guild.create_text_channel(numbered_channel_name('Help-desk',row['ticket_number']),category=category if isinstance(category,discord.CategoryChannel) else None,overwrites=log_overwrites,reason='CUTIE ticket transcript log')
             await log_channel.send(embed=embed('📜 Ticket Transcript',f"Ticket #{row['ticket_id']} • Closed by {i.user.mention}"),file=discord.File(io.BytesIO(payload),filename=f"ticket-{row['ticket_id']}.txt"))
             transcript_sent=True
         except discord.HTTPException: log.exception('Help-desk transcript channel creation/delivery failed')
@@ -623,11 +625,13 @@ class ApplicationModal(discord.ui.Modal):
             msg=await application_channel.send(embed=application_embed,view=ReviewView(),allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
             try:
                 with connect() as con:
-                    con.execute('INSERT INTO cutie_applications(guild_id,applicant_id,review_channel_id,review_message_id,created_at) VALUES(?,?,?,?,?)',(i.guild_id,i.user.id,application_channel.id,msg.id,datetime.now(timezone.utc).isoformat()))
+                    con.execute("BEGIN IMMEDIATE")
+                    number=con.execute("SELECT COALESCE(MAX(application_number),0)+1 FROM cutie_applications WHERE guild_id=?",(i.guild_id,)).fetchone()[0]
+                    con.execute('INSERT INTO cutie_applications(guild_id,application_number,applicant_id,review_channel_id,review_message_id,created_at) VALUES(?,?,?,?,?,?)',(i.guild_id,number,i.user.id,application_channel.id,msg.id,datetime.now(timezone.utc).isoformat()))
                     con.commit()
-                    app_row=con.execute('SELECT application_id FROM cutie_applications WHERE review_message_id=?',(msg.id,)).fetchone()
+                    app_row=con.execute('SELECT application_id,application_number FROM cutie_applications WHERE review_message_id=?',(msg.id,)).fetchone()
                 try:
-                    await application_channel.edit(name=numbered_channel_name('Apply',app_row['application_id']),reason='Set sequential application channel name')
+                    await application_channel.edit(name=numbered_channel_name('Apply',app_row['application_number']),reason='Set per-server sequential application channel name')
                 except discord.HTTPException:
                     log.exception('Could not rename application channel after DB insert')
                     with connect() as con:

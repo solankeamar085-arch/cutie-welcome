@@ -115,7 +115,7 @@ class RoleReactHome(discord.ui.View):
         with db_session() as db:
             row = db.execute("SELECT role_id FROM role_react_manager_roles WHERE guild_id=?", (self.guild_id,)).fetchone()
         current = i.guild.get_role(row["role_id"]) if row and i.guild else None
-        description = f"**Current Manager Role:** {current.mention if current else 'Not configured'}\\n\\nChoose a server role below to grant access to CUTIE Role Setup. Only Manage Server admins can change this permission.\\nChanges save automatically 💗"
+        description = f"**Current Manager Role:** {current.mention if current else 'Not configured'}\n\nChoose a server role below to grant access to CUTIE Role Setup. Only Manage Server admins can change this permission.\nChanges save automatically 💗"
         await i.response.send_message(embed=role_embed("🔐 CUTIE • Role Permission Studio", description),
             view=RolePermissionStudio(self.guild_id), ephemeral=True)
 
@@ -142,7 +142,7 @@ class RolePermissionStudio(discord.ui.View):
             return
         with db_session() as db:
             db.execute("DELETE FROM role_react_manager_roles WHERE guild_id=?", (self.guild_id,))
-        embed = role_embed("✨ Permission Updated • Success!", "Manager role cleared successfully.\\nManage Server admins still have access 💗")
+        embed = role_embed("✨ Permission Updated • Success!", "Manager role cleared successfully.\nManage Server admins still have access 💗")
         await i.response.edit_message(embed=embed, view=RolePermissionStudio(self.guild_id))
 
 
@@ -159,7 +159,7 @@ class RolePermissionSelect(discord.ui.RoleSelect):
         with db_session() as db:
             db.execute("INSERT INTO role_react_manager_roles(guild_id,role_id,configured_by) VALUES(?,?,?) ON CONFLICT(guild_id) DO UPDATE SET role_id=excluded.role_id, configured_by=excluded.configured_by",
                 (i.guild_id, role.id, i.user.id))
-        embed = role_embed("✨ Permission Updated • Success!", f"**Role React Manager is now set!**\\n{role.mention} can open /role-setup and manage Button + Reaction panels.\\nOnly one manager role is active per server.\\nChanges saved successfully 💗")
+        embed = role_embed("✨ Permission Updated • Success!", f"**Role React Manager is now set!**\n{role.mention} can open /role-setup and manage Button + Reaction panels.\nOnly one manager role is active per server.\nChanges saved successfully 💗")
         await i.response.edit_message(embed=embed, view=RolePermissionStudio(i.guild_id))
 
 
@@ -170,7 +170,7 @@ class PanelManagerView(discord.ui.View):
         self.add_item(PanelManagerSelect(options))
     async def interaction_check(self, i):
         if i.guild_id != self.guild_id or not has_role_react_access(i):
-            await i.response.send_message("Role React Manager role or Role React Manager role or Manage Server permission is needed 💗", ephemeral=True)
+            await i.response.send_message("Role React Manager role or Manage Server permission is needed 💗", ephemeral=True)
             return False
         return True
 

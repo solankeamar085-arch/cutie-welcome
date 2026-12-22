@@ -46,6 +46,8 @@ async def init_role_db():
             guild_id INTEGER NOT NULL, channel_id INTEGER NOT NULL, message_id INTEGER NOT NULL,
             emoji TEXT NOT NULL, role_id INTEGER NOT NULL,
             PRIMARY KEY(channel_id, message_id, emoji))""")
+        db.execute("""CREATE TABLE IF NOT EXISTS role_react_manager_roles (
+            guild_id INTEGER PRIMARY KEY, role_id INTEGER NOT NULL, configured_by INTEGER NOT NULL)""")
 
 
 def role_embed(title="🎀 CUTIE • Role React Studio", description=None):
@@ -58,6 +60,16 @@ def role_embed(title="🎀 CUTIE • Role React Studio", description=None):
 
 def admin_check(i):
     return i.guild_id is not None and i.user.guild_permissions.manage_guild
+
+
+def has_role_react_access(i):
+    if i.guild_id is None:
+        return False
+    if i.user.guild_permissions.manage_guild:
+        return True
+    with db_session() as db:
+        row = db.execute("SELECT role_id FROM role_react_manager_roles WHERE guild_id=?", (i.guild_id,)).fetchone()
+    return bool(row and any(role.id == row["role_id"] for role in getattr(i.user, "roles", [])))
 
 
 class RoleReactHome(discord.ui.View):

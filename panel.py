@@ -40,12 +40,12 @@ def setup_embed(guild: discord.Guild, settings: dict) -> discord.Embed:
     embed.add_field(
         name="🏷️ Message tags • use in your text",
         value=(
-            "**Member**\\n"
-            "`{user}` · `{mention}` = mention  |  `{username}` · `{display_name}` · `{member}` = name\\n"
-            "`{member_id}` = ID  |  `{joined_at}` = server join date\\n\\n"
-            "**Server**\\n"
-            "`{server}` · `{server_name}` = server name  |  `{count}` · `{member_count}` = member total\\n"
-            "`{created_at}` · `{account_created}` = account creation date  |  `{server_created}` = server creation date\\n"
+            "**Member**\n"
+            "`{user}` · `{mention}` = mention  |  `{username}` · `{display_name}` · `{member}` = name\n"
+            "`{member_id}` = ID  |  `{joined_at}` = server join date\n\n"
+            "**Server**\n"
+            "`{server}` · `{server_name}` = server name  |  `{count}` · `{member_count}` = member total\n"
+            "`{created_at}` · `{account_created}` = account creation date  |  `{server_created}` = server creation date\n"
             "*Use these exact tags in Edit card text; CUTIE fills them automatically 💗*"
         ),
         inline=False,
@@ -153,9 +153,9 @@ class WelcomePanel(discord.ui.View):
     async def banner_upload(self, interaction: discord.Interaction, button: discord.ui.Button):
         embed = discord.Embed(
             title="🖼️ Welcome banner",
-            description=("Add a custom image to make your welcome card extra cute! 💗\\n\\n"
-                        "**Upload:** run `/welcome_image` and attach a PNG, JPG, JPEG, WEBP, or GIF (max 8 MB).\\n"
-                        "**Remove:** tap the `Remove banner` button below.\\n\\n"
+            description=("Add a custom image to make your welcome card extra cute! 💗\n\n"
+                        "**Upload:** run `/welcome_image` and attach a PNG, JPG, JPEG, WEBP, or GIF (max 8 MB).\n"
+                        "**Remove:** tap the `Remove banner` button below.\n\n"
                         "Image links aren't accepted; upload the actual image file."),
             color=discord.Color(0xF4A7C7),
         )

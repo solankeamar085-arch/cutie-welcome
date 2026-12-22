@@ -17,7 +17,7 @@ jobs:
           python-version: "3.12"
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
-      - name: Compile Python files
-        run: python -m compileall -q bot.py panel.py database.py welcome.py config.py role_react.py
-      - name: Import modules without starting bot
-        run: python -c "import config, database, welcome, panel, role_react; print('CUTIE modules imported successfully')"
+      - name: Compile every Python module
+        run: python -m compileall -q .
+      - name: Import bot modules without starting the bot
+        run: python -c "import config, database, welcome, panel, role_react, ticket_apply; print('CUTIE modules imported successfully')"

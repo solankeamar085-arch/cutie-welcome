@@ -8,6 +8,7 @@ from config import TOKEN
 from database import get_settings, init_db
 from panel import HomePanel, home_embed, ColorStudioPanel
 import role_react
+import ticket_apply
 
 from welcome import build_welcome, format_message
 
@@ -25,6 +26,7 @@ class CutieBot(commands.Bot):
     async def setup_hook(self):
         await init_db()
         await role_react.setup(self)
+        await ticket_apply.setup(self)
         synced = await self.tree.sync()
         log.info("Synced %d application commands.", len(synced))
 

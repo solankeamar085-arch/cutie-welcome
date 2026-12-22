@@ -233,6 +233,10 @@ class RolePanelBuilder(discord.ui.View):
         items = [(r.id, r.name[:80], ROLE_EMOJIS[n]) for n, r in enumerate(valid)]
         embed = discord.Embed(title=self.title, description=self.description or "Choose your roles below 💗", color=discord.Color(ACCENT))
         embed.set_footer(text="Choose what feels like you • CUTIE 🎀")
+        log.info(
+            "Role panel publish started: guild=%s channel=%s type=%s creator=%s roles=%s",
+            guild.id, self.channel.id, self.panel_type, i.user.id, len(items),
+        )
         await i.response.defer(ephemeral=True, thinking=True)
         try:
             if self.panel_type == "button":
@@ -241,8 +245,39 @@ class RolePanelBuilder(discord.ui.View):
                 msg = await self.channel.send(embed=embed)
                 for _, _, emoji in items:
                     await msg.add_reaction(emoji)
-        except discord.HTTPException:
-            return await i.followup.send("Could not publish the panel. Check channel permissions and try again 🌷", ephemeral=True)
+        except discord.Forbidden:
+            log.exception(
+                "Discord denied role panel publish: guild=%s channel=%s type=%s",
+                guild.id, self.channel.id, self.panel_type,
+            )
+            return await i.followup.send(
+                "CUTIE couldn't send or add reactions in that channel. Check View Channel, Send Messages, "
+                "Embed Links, and for React Studio, Add Reactions permissions 💗",
+                ephemeral=True,
+            )
+        except discord.NotFound:
+            log.exception(
+                "Role panel publish target not found: guild=%s channel=%s type=%s",
+                guild.id, self.channel.id, self.panel_type,
+            )
+            return await i.followup.send(
+                "That publish channel couldn't be found by Discord. Please select a valid text channel and try again 🌷",
+                ephemeral=True,
+            )
+        except discord.HTTPException as exc:
+            log.exception(
+                "Discord HTTP error while publishing role panel: guild=%s channel=%s type=%s status=%s code=%s",
+                guild.id, self.channel.id, self.panel_type, exc.status, exc.code,
+            )
+            return await i.followup.send(
+                f"Discord rejected the panel publish request (HTTP {exc.status}, code {exc.code}). "
+                "The full error is recorded in CUTIE's hosting console; please check it and try again 🌷",
+                ephemeral=True,
+            )
+        log.info(
+            "Role panel message published: guild=%s channel=%s type=%s message=%s",
+            guild.id, self.channel.id, self.panel_type, msg.id,
+        )
         try:
             with db_session() as db:
                 cur = db.execute("INSERT INTO role_panels(guild_id,panel_type,channel_id,message_id,title,description,created_by) VALUES(?,?,?,?,?,?,?)",

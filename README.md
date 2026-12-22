@@ -19,6 +19,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 - Tickets create private `Need-help-NN` channels with opener, bot, configured Ticket Support staff and Ticket Manager role access; one open ticket per member/server (database-enforced even for simultaneous clicks); staff Claim; Close & Transcript action; creates a private `Help-desk-NN` transcript channel with the matching per-server ticket number and also archives to the configured transcript channel when set; text transcript includes up to 500 recent messages; opener access is hidden on close while staff retain channel access
 - Apply Studio: wide banner above description and Apply Now button; private five-question application modal, configurable questions, each submission gets private per-server sequential `Apply-NN` channel with staff review embed and Accept/Reject actions; configured review channel receives a notification, applicant gets DM result; database index prevents duplicate pending applications
 - Separate Ticket Manager and Apply Manager roles; separate Ticket Support and Apply Review staff roles; Manage Server permission is the admin override
+- Ticket/Apply panel banner can be set by optional `TICKET_PANEL_BANNER` / `APPLY_PANEL_BANNER` environment variables (direct HTTP(S) image URLs). The URL banner takes priority and is sent as a separate image-only message above the description and button; if unset/invalid, the saved upload thumbnail is used instead.
 - `/ticket thumbnail panel:image` — upload a ticket or apply panel image attachment (PNG/JPG/JPEG/WEBP/GIF, up to 8 MB); image is saved to host data storage, not a temporary Discord attachment URL; republish the panel to show the updated thumbnail
 - SQLite settings, ticket records and application statuses persist across bot restarts
 - Safe mention defaults; token is loaded from a private environment variable or local `.env`
@@ -42,7 +43,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 5. Press **Publish Ticket Panel**. Members use Create Ticket; CUTIE needs Manage Channels, View Channels, Send Messages, Embed Links and Read Message History permissions, plus access to the chosen category. Ticket Manager role is also granted private channel visibility automatically.
 6. Open **Apply Role Studio** and select the application review staff role.
 7. Open **Apply Studio**, select public panel and review channels, use **Edit Questions**, then **Publish Apply Panel**.
-8. Upload an image with `/ticket thumbnail`, choose Ticket or Apply and attach the image. Republish the corresponding panel to apply it.
+8. Optional: set `TICKET_PANEL_BANNER` and/or `APPLY_PANEL_BANNER` in the host Environment Variables to direct HTTP(S) image URLs, then restart CUTIE and republish the relevant panel. These env banners take priority over saved uploads. Or upload an image with `/ticket thumbnail`, choose Ticket or Apply and attach it; republish to apply the image.
 9. Review staff use Accept/Reject on the private review-channel application embed. The applicant receives a result DM when possible.
 
 ## Repository structure
@@ -57,6 +58,17 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 - `requirements.txt` — Python dependencies
 - `.env.example` — safe example environment configuration
 - `.gitignore` — excludes secrets and local data
+
+## Optional Ticket & Apply panel banner environment variables
+
+Set either or both in the host's private Environment Variables panel (or local `.env`):
+
+```env
+TICKET_PANEL_BANNER=https://your-image-host.example/ticket-banner.png
+APPLY_PANEL_BANNER=https://your-image-host.example/apply-banner.png
+```
+
+Use a direct publicly reachable HTTP(S) image URL, not a webpage link. Leave a variable blank to use the image saved with `/ticket thumbnail` instead. Environment banners are sent as a banner-only message first; the title/description embed and panel button are sent underneath. Restart CUTIE and re-publish the panel after changing a variable. Do not put secrets in these variables.
 
 ## Discord setup
 

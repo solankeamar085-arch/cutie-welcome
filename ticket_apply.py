@@ -183,7 +183,7 @@ def panel_embed_and_file(title, description, image_path=None, color=PINK):
         path = Path(image_path)
         if path.is_file():
             filename = path.name
-            e.set_image(url=f'attachment://{filename}')
+            e.set_thumbnail(url=f'attachment://{filename}')
             file = discord.File(path, filename=filename)
     return e, file
 
@@ -271,15 +271,12 @@ class TicketStudio(Studio):
         if not env_banner and cfg.get("ticket_thumbnail") and not perms.attach_files:
             return await i.response.send_message("CUTIE also needs Attach Files to publish the saved thumbnail 💗",ephemeral=True)
         panel_embed, panel_file = panel_embed_and_file(cfg["ticket_title"], cfg["ticket_description"], None if env_banner else cfg.get("ticket_thumbnail"))
+        if env_banner:
+            panel_embed.set_thumbnail(url=env_banner)
         panel_embed.set_footer(text="CUTIE Support • Private tickets • Staff will assist you")
         try:
-            # Discord embeds place images after descriptions; send the banner first, then the text panel.
-            if env_banner:
-                await ch.send(embed=panel_banner_embed(env_banner))
-            elif panel_file:
-                panel_embed.set_image(url=None)
-                await ch.send(file=panel_file)
-            await ch.send(embed=panel_embed, view=TicketOpenView())
+            # Publish one compact embed: thumbnail beside the panel text, with button below.
+            await ch.send(embed=panel_embed, file=panel_file, view=TicketOpenView())
         except discord.HTTPException:
             log.exception("Ticket panel publish failed"); return await i.response.send_message("Publish failed. Check bot channel permissions and host logs 💗",ephemeral=True)
         await i.response.send_message(f"Ticket panel published in {ch.mention} 🎫",ephemeral=True)
@@ -313,17 +310,14 @@ class ApplyStudio(Studio):
         if not env_banner and cfg.get("apply_thumbnail") and not panel_perms.attach_files:
             return await i.response.send_message("CUTIE also needs Attach Files to publish the saved thumbnail 💗",ephemeral=True)
         panel_embed, panel_file = panel_embed_and_file(cfg["apply_title"], cfg["apply_description"], None if env_banner else cfg.get("apply_thumbnail"), PURPLE)
+        if env_banner:
+            panel_embed.set_thumbnail(url=env_banner)
         panel_embed.set_footer(text="CUTIE Team Applications • Staff will review your submission")
         try:
-            # Match the ticket panel: banner image first, then description + Apply Now button.
-            if env_banner:
-                await ch.send(embed=panel_banner_embed(env_banner, PURPLE))
-            elif panel_file:
-                panel_embed.set_image(url=None)
-                await ch.send(file=panel_file)
-            await ch.send(embed=panel_embed, view=ApplyOpenView())
+            # Publish one compact embed: thumbnail beside the panel text, with button below.
+            await ch.send(embed=panel_embed, file=panel_file, view=ApplyOpenView())
         except discord.HTTPException:
-            log.exception("Apply panel publish failed"); return await i.response.send_message("Publish failed. Check bot channel permissions and host logs 💗",ephemeral=True)
+            log.exception("Apply panel publish failed"); return await i.response.send_message("Publish failed. Check bot permissions and host logs 💗",ephemeral=True)
         await i.response.send_message(f"Apply panel published in {ch.mention} 📝",ephemeral=True)
 
 

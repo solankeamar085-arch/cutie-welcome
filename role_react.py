@@ -209,6 +209,10 @@ class RolePanelBuilder(discord.ui.View):
         if not isinstance(self.channel, discord.TextChannel):
             return await i.response.send_message("Choose a text channel for the role panel 💗", ephemeral=True)
         me = guild.me
+        if me is None:
+            return await i.response.send_message("CUTIE could not verify its server role. Please try again after the bot reconnects 💗", ephemeral=True)
+        if not me.guild_permissions.manage_roles:
+            return await i.response.send_message("CUTIE needs the Manage Roles permission to publish role panels 💗", ephemeral=True)
         valid = [r for r in self.roles if not r.is_default() and not r.managed and r < me.top_role]
         if not valid:
             return await i.response.send_message("None of the selected roles can be managed by CUTIE. Move CUTIE's bot role above them and try again 💗", ephemeral=True)
@@ -270,7 +274,7 @@ class ButtonRole(discord.ui.Button):
         role = i.guild.get_role(self.role_id) if i.guild else None
         if role is None:
             return await i.response.send_message("This role is no longer available. Please contact a server admin 🌷", ephemeral=True)
-        if role.is_default() or role.managed or role >= i.guild.me.top_role:
+        me = i.guild.me\n        if me is None or not me.guild_permissions.manage_roles:\n            return await i.response.send_message("CUTIE needs the Manage Roles permission to assign roles 💗", ephemeral=True)\n        if role.is_default() or role.managed or role >= me.top_role:
             return await i.response.send_message("CUTIE can't manage this role. Move the bot role above it in Server Settings 💗", ephemeral=True)
         try:
             if role in i.user.roles:

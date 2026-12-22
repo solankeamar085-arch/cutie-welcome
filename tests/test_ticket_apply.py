@@ -138,6 +138,26 @@ class TicketApplyTests(unittest.TestCase):
         self.assertIn("📍 Ticket public panel channel", placeholders)
         self.assertIn("📜 Transcript log channel", placeholders)
 
+    def test_control_center_exposes_all_studios_and_refresh(self):
+        panel = ticket_apply.HomePanel(303)
+        labels = {item.label for item in panel.children if hasattr(item, "label")}
+        self.assertTrue({"Ticket Studio", "Apply Studio", "Permission Studio", "Banner Studio", "Refresh", "Home"}.issubset(labels))
+
+    def test_apply_studio_exposes_staff_text_and_question_controls(self):
+        studio = ticket_apply.ApplyStudio(303)
+        labels = {item.label for item in studio.children if hasattr(item, "label")}
+        self.assertTrue({"Application Staff Role", "Edit Apply Panel Text", "Edit Questions", "Publish Apply Panel"}.issubset(labels))
+
+    def test_permission_studio_exposes_manager_role_clear_controls(self):
+        studio = ticket_apply.PermissionStudio(303)
+        labels = {item.label for item in studio.children if hasattr(item, "label")}
+        self.assertTrue({"Clear Ticket Manager", "Clear Apply Manager", "Clear Report Manager"}.issubset(labels))
+
+    def test_banner_studio_exposes_remove_controls(self):
+        studio = ticket_apply.BannerStudio(303)
+        labels = {item.label for item in studio.children if hasattr(item, "label")}
+        self.assertTrue({"Remove Ticket Banner", "Remove Apply Banner"}.issubset(labels))
+
     def test_ticket_close_state_is_recovered_after_restart(self):
         with ticket_apply.connect() as con:
             con.execute(

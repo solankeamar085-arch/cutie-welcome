@@ -2,6 +2,7 @@ import asyncio
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 import ticket_apply
@@ -26,6 +27,23 @@ class TicketApplyTests(unittest.TestCase):
         self.assertEqual(ticket_apply.numbered_channel_name("Help-desk", 3), "Help-desk-03")
         self.assertEqual(ticket_apply.numbered_channel_name("Apply", 7), "Apply-07")
         self.assertEqual(ticket_apply.numbered_channel_name("Apply", 120), "Apply-120")
+
+    def test_environment_banner_accepts_http_and_https_urls(self):
+        with patch.dict("os.environ", {"TICKET_PANEL_BANNER": " https://cdn.example/banner.png "}):
+            self.assertEqual(ticket_apply.environment_banner_url("TICKET_PANEL_BANNER"), "https://cdn.example/banner.png")
+        with patch.dict("os.environ", {"APPLY_PANEL_BANNER": "http://images.example/apply.webp"}):
+            self.assertEqual(ticket_apply.environment_banner_url("APPLY_PANEL_BANNER"), "http://images.example/apply.webp")
+
+    def test_environment_banner_rejects_non_http_and_malformed_urls(self):
+        for value in ("", "javascript:alert(1)", "https:///missing-host", "https://user:pass@example.com/banner.png"):
+            with patch.dict("os.environ", {"TICKET_PANEL_BANNER": value}):
+                self.assertIsNone(ticket_apply.environment_banner_url("TICKET_PANEL_BANNER"))
+
+    def test_environment_banner_embed_has_image_only_and_correct_color(self):
+        banner = ticket_apply.panel_banner_embed("https://cdn.example/banner.png", ticket_apply.PURPLE)
+        self.assertEqual(banner.image.url, "https://cdn.example/banner.png")
+        self.assertEqual(banner.color.value, ticket_apply.PURPLE)
+        self.assertIsNone(banner.description)
 
     def test_panel_banner_uses_wide_embed_image_and_keeps_description(self):
         image_path = Path(self.temp_dir.name) / "banner.png"

@@ -293,10 +293,10 @@ class TicketPanelTextModal(discord.ui.Modal, title="🎫 Edit Ticket Panel Text"
 class TicketStudio(Studio):
     def __init__(self,gid):
         super().__init__(gid); self.add_item(TicketPanelChannel()); self.add_item(TicketCategory()); self.add_item(TicketLogChannel())
-    @discord.ui.button(label="Ticket Staff Role", emoji="🎭", style=discord.ButtonStyle.secondary, row=2)
+    @discord.ui.button(label="Ticket Staff Role", emoji="🎭", style=discord.ButtonStyle.secondary, row=1)
     async def staff_role(self,i,b):
         await i.response.edit_message(embed=embed("🎭 CUTIE • Ticket Staff Role","Set or clear the role allowed to view and manage member support tickets."),view=TicketRoles(self.gid))
-    @discord.ui.button(label="Report Staff Roles", emoji="🚨", style=discord.ButtonStyle.secondary, row=2)
+    @discord.ui.button(label="Report Staff Roles", emoji="🚨", style=discord.ButtonStyle.secondary, row=1)
     async def report_role(self,i,b):
         await i.response.edit_message(embed=embed("🚨 CUTIE • Report Staff Roles","Set Report Staff and Report Manager access for private report rooms."),view=ReportRoles(self.gid))
     @discord.ui.button(label="Edit Panel Text", emoji="✏️", style=discord.ButtonStyle.primary, row=3)
@@ -311,7 +311,7 @@ class TicketStudio(Studio):
         lines += [f"Ticket-{r['ticket_number']:02d} • <#{r['channel_id']}> • <@{r['opener_id']}> • {r['status']} • {r['created_at']}" for r in rows] or ["No tickets recorded yet."]
         lines += ["", "**Recent Reports**"]
         lines += [f"Report-{r['report_number']:02d} • <#{r['channel_id']}> • Reporter <@{r['reporter_id']}> → <@{r['reported_user_id']}> • {r['status']}" for r in reports] or ["No reports recorded yet."]
-        await i.response.send_message(embed=embed("📜 CUTIE • Ticket & Report Logs","\\n".join(lines)[:4000]),ephemeral=True)
+        await i.response.send_message(embed=embed("📜 CUTIE • Ticket & Report Logs","\n".join(lines)[:4000]),ephemeral=True)
     @discord.ui.button(label="Publish Ticket Panel", emoji="📣", style=discord.ButtonStyle.success, row=3)
     async def publish(self,i,b):
         cfg=config(self.gid); ch=i.guild.get_channel(cfg.get("ticket_panel_channel")) if cfg.get("ticket_panel_channel") else None

@@ -1,10 +1,12 @@
 import asyncio
 import io
 import logging
+import os
 import re
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import discord
 from discord import app_commands
@@ -150,6 +152,29 @@ def embed(title, description, image=None, color=PINK):
     return e
 
 
+
+def environment_banner_url(variable):
+    """Return a safe HTTP(S) banner URL from an optional environment variable."""
+    value = os.getenv(variable, "").strip()
+    if not value:
+        return None
+    try:
+        parsed = urlsplit(value)
+        if parsed.scheme in {"http", "https"} and parsed.hostname and not parsed.username and not parsed.password:
+            return value
+    except ValueError:
+        pass
+    log.warning("Ignoring invalid panel banner URL in environment variable %s", variable)
+    return None
+
+
+def panel_banner_embed(url, color=PINK):
+    """Create a clean image-only embed so the banner appears above panel text/buttons."""
+    banner = discord.Embed(color=discord.Color(color))
+    banner.set_image(url=url)
+    return banner
+
+
 def panel_embed_and_file(title, description, image_path=None, color=PINK):
     # Wide banner at top; title and description below it; panel button is rendered underneath.
     e = embed(title, description, color=color)
@@ -242,13 +267,16 @@ class TicketStudio(Studio):
         perms=ch.permissions_for(me) if me else None
         if not perms or not (perms.view_channel and perms.send_messages and perms.embed_links):
             return await i.response.send_message("CUTIE needs View Channel, Send Messages and Embed Links in the panel channel 💗",ephemeral=True)
-        if cfg.get("ticket_thumbnail") and not perms.attach_files:
+        env_banner = environment_banner_url("TICKET_PANEL_BANNER")
+        if not env_banner and cfg.get("ticket_thumbnail") and not perms.attach_files:
             return await i.response.send_message("CUTIE also needs Attach Files to publish the saved thumbnail 💗",ephemeral=True)
-        panel_embed, panel_file = panel_embed_and_file(cfg["ticket_title"], cfg["ticket_description"], cfg.get("ticket_thumbnail"))
+        panel_embed, panel_file = panel_embed_and_file(cfg["ticket_title"], cfg["ticket_description"], None if env_banner else cfg.get("ticket_thumbnail"))
         panel_embed.set_footer(text="CUTIE Support • Private tickets • Staff will assist you")
         try:
             # Discord embeds place images after descriptions; send the banner first, then the text panel.
-            if panel_file:
+            if env_banner:
+                await ch.send(embed=panel_banner_embed(env_banner))
+            elif panel_file:
                 panel_embed.set_image(url=None)
                 await ch.send(file=panel_file)
             await ch.send(embed=panel_embed, view=TicketOpenView())
@@ -281,13 +309,16 @@ class ApplyStudio(Studio):
             return await i.response.send_message("CUTIE needs View Channel, Send Messages and Embed Links in the review channel 💗",ephemeral=True)
         if not panel_perms or not (panel_perms.view_channel and panel_perms.send_messages and panel_perms.embed_links):
             return await i.response.send_message("CUTIE needs View Channel, Send Messages and Embed Links in the public apply panel channel 💗",ephemeral=True)
-        if cfg.get("apply_thumbnail") and not panel_perms.attach_files:
+        env_banner = environment_banner_url("APPLY_PANEL_BANNER")
+        if not env_banner and cfg.get("apply_thumbnail") and not panel_perms.attach_files:
             return await i.response.send_message("CUTIE also needs Attach Files to publish the saved thumbnail 💗",ephemeral=True)
-        panel_embed, panel_file = panel_embed_and_file(cfg["apply_title"], cfg["apply_description"], cfg.get("apply_thumbnail"), PURPLE)
+        panel_embed, panel_file = panel_embed_and_file(cfg["apply_title"], cfg["apply_description"], None if env_banner else cfg.get("apply_thumbnail"), PURPLE)
         panel_embed.set_footer(text="CUTIE Team Applications • Staff will review your submission")
         try:
             # Match the ticket panel: banner image first, then description + Apply Now button.
-            if panel_file:
+            if env_banner:
+                await ch.send(embed=panel_banner_embed(env_banner, PURPLE))
+            elif panel_file:
                 panel_embed.set_image(url=None)
                 await ch.send(file=panel_file)
             await ch.send(embed=panel_embed, view=ApplyOpenView())

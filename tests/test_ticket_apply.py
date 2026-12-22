@@ -27,6 +27,15 @@ class TicketApplyTests(unittest.TestCase):
         self.assertEqual(ticket_apply.numbered_channel_name("Apply", 7), "Apply-07")
         self.assertEqual(ticket_apply.numbered_channel_name("Apply", 120), "Apply-120")
 
+    def test_panel_banner_uses_wide_embed_image_and_keeps_description(self):
+        image_path = Path(self.temp_dir.name) / "banner.png"
+        image_path.write_bytes(b"\\x89PNG\\r\\n\\x1a\\nminimal")
+        panel, upload = ticket_apply.panel_embed_and_file("Support title", "Panel description", image_path)
+        self.assertEqual(panel.title, "Support title")
+        self.assertEqual(panel.description, "Panel description")
+        self.assertEqual(panel.image.url, "attachment://banner.png")
+        self.assertEqual(upload.filename, "banner.png")
+
     def test_image_signature_validation(self):
         self.assertTrue(ticket_apply.valid_image_bytes(".png", b"\x89PNG\r\n\x1a\nrest"))
         self.assertTrue(ticket_apply.valid_image_bytes(".jpg", b"\xff\xd8\xffrest"))

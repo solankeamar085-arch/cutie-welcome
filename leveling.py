@@ -456,7 +456,7 @@ async def leaderboard_embed(guild, cfg):
         lines.append(f"**{n}.** {name} — Level **{lvl}** · {int(row[1]):,} XP")
     embed = discord.Embed(title=cfg.get("leaderboard_title") or "🏆 Level Leaderboard",
                           description=(cfg.get("leaderboard_description") or "Top members by total XP") +
-                          ("\\n\\n" + "\\n".join(lines) if lines else "\\n\\nNo level data yet."),
+                          ("\n\n" + "\n".join(lines) if lines else "\n\nNo level data yet."),
                           color=ACCENT)
     if cfg.get("leaderboard_banner_url"):
         embed.set_image(url=cfg["leaderboard_banner_url"])
@@ -486,7 +486,7 @@ class RankedStudio(discord.ui.View):
 
 def level_home_embed(cfg):
     return panel_embed("Level & Ranked Control Panel",
-        f"System: **{'ON' if cfg['enabled'] else 'OFF'}**\nXP per eligible message: **{cfg['xp_min']}–{cfg['xp_max']}**\nCooldown: **{cfg['cooldown']} sec**\nLevel-up announcement: **{'ON' if cfg['announce_enabled'] else 'OFF'}**\n\nChoose Level Studio or Ranked Studio below. Settings are saved separately for each server.")
+        f"System: **{'ON' if cfg['enabled'] else 'OFF'}**\nXP per eligible message: **{cfg['xp_min']}–{cfg['xp_max']}**\nCooldown: **{cfg['cooldown']} sec**\nLevel-up announcement: **{'ON' if cfg['announce_enabled'] else 'OFF'}**\n\nChoose Level Studio, Ranked Studio or Leaderboard Studio below. Customize XP, level-up messages, reward roles, ranked cards and leaderboard design. Settings are saved separately for each server.")
 
 
 class LevelHome(discord.ui.View):
@@ -525,7 +525,7 @@ class LevelCog(commands.Cog):
                 return await i.response.send_message("Banner upload must be PNG, JPG, WEBP or GIF and max 8 MB 💗", ephemeral=True)
             await save_config(i.guild_id, rank_banner_url=banner.url)
         cfg = await get_config(i.guild_id)
-        note = "\\n\\nBanner uploaded and saved 🎨" if banner else "\\n\\nTo upload/change the card banner, run `/level setup` again and attach an image."
+        note = "\n\nBanner uploaded and saved 🎨" if banner else "\n\nTo upload/change the card banner, run `/level setup` again and attach an image."
         await i.response.send_message(embed=level_home_embed(cfg).add_field(name="Card Banner", value="Uploaded" if cfg.get("rank_banner_url") else "Not set", inline=True), view=LevelHome(i.guild_id), ephemeral=True)
     @level_group.command(name="rank", description="Show your or another member's CUTIE rank card")
     @app_commands.guild_only()

@@ -527,17 +527,18 @@ class ReviewView(discord.ui.View):
         e=i.message.embeds[0] if i.message.embeds else embed("Application","Reviewed")
         e.color=discord.Color(0xA8DDB8 if status=="accepted" else 0xF0A4A4)
         e.add_field(name="Status",value=f"{status.title()} by {i.user.mention}",inline=False)
+        await i.response.defer(ephemeral=True,thinking=True)
+        review_message_updated=False
         try:
-            await i.response.edit_message(embed=e,view=None)
+            await i.message.edit(embed=e,view=None)
+            review_message_updated=True
         except discord.HTTPException:
             log.exception("Application status saved, but review message update failed")
-            try:
-                await i.response.send_message(
-                    f"Decision saved as **{status}** in CUTIE's database, but the review message buttons couldn't be removed. Further clicks will be blocked by the saved status. Please manually update/archive this message 🌷",
-                    ephemeral=True
-                )
-            except discord.HTTPException:
-                log.exception("Could not notify reviewer about stale review message")
+        if not review_message_updated:
+            await i.followup.send(
+                f"Decision saved as **{status}** in CUTIE's database, but the review message buttons couldn't be removed. Further clicks will be blocked by the saved status. Please manually update/archive this message 🌷",
+                ephemeral=True
+            )
         member=i.guild.get_member(row["applicant_id"])
         if member:
             try:

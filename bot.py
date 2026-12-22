@@ -6,7 +6,7 @@ from discord.ext import commands
 
 from config import ALLOWED_IMAGE_EXTENSIONS, IMAGE_DIR, MAX_IMAGE_BYTES, TOKEN
 from database import get_settings, init_db, save_settings
-from panel import WelcomePanel
+from panel import WelcomePanel, setup_embed
 from welcome import build_welcome
 
 logging.basicConfig(
@@ -82,19 +82,10 @@ async def on_member_remove(member: discord.Member):
 @app_commands.checks.has_permissions(manage_guild=True)
 async def welcome_panel(interaction: discord.Interaction):
     settings = await get_settings(interaction.guild_id)
-    channel = interaction.guild.get_channel(settings["channel_id"]) if settings["channel_id"] else None
-    embed = discord.Embed(
-        title="🎀 CUTIE Welcome Setup",
-        description="Configure this server's welcome system. Every server has separate saved settings.",
-        color=discord.Color(settings["color"]),
-    )
-    embed.add_field(name="Welcome", value="🟢 ON" if settings["enabled"] else "🔴 OFF", inline=True)
-    embed.add_field(name="Channel", value=channel.mention if channel else "Not selected", inline=True)
-    embed.add_field(name="Image", value="Uploaded" if settings["image_path"] else "No image", inline=True)
-    embed.add_field(name="Placeholders", value="`{user}` • `{server}` • `{count}`", inline=False)
-    embed.set_footer(text="Panel controls are visible only to you • CUTIE 🎀")
     await interaction.response.send_message(
-        embed=embed, view=WelcomePanel(interaction.guild_id), ephemeral=True
+        embed=setup_embed(interaction.guild, settings),
+        view=WelcomePanel(interaction.guild_id),
+        ephemeral=True,
     )
 
 @bot.tree.command(name="welcome_image", description="Upload or replace the welcome card image")

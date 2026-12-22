@@ -29,7 +29,7 @@ class TicketApplyTests(unittest.TestCase):
 
     def test_panel_banner_uses_wide_embed_image_and_keeps_description(self):
         image_path = Path(self.temp_dir.name) / "banner.png"
-        image_path.write_bytes(b"\\x89PNG\\r\\n\\x1a\\nminimal")
+        image_path.write_bytes(b"\x89PNG\r\n\x1a\nminimal")
         panel, upload = ticket_apply.panel_embed_and_file("Support title", "Panel description", image_path)
         self.assertEqual(panel.title, "Support title")
         self.assertEqual(panel.description, "Panel description")

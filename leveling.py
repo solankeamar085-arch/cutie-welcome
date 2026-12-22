@@ -525,7 +525,7 @@ class LevelCog(commands.Cog):
                 return await i.response.send_message("Banner upload must be PNG, JPG, WEBP or GIF and max 8 MB 💗", ephemeral=True)
             await save_config(i.guild_id, rank_banner_url=banner.url)
         cfg = await get_config(i.guild_id)
-        note = "\n\nBanner uploaded and saved 🎨" if banner else "\n\nTo upload/change the card banner, run `/level setup` again and attach an image."
+        note = "\n\nBanner uploaded and saved 🎨" if banner else "\n\nTo upload/change the card banner, attach an image to `/levelranked setup` to set/change the ranked card banner."
         home = level_home_embed(cfg)
         home.add_field(name="Ranked Card Banner", value="Configured" if cfg.get("rank_banner_url") else "Not set", inline=True)
         if banner:

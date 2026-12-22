@@ -203,13 +203,27 @@ def panel_embed_and_file(title, description, image_path=None, color=PINK):
 
 
 def home(cfg):
-    return embed("🎀 CUTIE • Ticket & Apply Center",
-        "Manage support tickets, reports and team applications from one private control center.\n\n"
-        f"🎫 Ticket panel: {'Set' if cfg.get('ticket_panel_channel') else 'Not set'}\n"
-        f"📝 Apply panel: {'Set' if cfg.get('apply_panel_channel') else 'Not set'}\n"
-        f"🛡️ Ticket Manager: {'Set' if cfg.get('ticket_manager_role') else 'Not set'}\n"
-        f"🛡️ Apply Manager: {'Set' if cfg.get('apply_manager_role') else 'Not set'}\n\n"
-        "Ticket Studio includes panel text, staff roles, logs, image manager and publishing controls. Apply Studio remains separate.")
+    def role_status(key):
+        return f"<@&{cfg[key]}>" if cfg.get(key) else "Not set"
+    def channel_status(key):
+        return f"<#{cfg[key]}>" if cfg.get(key) else "Not set"
+    return embed("🎀 CUTIE • Ticket & Apply Control Center",
+        "**Public panels**\n"
+        f"🎫 Ticket panel: {channel_status('ticket_panel_channel')}\n"
+        f"📝 Apply panel: {channel_status('apply_panel_channel')}\n\n"
+        "**Ticket setup**\n"
+        f"🗂️ Category: {channel_status('ticket_category')}\n"
+        f"📜 Transcript log: {channel_status('ticket_log_channel')}\n"
+        f"🎭 Ticket Staff: {role_status('ticket_staff_role')}\n"
+        f"🛡️ Ticket Manager: {role_status('ticket_manager_role')}\n"
+        f"🚨 Report Staff: {role_status('report_staff_role')}\n"
+        f"🚨 Report Manager: {role_status('report_manager_role')}\n\n"
+        "**Application setup**\n"
+        f"📝 Review channel: {channel_status('apply_review_channel')}\n"
+        f"🎭 Application Staff: {role_status('apply_staff_role')}\n"
+        f"🛡️ Apply Manager: {role_status('apply_manager_role')}\n\n"
+        f"🖼️ Ticket banner: {'Saved' if cfg.get('ticket_thumbnail') else 'Not set'} • Apply banner: {'Saved' if cfg.get('apply_thumbnail') else 'Not set'}\n\n"
+        "Use Ticket Studio, Apply Studio, Permission Studio and Banner Studio below. Settings save automatically; publish panels again after changing their text or banner.")
 
 
 class HomePanel(discord.ui.View):

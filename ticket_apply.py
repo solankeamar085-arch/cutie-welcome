@@ -385,7 +385,23 @@ class TicketControls(discord.ui.View):
         cfg=config(i.guild_id)
         if not manager(i,cfg,"ticket_manager_role") and not staff(i,cfg.get("ticket_staff_role")):
             return await i.response.send_message("Only ticket staff or Ticket Manager can claim 💗",ephemeral=True)
-        with connect() as con: con.execute("UPDATE cutie_tickets SET claimed_by=? WHERE ticket_id=?",(i.user.id,row["ticket_id"])); con.commit()
+        try:
+            with connect() as con:
+                changed=con.execute(
+                    "UPDATE cutie_tickets SET claimed_by=? WHERE ticket_id=? AND status='open' AND claimed_by IS NULL",
+                    (i.user.id,row["ticket_id"])
+                ).rowcount
+                con.commit()
+        except sqlite3.Error:
+            log.exception("Ticket claim database update failed")
+            return await i.response.send_message("Couldn't save the claim due to a database issue. Please try again or contact an admin 🌷",ephemeral=True)
+        if not changed:
+            with connect() as con:
+                current=con.execute("SELECT claimed_by,status FROM cutie_tickets WHERE ticket_id=?",(row["ticket_id"],)).fetchone()
+            if not current or current["status"]!="open":
+                return await i.response.send_message("This ticket is already closed 🌷",ephemeral=True)
+            claimed=i.guild.get_member(current["claimed_by"]) if current["claimed_by"] else None
+            return await i.response.send_message(f"Already claimed by {claimed.mention if claimed else 'another staff member'} 💗",ephemeral=True)
         await i.response.send_message(embed=embed("🙋 Ticket Claimed",f"{i.user.mention} is handling this ticket 💗",color=PURPLE))
     @discord.ui.button(label="Close & Transcript",emoji="🔒",style=discord.ButtonStyle.danger,custom_id="cutie:ticket:close")
     async def close(self,i,b):
@@ -410,14 +426,45 @@ class TicketControls(discord.ui.View):
                 await logch.send(embed=embed("📜 Ticket Transcript",f"Ticket #{row['ticket_id']} • Closed by {i.user.mention}"),file=discord.File(io.BytesIO("\n".join(lines).encode()),filename=f"ticket-{row['ticket_id']}.txt"))
                 transcript_sent=True
             except discord.HTTPException: log.exception("Transcript delivery failed")
-        with connect() as con: con.execute("UPDATE cutie_tickets SET status='closed' WHERE ticket_id=?",(row["ticket_id"],)); con.commit()
+        try:
+            with connect() as con:
+                changed=con.execute(
+                    "UPDATE cutie_tickets SET status='closed' WHERE ticket_id=? AND status='open'",
+                    (row["ticket_id"],)
+                ).rowcount
+                con.commit()
+        except sqlite3.Error:
+            log.exception("Ticket close database update failed")
+            await i.followup.send(
+                "Transcript processing finished, but CUTIE couldn't save the ticket's closed status. The channel remains registered as open; please ask an admin to check the host database/logs 🌷",
+                ephemeral=True
+            )
+            return
+        if not changed:
+            return await i.followup.send("This ticket was already closed by another action 🌷",ephemeral=True)
+        channel_locked=False
+        final_message_sent=False
         try:
             opener=i.guild.get_member(row["opener_id"])
-            if opener: await i.channel.set_permissions(opener,view_channel=False,reason="CUTIE ticket closed")
-            transcript_status='sent to log channel' if transcript_sent else 'not delivered; check the log channel and bot permissions'
+            if opener:
+                await i.channel.set_permissions(opener,view_channel=False,reason="CUTIE ticket closed")
+            channel_locked=True
+        except discord.HTTPException:
+            log.exception("Ticket closed in database but channel permission lock failed")
+        transcript_status='sent to log channel' if transcript_sent else 'not delivered; check the log channel and bot permissions'
+        try:
             await i.channel.send(embed=embed("🔒 Ticket Closed",f"Closed by {i.user.mention}. Transcript {transcript_status} 💗"))
-        except discord.HTTPException: log.exception("Ticket close finalization failed")
-        await i.followup.send("Ticket closed. Transcript was sent to the configured log channel 💗" if transcript_sent else "Ticket closed, but transcript delivery failed or no log channel is set. Please check the Ticket Studio log channel and bot permissions 🌷",ephemeral=True)
+            final_message_sent=True
+        except discord.HTTPException:
+            log.exception("Ticket close final message failed")
+        details=[]
+        if not channel_locked: details.append("channel permissions could not be locked")
+        if not final_message_sent: details.append("close notice could not be posted")
+        if not transcript_sent: details.append("transcript delivery failed or no log channel is set")
+        if details:
+            await i.followup.send("Ticket status is closed in CUTIE's database, but: "+", ".join(details)+". Please check bot permissions and host logs 🌷",ephemeral=True)
+        else:
+            await i.followup.send("Ticket closed, channel locked, and transcript sent to the configured log channel 💗",ephemeral=True)
 
 
 class ApplyOpenView(discord.ui.View):
@@ -478,12 +525,33 @@ class ReviewView(discord.ui.View):
         if not changed:
             return await i.response.send_message("This application was already reviewed 🌷",ephemeral=True)
         e=i.message.embeds[0] if i.message.embeds else embed("Application","Reviewed")
-        e.color=discord.Color(0xA8DDB8 if status=="accepted" else 0xF0A4A4); e.add_field(name="Status",value=f"{status.title()} by {i.user.mention}",inline=False)
-        await i.response.edit_message(embed=e,view=None)
+        e.color=discord.Color(0xA8DDB8 if status=="accepted" else 0xF0A4A4)
+        e.add_field(name="Status",value=f"{status.title()} by {i.user.mention}",inline=False)
+        try:
+            await i.response.edit_message(embed=e,view=None)
+        except discord.HTTPException:
+            log.exception("Application status saved, but review message update failed")
+            try:
+                await i.response.send_message(
+                    f"Decision saved as **{status}** in CUTIE's database, but the review message buttons couldn't be removed. Further clicks will be blocked by the saved status. Please manually update/archive this message 🌷",
+                    ephemeral=True
+                )
+            except discord.HTTPException:
+                log.exception("Could not notify reviewer about stale review message")
         member=i.guild.get_member(row["applicant_id"])
         if member:
-            try:await member.send(embed=embed(f"Application {status.title()}", "Thank you for applying. Contact server staff if you have questions 💗",color=PURPLE))
-            except discord.HTTPException:pass
+            try:
+                await member.send(embed=embed(f"Application {status.title()}",
+                    "Thank you for applying. Contact server staff if you have questions 💗",color=PURPLE))
+            except discord.HTTPException:
+                log.exception("Application decision saved but applicant DM failed")
+                try:
+                    await i.followup.send(
+                        f"Decision saved as **{status}**, but I couldn't DM the applicant (they may have DMs closed). Please notify them manually 💗",
+                        ephemeral=True
+                    )
+                except discord.HTTPException:
+                    log.exception("Could not notify reviewer about applicant DM failure")
     @discord.ui.button(label="Accept",emoji="✅",style=discord.ButtonStyle.success,custom_id="cutie:apply:accept")
     async def accept(self,i,b):await self.decide(i,"accepted")
     @discord.ui.button(label="Reject",emoji="❌",style=discord.ButtonStyle.danger,custom_id="cutie:apply:reject")

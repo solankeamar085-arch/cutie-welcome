@@ -38,6 +38,16 @@ bot = CutieBot(command_prefix="!", intents=intents)
 @bot.event
 async def on_ready():
     log.info("CUTIE is online as %s (ID: %s)", bot.user, bot.user.id if bot.user else "?")
+    # Remove obsolete guild-specific command registrations left by older versions.
+    # The current commands are registered globally; guild copies can otherwise
+    # keep stale parameter signatures and raise CommandSignatureMismatch.
+    for guild in bot.guilds:
+        try:
+            bot.tree.clear_commands(guild=guild)
+            await bot.tree.sync(guild=guild)
+            log.info("Cleared stale guild command copies for guild %s", guild.id)
+        except discord.HTTPException:
+            log.exception("Failed to clear stale guild command copies for guild %s", guild.id)
 
 @bot.event
 async def on_message(message: discord.Message):

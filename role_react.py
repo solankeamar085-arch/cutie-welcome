@@ -203,7 +203,7 @@ class RolePanelBuilder(discord.ui.View):
         self.title, self.description = title, description
         self.roles = []
         self.channel = None
-        self.add_item(RoleMultiSelect())
+        self.add_item(RoleMultiSelect(panel_type))
         self.add_item(PublishChannelSelect())
 
     async def interaction_check(self, i):

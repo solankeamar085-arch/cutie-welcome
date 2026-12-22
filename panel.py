@@ -78,10 +78,14 @@ class ColorModal(discord.ui.Modal,title="🎨 Card color"):
         except ValueError:
             return await interaction.response.send_message("Use a valid HEX color, e.g. #F4A7C7 🎨",ephemeral=True)
         s=await get_settings(self.guild_id); s[self.key]=color; await save_settings(self.guild_id,s)
-        # Replace the ephemeral color-picker message with the normal setup panel.
-        panel=WelcomePanel(self.guild_id) if interaction.guild and self.key=="color" else GoodbyePanel(self.guild_id)
-        section="welcome" if self.key=="color" else "goodbye"
-        await interaction.response.edit_message(embed=section_embed(interaction.guild,await get_settings(self.guild_id),section),view=panel)
+        # Do not replace the ephemeral palette message with a full setup panel.
+        # On mobile that creates a second panel and can make the controls look truncated.
+        # Keep the original setup panel untouched and confirm the HEX save privately.
+        label="Welcome" if self.key=="color" else "Goodbye"
+        await interaction.response.send_message(
+            f"Custom {label} card color saved! #{color:06X} 🎨\nOpen /setup and tap Refresh to see the updated color.",
+            ephemeral=True,
+        )
 
 
 class BasePanel(discord.ui.View):

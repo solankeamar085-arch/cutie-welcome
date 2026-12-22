@@ -3,7 +3,7 @@ from pathlib import Path
 
 from database import get_settings, save_settings
 from welcome import build_welcome, format_message
-from uploads import request_banner_upload
+from config import ALLOWED_IMAGE_EXTENSIONS, IMAGE_DIR, MAX_IMAGE_BYTES
 
 
 def status(value):
@@ -38,7 +38,7 @@ def section_embed(guild, settings, section):
         e.add_field(name="🏷️ Goodbye tags",value="`{user}` `{mention}` `{username}` `{display_name}` `{member}` `{member_id}`\n`{server}` `{server_name}` `{count}` `{member_count}`\n`{joined_at}` `{created_at}` `{account_created}` `{server_created}`",inline=False)
     else:
         e.add_field(name="🖼️ Card image",value="🩷 Custom banner uploaded" if settings.get("image_path") else "🤍 No banner yet — member avatar is shown",inline=False)
-        e.add_field(name="📤 Upload",value="Tap **Upload banner** below, then send the actual PNG, JPG, JPEG, WEBP or GIF image in this channel (max 8 MB). No URL needed.",inline=False)
+        e.add_field(name="📤 Upload",value="Tap **Upload banner** and choose an image directly from your phone or files (PNG, JPG, JPEG, WEBP or GIF; max 8 MB). It saves automatically 💗",inline=False)
         e.add_field(name="🧹 Remove",value="Tap **Remove banner** to return to the avatar-only card.",inline=False)
     e.set_footer(text="Made with love for your community • CUTIE ♡")
     return e
@@ -132,12 +132,52 @@ class GoodbyePanel(BasePanel):
     async def color(self,i,b): await i.response.send_modal(ColorModal(self.guild_id,await get_settings(self.guild_id),"goodbye"))
 
 
+class BannerUploadModal(discord.ui.Modal, title="🖼️ Upload your banner"):
+    def __init__(self, guild_id, user_id):
+        super().__init__(timeout=120)
+        self.guild_id = guild_id
+        self.user_id = user_id
+        self.image_upload = discord.ui.FileUpload(required=True, min_values=1, max_values=1)
+        self.add_item(discord.ui.Label(
+            text="Choose your banner image",
+            description="Select one image from your phone or files. PNG, JPG, JPEG, WEBP or GIF • max 8 MB.",
+            component=self.image_upload,
+        ))
+
+    async def on_submit(self, interaction):
+        if interaction.guild_id != self.guild_id or interaction.user.id != self.user_id:
+            return await interaction.response.send_message("This upload panel belongs to another user or server 💗", ephemeral=True)
+        if not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Manage Server permission is needed to upload a banner 💗", ephemeral=True)
+        files = self.image_upload.values
+        if not files:
+            return await interaction.response.send_message("Please choose an image first 🖼️", ephemeral=True)
+        attachment = files[0]
+        extension = "." + attachment.filename.rsplit(".", 1)[-1].lower() if "." in attachment.filename else ""
+        if extension not in ALLOWED_IMAGE_EXTENSIONS or not (attachment.content_type or "").startswith("image/"):
+            return await interaction.response.send_message("Please choose a PNG, JPG, JPEG, WEBP or GIF image 🖼️", ephemeral=True)
+        if attachment.size > MAX_IMAGE_BYTES:
+            return await interaction.response.send_message("Your banner must be 8 MB or smaller 💗", ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            IMAGE_DIR.mkdir(parents=True, exist_ok=True)
+            path = IMAGE_DIR / f"{self.guild_id}{extension}"
+            await attachment.save(path)
+            settings = await get_settings(self.guild_id)
+            settings["image_path"] = str(path)
+            await save_settings(self.guild_id, settings)
+            await interaction.followup.send("Banner uploaded and saved beautifully 🎀 Open /setup → Banner Studio → Refresh to see it.", ephemeral=True)
+        except Exception:
+            import logging
+            logging.getLogger("cutie").exception("Banner modal upload failed for guild %s", self.guild_id)
+            await interaction.followup.send("Could not save your banner. Check host storage/logs and try again 💗", ephemeral=True)
+
+
 class BannerPanel(BasePanel):
     def __init__(self,guild_id): super().__init__(guild_id,"banner")
     @discord.ui.button(label="Upload banner",emoji="📤",style=discord.ButtonStyle.primary,row=0)
     async def upload(self,i,b):
-        request_banner_upload(i.guild_id,i.user.id)
-        await i.response.send_message("Upload mode ready for 5 minutes 💗 Send the actual image file as an attachment in this channel (PNG, JPG, JPEG, WEBP or GIF; max 8 MB). I will save it automatically 🖼️",ephemeral=True)
+        await i.response.send_modal(BannerUploadModal(i.guild_id, i.user.id))
     @discord.ui.button(label="Remove banner",emoji="🧹",style=discord.ButtonStyle.secondary,row=0)
     async def remove(self,i,b):
         s=await get_settings(self.guild_id); path=s.get("image_path")

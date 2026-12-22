@@ -1,85 +1,107 @@
-# CUTIE 🎀 — Discord Welcome Bot
+# CUTIE 🎀 — Customizable Discord Welcome Bot
 
-A cute, customizable Discord welcome bot with interactive setup, welcome cards, upload-based image customization, goodbye messages, and settings saved separately for every server.
+CUTIE is a lightweight, cute, clean, and customizable Discord welcome bot. Server owners can set up welcome cards and optional goodbye messages using private slash-command controls. Each server's preferences are stored separately.
 
 **Stack:** Python 3.10+ · discord.py 2.x · SQLite  
-**Entry point:** `bot.py`  
-**Hosting target:** Bot-Hosting.net Python bot hosting (or another host that supports persistent Python processes and writable storage)
+**Startup file:** `bot.py`  
+**Hosting target:** Bot-Hosting.net Python hosting or another host with a persistent Python process and writable storage.
 
 ## Features
 
-- `/welcome` — private, administrator-only interactive setup panel
-- Enable/disable welcome messages
-- Select the welcome text channel from a Discord channel picker
-- Edit welcome message and card footer
-- Customize card accent color with HEX
-- Welcome card includes member display name/avatar, server name, and member count
-- `/welcome_image` — upload a PNG/JPG/JPEG/WEBP/GIF image attachment (8 MB max)
-- **Image upload only: no image URL/link setting**
-- `/welcome_image_remove` — remove the custom uploaded image
-- `/welcome_test` — send a sample card to the configured channel
-- `/goodbye` — toggle member-leave messages
-- SQLite stores settings per guild; one server's configuration does not overwrite another's
-- Token is read from an environment variable or local untracked `.env`
+- `/welcome` — private setup dashboard with a live settings summary
+- Welcome ON/OFF toggle
+- Select a welcome text channel using Discord's channel picker
+- Edit welcome message and footer in a modal
+- Customize card accent color using a 6-digit HEX code
+- Card shows member display name/avatar, server name, and member count
+- `/welcome_image` — upload a custom image attachment for the card
+- **Image customization is upload-only; image URLs/links are not accepted**
+- Upload accepts PNG, JPG, JPEG, WEBP, and GIF, up to 8 MB
+- `/welcome_image_remove` — remove the uploaded card image
+- `/welcome_test` — test a card in the configured welcome channel
+- Goodbye messages can be enabled/disabled and sent to a separately selected channel
+- SQLite stores settings separately per Discord server
+- Safe mention policy prevents accidental @everyone/@here and role pings in bot messages
+- Token is loaded from an environment variable or private local `.env`
 
-## Repository files
+## Custom message placeholders
 
-- `bot.py` — bot startup, slash commands, join/leave events
-- `panel.py` — interactive configuration view, channel selector, edit/color modals
-- `welcome.py` — welcome embed builder and message placeholders
-- `database.py` — SQLite initialization and guild settings storage
-- `config.py` — environment/configuration values and upload limits
-- `requirements.txt` — Python dependencies
-- `.env.example` — safe token configuration example
-- `.gitignore` — ignores token, local database, and uploaded images
+| Placeholder | What it inserts |
+|---|---|
+| `{user}` | Mention of the joining member |
+| `{username}` | Member's display name (escaped for Discord Markdown) |
+| `{member}` | Same as `{username}` |
+| `{server}` | Server name (escaped for Discord Markdown) |
+| `{count}` | Current server member count |
 
-## Before you start
+Example:
 
-1. Create a Discord application and add a Bot user in the [Discord Developer Portal](https://discord.com/developers/applications).
-2. Reset/copy the bot token privately. **Never paste the token into GitHub, chat, or a public file.**
-3. In the Bot settings, enable **Server Members Intent**. CUTIE needs this to receive join/leave events.
-4. Invite the bot to your server with OAuth2 scopes `bot` and `applications.commands`.
-5. Give it these channel permissions: View Channels, Send Messages, Embed Links, Attach Files, and Read Message History.
-
-## Run on a Python host
-
-1. Upload/download the repository files to your Bot-Hosting.net bot instance.
-2. Select a supported Python version (3.10 or newer).
-3. Install dependencies using `pip install -r requirements.txt` or the host's dependency installer.
-4. Set the environment variable `DISCORD_TOKEN` in the host's secret/environment settings to your bot token.
-5. Set the startup file to `bot.py` (if the panel asks for one).
-6. Start/restart the bot and inspect the console for `CUTIE is online`.
-7. In your Discord server, run `/welcome`, choose a channel, and configure the card.
-
-For local testing, copy `.env.example` to `.env`, replace the placeholder token, then run:
-
-```bash
-python -m pip install -r requirements.txt
-python bot.py
+```
+Welcome {user} to **{server}**!
+You're our member #{count}. Make yourself at home! 🎀
 ```
 
 ## Commands
 
 | Command | Purpose | Permission |
 |---|---|---|
-| `/welcome` | Open the setup panel | Manage Server |
-| `/welcome_image` | Upload a custom card image | Manage Server |
-| `/welcome_image_remove` | Remove uploaded card image | Manage Server |
-| `/welcome_test` | Send a sample welcome card | Manage Server |
-| `/goodbye` | Toggle leave messages | Manage Server |
+| `/welcome` | Open the private setup panel | Manage Server |
+| `/welcome_image` | Upload/replace the card image | Manage Server |
+| `/welcome_image_remove` | Remove the custom image | Manage Server |
+| `/welcome_test` | Send a sample card | Manage Server |
+| `/goodbye` | Toggle goodbye messages | Manage Server |
 
-## Message placeholders
+## Repository structure
 
-- `{user}` — member mention
-- `{server}` — server name
-- `{count}` — current member count
+- `bot.py` — startup, slash commands, member join/leave events, logging
+- `panel.py` — private setup dashboard, channel pickers, text/color modals
+- `welcome.py` — welcome-card builder and message placeholder formatting
+- `database.py` — SQLite initialization and per-server settings
+- `config.py` — defaults, token, data path, image limits
+- `requirements.txt` — Python dependencies
+- `.env.example` — safe example environment configuration
+- `.gitignore` — excludes secrets, local data, and uploaded images
 
-Example: `Welcome {user} to **{server}**! You are member #{count} 🎀`
+## Discord setup
 
-## Data and hosting notes
+1. Create an application at the [Discord Developer Portal](https://discord.com/developers/applications).
+2. Add a Bot user and copy its token privately. **Never add a real token to GitHub, chat, or screenshots.**
+3. Under Bot settings, enable **Server Members Intent** so join/leave events can arrive.
+4. Invite CUTIE using OAuth2 scopes `bot` and `applications.commands`.
+5. Grant the bot View Channels, Send Messages, Embed Links, Attach Files, and Read Message History permissions in the channels it will use.
+6. In your server, run `/welcome`, select the channel, and customize the text, footer, and color.
+7. Use `/welcome_image` to upload artwork (attachment only), then `/welcome_test` to preview.
 
-- SQLite database and uploaded images are stored inside the `data/` directory by default.
-- Set `CUTIE_DATA_DIR` to a writable, persistent directory if your hosting panel supports it.
-- If your host deletes files on reinstall/reset, database settings and uploaded images may be lost. Back up `data/` first.
-- This repository is bot code, not a hosting service. Actual uptime, storage persistence, and resource limits depend on the host and its plan.
-- Use the host's private environment variable manager for the token. The `.env` file is ignored by Git.
+## Bot-Hosting.net setup
+
+1. Create a Python bot/server instance and upload or connect the repository.
+2. Choose Python 3.10 or newer if the host offers a version selector.
+3. Install dependencies from `requirements.txt` using the host's dependency installer.
+4. Add `DISCORD_TOKEN` in the host's private environment/secrets panel.
+5. Set the startup file to `bot.py`.
+6. Ensure the host provides writable persistent storage. By default CUTIE saves data under `data/`; if supported, set `CUTIE_DATA_DIR` to the host's persistent data path.
+7. Start the bot and check logs for the message `CUTIE is online`.
+8. Run `/welcome` in Discord to finish server setup.
+
+For local testing, copy `.env.example` to `.env`, add the token there, install requirements, and run `python bot.py`. Keep `.env` private and out of GitHub.
+
+## Troubleshooting
+
+- **Slash commands don't appear:** wait a little after startup, check logs for command sync, and confirm the invite included `applications.commands`.
+- **Bot doesn't welcome new members:** confirm Server Members Intent is enabled in the Developer Portal and that the bot is online.
+- **Welcome card can't send:** check channel permissions for View Channel, Send Messages, Embed Links, and Attach Files.
+- **Image disappears after restart/reinstall:** use persistent storage and back up the `data/` folder; temporary host storage can be wiped.
+- **Bot doesn't start:** verify the token environment variable and dependency installation, then inspect host console logs.
+
+## Privacy, safety, and hosting limits
+
+- CUTIE saves guild IDs, selected channel IDs, customization text/color, and image paths in its SQLite settings database.
+- Uploaded image files are saved on the bot host; server owners should only upload artwork they have permission to use.
+- The bot does not need or store member passwords or Discord user tokens.
+- Keep the bot token private and rotate it immediately if it is exposed.
+- This repository is bot software, not a hosting provider. Real uptime, persistent storage, and resource limits depend on the host and its plan.
+- Code has not been declared production-tested until it is run on a host and verified in a real Discord server.
+
+## License
+
+No license file is included yet. Ask the repository owner before redistributing or reusing this project.

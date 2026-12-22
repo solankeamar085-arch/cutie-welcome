@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import sqlite3
 from contextlib import contextmanager
@@ -61,6 +62,21 @@ def role_embed(title="🎀 CUTIE • Role React Studio", description=None):
         color=discord.Color(ACCENT))
     e.set_footer(text="Private admin controls • CUTIE ♡")
     return e
+
+
+def role_success_embed(title, description):
+    embed = role_embed(f"✨ {title} • Success!", f"🌸  →  💫  →  🎀\\n\\n{description}\\n\\n╰┈➤ **Saved with love by CUTIE** 💗")
+    embed.color = discord.Color(0xBFE8D0)
+    embed.set_footer(text="CUTIE • Sweet little updates 🌷")
+    return embed
+
+
+async def animate_role_success(i, title, description, view=None):
+    loading = role_embed("⏳ Just a little moment…", "🌸  →  💫  →  🎀\\n\\nCUTIE is saving your changes, please wait a second 💗")
+    await i.response.send_message(embed=loading, ephemeral=True)
+    message = await i.original_response()
+    await asyncio.sleep(0.35)
+    await message.edit(embed=role_success_embed(title, description), view=view)
 
 
 def admin_check(i):
@@ -233,7 +249,7 @@ class DeletePanelView(discord.ui.View):
             db.execute("DELETE FROM reaction_role_map WHERE guild_id=? AND channel_id=? AND message_id=?", (self.guild_id, self.channel_id, self.message_id))
             db.execute("DELETE FROM role_panel_items WHERE panel_id=?", (self.panel_id,))
             db.execute("DELETE FROM role_panels WHERE panel_id=? AND guild_id=?", (self.panel_id, self.guild_id))
-        await i.response.edit_message(embed=role_embed("🗑️ Panel Removed", "The selected role panel and its saved role mappings have been deleted 💗"), view=None)
+        await animate_role_success(i, "Role Panel Removed", "The selected public panel and its saved role mappings have been deleted 💗", view=None)
 
 
 class StudioPanel(discord.ui.View):

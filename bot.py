@@ -30,6 +30,13 @@ class CutieBot(commands.Bot):
         await role_react.setup(self)
         await ticket_apply.setup(self)
         await leveling.setup(self)
+        # Force-remove stale global command registrations before recreating
+        # the current local tree, so old option signatures cannot linger.
+        remote_commands = await self.tree.fetch_commands()
+        for remote_command in remote_commands:
+            await self.tree.delete_command(remote_command.id)
+        if remote_commands:
+            log.info("Removed %d old global command registrations.", len(remote_commands))
         synced = await self.tree.sync()
         log.info("Synced %d application commands.", len(synced))
 

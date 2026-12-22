@@ -56,6 +56,8 @@ async def init_db():
         );
         CREATE UNIQUE INDEX IF NOT EXISTS cutie_one_pending_application
           ON cutie_applications(guild_id, applicant_id) WHERE status='pending';
+        CREATE UNIQUE INDEX IF NOT EXISTS cutie_one_open_ticket
+          ON cutie_tickets(guild_id, opener_id) WHERE status='open';
         """)
         con.commit()
 
@@ -376,7 +378,7 @@ class TicketControls(discord.ui.View):
             transcript_status='sent to log channel' if transcript_sent else 'not delivered; check the log channel and bot permissions'
             await i.channel.send(embed=embed("🔒 Ticket Closed",f"Closed by {i.user.mention}. Transcript {transcript_status} 💗"))
         except discord.HTTPException: log.exception("Ticket close finalization failed")
-        await i.followup.send("Ticket closed. Transcript is ready 💗",ephemeral=True)
+        await i.followup.send("Ticket closed. Transcript was sent to the configured log channel 💗" if transcript_sent else "Ticket closed, but transcript delivery failed or no log channel is set. Please check the Ticket Studio log channel and bot permissions 🌷",ephemeral=True)
 
 
 class ApplyOpenView(discord.ui.View):

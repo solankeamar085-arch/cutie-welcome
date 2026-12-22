@@ -1,6 +1,6 @@
 # CUTIE 🎀 — Customizable Discord Welcome Bot
 
-CUTIE is a lightweight, cute, clean, and customizable Discord welcome bot. Server owners can set up welcome cards and optional goodbye messages using private slash-command controls. Each server's preferences are stored separately.
+CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners can configure welcome/goodbye cards, button/reaction roles, support tickets, and team applications using private slash-command studios. Settings are stored separately per server.
 
 **Stack:** Python 3.10+ · discord.py 2.x · SQLite  
 **Startup file:** `bot.py`  
@@ -8,98 +8,95 @@ CUTIE is a lightweight, cute, clean, and customizable Discord welcome bot. Serve
 
 ## Features
 
-- `/setup` — private main control panel with Welcome Setup, Goodbye Studio, and Banner Studio
-- Welcome ON/OFF toggle
-- Select a welcome text channel using Discord's channel picker
-- Edit welcome card title, message, and footer in a modal
-- `/hex set` — private Color Studio with Welcome/Goodbye target picker, 12 pastel presets, and custom 6-digit HEX
-- Customize card accent color using the private color studio
-- Custom card layout: server name + server icon in header, joining member avatar in the upper-right thumbnail, custom title/message, upload-only banner image, and custom footer
-- Optional member/server details and account/join timestamps via message placeholders
-- Banner Studio — request upload, then send an image attachment in the server channel
-- **Image customization is upload-only; image URLs/links are not accepted**
-- Upload accepts PNG, JPG, JPEG, WEBP, and GIF, up to 8 MB
-- Banner Studio — remove the uploaded card image
-- Welcome Setup — send a test card to the configured welcome channel
-- Goodbye Studio — enable/disable messages, choose a separate channel, edit title/message/footer, and set an independent card color
-- Role React Studio: `/role-setup` opens private Button Studio, React Studio, and Role Panel Manager, and Role Permission Studio to set/clear the single manager role directly from the private panel
-- Each role panel has an **Exclusive Roles** setting (default ON): when enabled, choosing a role removes other roles from that same panel; when disabled, members can keep multiple roles from that panel. Configure it in `/role-setup` → Role Panel Manager → select panel → Toggle Exclusive Roles
-- SQLite stores settings separately per Discord server
-- Safe mention policy prevents accidental @everyone/@here and role pings in bot messages
-- Token is loaded from an environment variable or private local `.env`
-
-## Custom message placeholders
-
-| Placeholder | What it inserts |
-|---|---|
-| `{user}` / `{mention}` | Joining member mention |
-| `{username}` / `{display_name}` / `{member}` | Member's display name |
-| `{server}` / `{server_name}` | Server name |
-| `{count}` / `{member_count}` | Current member count |
-| `{member_id}` | Discord member ID |
-| `{joined_at}` | Server join date/time (UTC) |
-| `{created_at}` / `{account_created}` | Account creation date/time (UTC) |
-| `{server_created}` | Server creation date/time (UTC) |
-
+- `/setup` — private main panel for Welcome, Goodbye, Banner and Refresh
+- `/hex set` — private Welcome/Goodbye Color Studio with pastel presets and custom HEX
+- Welcome ON/OFF, channel selection, editable title/message/footer, preview and banner upload/remove
+- Optional member/server placeholders in welcome and goodbye messages
+- Role React Studio: `/role-setup` opens Button Studio, React Studio, Role Panel Manager and Role Permission Studio
+- Persistent button/reaction role panels, manager-role permission checks, role hierarchy validation and exclusive-role setting
+- `/ticket setup` — private Ticket & Apply Control Center with Ticket Studio, Apply Studio, Permission Studio, Ticket Role and Apply Role Studio
+- Ticket Studio: choose public panel channel, optional ticket category and transcript log channel; publish a Create Ticket panel
+- Tickets create private channels with opener, bot and configured support-role access; one open ticket per member/server; staff Claim; Close & Transcript action; text transcript sent to configured log channel
+- Apply Studio: public Apply Now panel, private five-question application modal, configurable questions, staff review channel, Accept/Reject actions and applicant DM result
+- Separate Ticket Manager and Apply Manager roles; separate Ticket Support and Apply Review staff roles; Manage Server permission is the admin override
+- `/ticket thumbnail panel:image` — upload a ticket or apply panel image attachment (PNG/JPG/WEBP/GIF, up to 8 MB); republish the panel to show the updated thumbnail
+- SQLite settings, ticket records and application statuses persist across bot restarts
+- Safe mention defaults; token is loaded from a private environment variable or local `.env`
 
 ## Commands
 
 | Command | Purpose | Permission |
 |---|---|---|
-| `/setup` | Open CUTIE's private main control panel | Manage Server |
-| `/hex set` | Open the private Welcome/Goodbye color studio with 12 presets and Custom HEX | Manage Server |
-| `/role-setup` | Open private Button Studio, React Studio, and Role Panel Manager | Configured Role React Manager role or Manage Server |
+| `/setup` | Welcome/Goodbye/Banner control panel | Manage Server |
+| `/hex set` | Welcome/Goodbye Color Studio | Manage Server |
+| `/role-setup` | Button/Reaction Role studios | Role React Manager or Manage Server |
+| `/ticket setup` | Ticket & Apply Control Center | Manage Server |
+| `/ticket thumbnail panel:image` | Upload Ticket or Apply panel thumbnail | Manage Server |
+
+## Ticket & Apply setup
+
+1. Start CUTIE and run `/ticket setup`.
+2. In **Ticket Role Studio**, select the support staff role.
+3. In **Permission Studio**, set the Ticket Manager and Apply Manager roles separately.
+4. Open **Ticket Studio** and select the public ticket panel channel, optional category, and transcript log channel.
+5. Press **Publish Ticket Panel**. Members use Create Ticket; CUTIE needs Manage Channels, View Channels, Send Messages, Embed Links and Read Message History permissions, plus access to the chosen category.
+6. Open **Apply Role Studio** and select the application review staff role.
+7. Open **Apply Studio**, select public panel and review channels, use **Edit Questions**, then **Publish Apply Panel**.
+8. Upload an image with `/ticket thumbnail`, choose Ticket or Apply and attach the image. Republish the corresponding panel to apply it.
+9. Review staff use Accept/Reject on the private review-channel application embed. The applicant receives a result DM when possible.
 
 ## Repository structure
 
-- `bot.py` — startup, slash commands, member join/leave events, logging
-- `panel.py` — private setup dashboard, channel pickers, text modals, banner upload, and color studio
+- `bot.py` — startup, slash commands, member join/leave events, logging and module registration
+- `panel.py` — existing Welcome/Goodbye/Banner and color studios
+- `role_react.py` — existing button/reaction role panels, persistent role views and role permissions
+- `ticket_apply.py` — isolated Ticket & Apply studios, persistent buttons, private ticket creation, transcript, application forms and review controls
 - `welcome.py` — welcome-card builder and message placeholder formatting
-- `database.py` — SQLite initialization and per-server settings
-- `config.py` — defaults, token, data path, image limits
+- `database.py` — existing welcome/goodbye SQLite settings
+- `config.py` — defaults, token, data path and image limits
 - `requirements.txt` — Python dependencies
 - `.env.example` — safe example environment configuration
-- `.gitignore` — excludes secrets, local data, and uploaded images
+- `.gitignore` — excludes secrets and local data
 
 ## Discord setup
 
-1. Create an application at the [Discord Developer Portal](https://discord.com/developers/applications).
-2. Add a Bot user and copy its token privately. **Never add a real token to GitHub, chat, or screenshots.**
-3. Under Bot settings, enable **Server Members Intent** so join/leave events can arrive.
-4. Invite CUTIE using OAuth2 scopes `bot` and `applications.commands`.
-5. Grant the bot View Channels, Send Messages, Embed Links, Attach Files, and Read Message History permissions in the channels it will use.
-6. In your server, run `/setup`, open Welcome Setup or Goodbye Studio, select channels, and customize card text, footer, and colors.
-7. In Banner Studio, tap **Upload banner**, send the actual image attachment in the channel within five minutes, then refresh the panel. Use Welcome Setup → **Test welcome** to preview.
+1. Create an application in the Discord Developer Portal.
+2. Add a Bot user and keep its token private. Never add a real token to GitHub, chat or screenshots.
+3. Enable Server Members Intent for join/leave events.
+4. Invite CUTIE with OAuth2 scopes `bot` and `applications.commands`.
+5. Grant View Channels, Send Messages, Embed Links, Attach Files, Read Message History and Manage Channels where ticket features will be used. Grant Manage Roles only if CUTIE is expected to assign roles through its other role tools.
+6. Set the bot role above any roles CUTIE needs to manage.
+7. Install dependencies from `requirements.txt`, set `DISCORD_TOKEN` privately, and use `bot.py` as the startup file.
+8. Run `/setup`, `/role-setup`, or `/ticket setup` in Discord to configure the desired feature.
 
 ## Bot-Hosting.net setup
 
-1. Create a Python bot/server instance and upload or connect the repository.
-2. Choose Python 3.10 or newer if the host offers a version selector.
-3. Install dependencies from `requirements.txt` using the host's dependency installer.
+1. Create a Python instance and upload/connect the repository.
+2. Choose Python 3.10 or newer if available.
+3. Install dependencies from `requirements.txt`.
 4. Add `DISCORD_TOKEN` in the host's private environment/secrets panel.
-5. Set the startup file to `bot.py`.
-6. Ensure the host provides writable persistent storage. By default CUTIE saves data under `data/`; if supported, set `CUTIE_DATA_DIR` to the host's persistent data path.
-7. Start the bot and check logs for the message `CUTIE is online`.
-8. Run `/setup` in Discord to finish server setup.
-
-For local testing, copy `.env.example` to `.env`, add the token there, install requirements, and run `python bot.py`. Keep `.env` private and out of GitHub.
+5. Set startup file to `bot.py`.
+6. Ensure writable persistent storage. CUTIE saves data under `data/`; configure `CUTIE_DATA_DIR` if the host has a persistent-data path.
+7. Start the bot and check the host console for errors and the online log.
+8. Run the setup slash commands in Discord.
 
 ## Troubleshooting
 
-- **Slash commands don't appear:** wait a little after startup, check logs for command sync, and confirm the invite included `applications.commands`.
-- **Bot doesn't welcome new members:** confirm Server Members Intent is enabled in the Developer Portal and that the bot is online.
-- **Welcome card can't send:** check channel permissions for View Channel, Send Messages, Embed Links, and Attach Files.
-- **Image disappears after restart/reinstall:** use persistent storage and back up the `data/` folder; temporary host storage can be wiped.
-- **Bot doesn't start:** verify the token environment variable and dependency installation, then inspect host console logs.
+- **Slash commands don't appear:** check startup logs, bot invite scopes and command sync; allow Discord a short time to refresh command suggestions.
+- **Ticket creation fails:** CUTIE needs Manage Channels and permission to view the selected category. Check the bot's role and category overwrites.
+- **Transcript isn't delivered:** set a Ticket Studio transcript log channel and grant View Channel, Send Messages and Attach Files there.
+- **Applications can't be submitted:** set the Apply Studio review channel and grant CUTIE Send Messages and Embed Links there.
+- **Bot doesn't welcome new members:** confirm Server Members Intent is enabled and CUTIE is online.
+- **Bot doesn't start:** verify token environment variable and dependency installation, then inspect host console logs.
 
 ## Privacy, safety, and hosting limits
 
-- CUTIE saves guild IDs, selected channel IDs, customization text/color, and image paths in its SQLite settings database.
-- Uploaded image files are saved on the bot host; server owners should only upload artwork they have permission to use.
+- CUTIE stores guild IDs, channel/role IDs, configuration text, ticket opener/claim/status records, application statuses and image URLs in SQLite.
+- Ticket transcripts include messages and attachment URLs from the ticket channel; staff should handle them as private support records.
 - The bot does not need or store member passwords or Discord user tokens.
-- Keep the bot token private and rotate it immediately if it is exposed.
-- This repository is bot software, not a hosting provider. Real uptime, persistent storage, and resource limits depend on the host and its plan.
-- Code has not been declared production-tested until it is run on a host and verified in a real Discord server.
+- Keep the bot token private and rotate it immediately if exposed.
+- This repository is bot software; real uptime, storage persistence and resource limits depend on the host and its plan.
+- New Ticket & Apply code has static review only until it is run on the host and verified in a real Discord server.
 
 ## License
 

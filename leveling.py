@@ -268,7 +268,7 @@ class RankedCardModal(discord.ui.Modal, title="🏆 Customize Ranked Card"):
         await save_config(self.guild_id, rank_title=self.title_text.value.strip(),
                           rank_message=self.message.value.strip(), rank_footer=self.footer.value.strip(),
                           rank_banner_url=url or None)
-        await interaction.response.send_message("Ranked card customization saved 🎨 Use /level rank to preview it.", ephemeral=True)
+        await interaction.response.send_message("Ranked card customization saved 🎨 Use /levelranked rank to preview it.", ephemeral=True)
 
 
 class XPSettingsModal(discord.ui.Modal, title="⚙️ Level XP Settings"):
@@ -526,7 +526,7 @@ class LevelCog(commands.Cog):
             await save_config(i.guild_id, rank_banner_url=banner.url)
         cfg = await get_config(i.guild_id)
         note = "\n\nBanner uploaded and saved 🎨" if banner else "\n\nTo upload/change the card banner, run `/level setup` again and attach an image."
-        await i.response.send_message(embed=level_home_embed(cfg).add_field(name="Card Banner", value="Uploaded" if cfg.get("rank_banner_url") else "Not set", inline=True), view=LevelHome(i.guild_id), ephemeral=True)
+        home = level_home_embed(cfg)\n        home.add_field(name="Ranked Card Banner", value="Configured" if cfg.get("rank_banner_url") else "Not set", inline=True)\n        if banner:\n            home.add_field(name="Banner Update", value="Uploaded and saved 🎨", inline=True)\n        await i.response.send_message(embed=home, view=LevelHome(i.guild_id), ephemeral=True)
     @level_group.command(name="rank", description="Show your or another member's CUTIE rank card")
     @app_commands.guild_only()
     async def rank(self, i, member: discord.Member = None):

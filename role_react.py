@@ -274,7 +274,10 @@ class ButtonRole(discord.ui.Button):
         role = i.guild.get_role(self.role_id) if i.guild else None
         if role is None:
             return await i.response.send_message("This role is no longer available. Please contact a server admin 🌷", ephemeral=True)
-        me = i.guild.me\n        if me is None or not me.guild_permissions.manage_roles:\n            return await i.response.send_message("CUTIE needs the Manage Roles permission to assign roles 💗", ephemeral=True)\n        if role.is_default() or role.managed or role >= me.top_role:
+        me = i.guild.me
+        if me is None or not me.guild_permissions.manage_roles:
+            return await i.response.send_message("CUTIE needs the Manage Roles permission to assign roles 💗", ephemeral=True)
+        if role.is_default() or role.managed or role >= me.top_role:
             return await i.response.send_message("CUTIE can't manage this role. Move the bot role above it in Server Settings 💗", ephemeral=True)
         try:
             if role in i.user.roles:

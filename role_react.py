@@ -219,7 +219,7 @@ class RolePanelModal(discord.ui.Modal):
         self.add_item(self.description)
 
     async def on_submit(self, i):
-        if i.guild_id != self.guild_id or i.user.id != self.user_id or not admin_check(i):
+        if i.guild_id != self.guild_id or i.user.id != self.user_id or not has_role_react_access(i):
             return await i.response.send_message("This setup belongs to its creator and server. Role React Manager role or Manage Server permission is required 💗", ephemeral=True)
         await i.response.send_message(
             embed=role_embed("🌷 Panel Draft • Step 2",
@@ -239,7 +239,7 @@ class RolePanelBuilder(discord.ui.View):
         self.add_item(PublishChannelSelect())
 
     async def interaction_check(self, i):
-        if i.guild_id != self.guild_id or i.user.id != self.user_id or not admin_check(i):
+        if i.guild_id != self.guild_id or i.user.id != self.user_id or not has_role_react_access(i):
             await i.response.send_message("This private draft belongs to its creator and server. Role React Manager role or Manage Server permission is required 💗", ephemeral=True)
             return False
         return True

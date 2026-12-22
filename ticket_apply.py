@@ -72,6 +72,11 @@ async def init_db():
         CREATE UNIQUE INDEX IF NOT EXISTS cutie_one_open_ticket
           ON cutie_tickets(guild_id, opener_id) WHERE status='open';
         """)
+        # Recover tickets interrupted while closing (for example, a host restart).
+        # They become closable again; staff can rerun transcript/close actions.
+        recovered = con.execute("UPDATE cutie_tickets SET status='open' WHERE status='closing'").rowcount
+        if recovered:
+            log.warning("Recovered %d ticket(s) left in closing state after interruption", recovered)
         con.commit()
 
 
@@ -273,8 +278,11 @@ class RoleSaveSelect(discord.ui.RoleSelect):
     def __init__(self,key,placeholder,row=0):
         super().__init__(placeholder=placeholder,min_values=1,max_values=1,row=row); self.key=key
     async def callback(self,i):
-        save(self.view.gid,**{self.key:self.values[0].id})
-        await i.response.send_message(f"Saved role: {self.values[0].mention} 💗",ephemeral=True)
+        role = self.values[0]
+        if role.id == i.guild.default_role.id:
+            return await i.response.send_message("The @everyone role can't be used here because it would make private tickets visible to all members. Choose a staff or manager role 💗",ephemeral=True)
+        save(self.view.gid,**{self.key:role.id})
+        await i.response.send_message(f"Saved role: {role.mention} 💗",ephemeral=True)
 
 
 class ChannelSaveSelect(discord.ui.ChannelSelect):

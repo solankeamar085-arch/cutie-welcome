@@ -31,7 +31,7 @@ def section_embed(guild, settings, section):
         ch=guild.get_channel(settings["channel_id"]) if settings["channel_id"] else None
         e.add_field(name="🌷 Welcome messages",value=f"{status(settings['enabled'])}  •  {ch.mention if ch else 'Choose your welcome channel'}",inline=False)
         e.add_field(name="💌 Your welcome card",value=f"**{discord.utils.escape_markdown(settings.get('title') or 'Welcome!')}**\n{discord.utils.escape_markdown((settings.get('message') or '')[:250])}",inline=False)
-        e.add_field(name="🌸 Cute card color palette",value="🌸 Rose  `#F7B7D2`   🪻 Lilac  `#CDB7F6`\n🌷 Peach  `#FFD2B8`   🌼 Mint  `#BFE8D0`\n🩵 Sky  `#B8E3F5`   🤍 Vanilla  `#F5E6CC`\nTap a flower button below to apply its HEX color instantly 🎨",inline=False)
+        e.add_field(name="🌸 Cute card color palette",value="🌹 Rose  `#F7B7D2`   🦋 Lilac  `#CDB7F6`\n🍑 Peach  `#FFD2B8`   🐸 Mint  `#BFE8D0`\n🐦 Sky  `#B8E3F5`   🐰 Vanilla  `#F5E6CC`\nTap a cute icon button below to apply its HEX color instantly 🎨",inline=False)
     elif section=="goodbye":
         ch=guild.get_channel(settings["goodbye_channel_id"]) if settings["goodbye_channel_id"] else None
         e.add_field(name="🌙 Goodbye status",value=f"{status(settings['goodbye_enabled'])}  •  {ch.mention if ch else 'Choose a channel'}",inline=False)
@@ -100,7 +100,7 @@ class WelcomePanel(BasePanel):
     async def set_preset(self,i,color,name):
         s=await get_settings(self.guild_id); s["color"]=color; await save_settings(self.guild_id,s)
         await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"welcome"),view=self)
-        await i.followup.send(f"{name} card color applied! #{color:06X} 🌸",ephemeral=True)
+        await i.followup.send(f"{name} card color applied! #{color:06X} 🎨",ephemeral=True)
     @discord.ui.button(label="Welcome ON / OFF",emoji="🌷",style=discord.ButtonStyle.success,row=0)
     async def toggle(self,i,b):
         s=await get_settings(self.guild_id); s["enabled"]=0 if s["enabled"] else 1; await save_settings(self.guild_id,s)
@@ -111,17 +111,17 @@ class WelcomePanel(BasePanel):
     async def message(self,i,b): await i.response.send_modal(MessageModal(self.guild_id,await get_settings(self.guild_id),"welcome"))
     @discord.ui.button(label="Card color",emoji="🎨",style=discord.ButtonStyle.secondary,row=1)
     async def color(self,i,b): await i.response.send_modal(ColorModal(self.guild_id,await get_settings(self.guild_id)))
-    @discord.ui.button(label="Rose #F7B7D2",emoji="🌸",style=discord.ButtonStyle.secondary,row=3)
+    @discord.ui.button(label="Rose #F7B7D2",emoji="🌹",style=discord.ButtonStyle.secondary,row=3)
     async def rose(self,i,b): await self.set_preset(i,0xF7B7D2,"Rose")
-    @discord.ui.button(label="Lilac #CDB7F6",emoji="🪻",style=discord.ButtonStyle.secondary,row=3)
+    @discord.ui.button(label="Lilac #CDB7F6",emoji="🦋",style=discord.ButtonStyle.secondary,row=3)
     async def lilac(self,i,b): await self.set_preset(i,0xCDB7F6,"Lilac")
-    @discord.ui.button(label="Peach #FFD2B8",emoji="🌷",style=discord.ButtonStyle.secondary,row=3)
+    @discord.ui.button(label="Peach #FFD2B8",emoji="🍑",style=discord.ButtonStyle.secondary,row=3)
     async def peach(self,i,b): await self.set_preset(i,0xFFD2B8,"Peach")
-    @discord.ui.button(label="Mint #BFE8D0",emoji="🌼",style=discord.ButtonStyle.secondary,row=3)
+    @discord.ui.button(label="Mint #BFE8D0",emoji="🐸",style=discord.ButtonStyle.secondary,row=3)
     async def mint(self,i,b): await self.set_preset(i,0xBFE8D0,"Mint")
-    @discord.ui.button(label="Sky #B8E3F5",emoji="🩵",style=discord.ButtonStyle.secondary,row=3)
+    @discord.ui.button(label="Sky #B8E3F5",emoji="🐦",style=discord.ButtonStyle.secondary,row=3)
     async def sky(self,i,b): await self.set_preset(i,0xB8E3F5,"Sky")
-    @discord.ui.button(label="Vanilla #F5E6CC",emoji="🤍",style=discord.ButtonStyle.secondary,row=3)
+    @discord.ui.button(label="Vanilla #F5E6CC",emoji="🐰",style=discord.ButtonStyle.secondary,row=3)
     async def vanilla(self,i,b): await self.set_preset(i,0xF5E6CC,"Vanilla")
     @discord.ui.button(label="Test welcome",emoji="💗",style=discord.ButtonStyle.primary,row=2)
     async def test(self,i,b):

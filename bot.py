@@ -8,6 +8,8 @@ from config import TOKEN
 from database import get_settings, init_db
 from panel import HomePanel, home_embed, ColorStudioPanel
 import role_react
+import ticket_apply
+import leveling
 
 from welcome import build_welcome, format_message
 
@@ -20,11 +22,14 @@ log = logging.getLogger("cutie")
 
 intents = discord.Intents.default()
 intents.members = True  # Enable Server Members Intent in the Developer Portal.
+intents.message_content = True  # Enable Message Content Intent in the Developer Portal for XP.
 
 class CutieBot(commands.Bot):
     async def setup_hook(self):
         await init_db()
         await role_react.setup(self)
+        await ticket_apply.setup(self)
+        await leveling.setup(self)
         synced = await self.tree.sync()
         log.info("Synced %d application commands.", len(synced))
 
@@ -33,6 +38,14 @@ bot = CutieBot(command_prefix="!", intents=intents)
 @bot.event
 async def on_ready():
     log.info("CUTIE is online as %s (ID: %s)", bot.user, bot.user.id if bot.user else "?")
+
+@bot.event
+async def on_message(message: discord.Message):
+    try:
+        await leveling.handle_message(message)
+    except Exception:
+        log.exception("CUTIE leveling message handler failed")
+    await bot.process_commands(message)
 
 @bot.event
 async def on_member_join(member: discord.Member):

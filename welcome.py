@@ -8,12 +8,19 @@ from database import get_settings
 log = logging.getLogger(__name__)
 
 def format_message(template: str, member: discord.Member) -> str:
-    """Replace CUTIE's supported placeholders in a welcome message."""
-    return (
-        template.replace("{user}", member.mention)
-        .replace("{server}", discord.utils.escape_markdown(member.guild.name))
-        .replace("{count}", str(member.guild.member_count or 0))
-    )
+    """Safely replace CUTIE's supported welcome placeholders."""
+    safe_name = discord.utils.escape_markdown(member.display_name)
+    safe_server = discord.utils.escape_markdown(member.guild.name)
+    replacements = {
+        "{user}": member.mention,
+        "{username}": safe_name,
+        "{member}": safe_name,
+        "{server}": safe_server,
+        "{count}": str(member.guild.member_count or 0),
+    }
+    for placeholder, value in replacements.items():
+        template = template.replace(placeholder, value)
+    return template
 
 async def build_welcome(member: discord.Member):
     settings = await get_settings(member.guild.id)

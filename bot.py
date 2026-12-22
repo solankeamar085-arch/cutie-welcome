@@ -5,7 +5,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from config import TOKEN
-from database import get_settings, init_db, save_settings
+from database import get_settings, init_db
 from panel import HomePanel, home_embed, ColorStudioPanel
 
 from welcome import build_welcome, format_message

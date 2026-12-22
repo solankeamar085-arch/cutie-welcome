@@ -21,9 +21,9 @@ QUESTIONS = ["Why would you like to join our team?", "What experience do you hav
 def valid_image_bytes(extension, data):
     """Check real image signatures, not only the user-supplied filename."""
     if extension in {".jpg", ".jpeg"}:
-        return data.startswith(b"\\xff\\xd8\\xff")
+        return data.startswith(b"\xff\xd8\\xff")
     if extension == ".png":
-        return data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+        return data.startswith(b"\x89PNG\r\n\x1a\n")
     if extension == ".gif":
         return data.startswith((b"GIF87a", b"GIF89a"))
     if extension == ".webp":
@@ -386,8 +386,8 @@ class TicketOpenView(discord.ui.View):
                 await i.followup.send("CUTIE created a channel but couldn't save its ticket record. Cleanup was attempted; please check the channel list and host database/logs before trying again 🌷",ephemeral=True)
                 return
             try:
-                await ch.send(embed=embed("🎫 Support Ticket",f"Hi {i.user.mention}! Describe your issue here and our staff will help.\\n\\n"
-                    f"Support role: {sr.mention if sr else 'Not configured'}\\nUse Claim or Close & Transcript below.",color=PURPLE),
+                await ch.send(embed=embed("🎫 Support Ticket",f"Hi {i.user.mention}! Describe your issue here and our staff will help.\n\n"
+                    f"Support role: {sr.mention if sr else 'Not configured'}\nUse Claim or Close & Transcript below.",color=PURPLE),
                     view=TicketControls(),allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
             except discord.HTTPException:
                 with connect() as con:
@@ -469,8 +469,8 @@ class TicketControls(discord.ui.View):
         transcript_sent=False
         if isinstance(logch,discord.TextChannel):
             try:
-                payload="\\n".join(lines).encode("utf-8")
-                if len(payload)>7_500_000: payload=payload[:7_500_000]+b"\\n[Transcript truncated to fit Discord upload limit.]"
+                payload="\n".join(lines).encode("utf-8")
+                if len(payload)>7_500_000: payload=payload[:7_500_000]+b"\n[Transcript truncated to fit Discord upload limit.]"
                 await logch.send(embed=embed("📜 Ticket Transcript",f"Ticket #{row['ticket_id']} • Closed by {i.user.mention}"),
                     file=discord.File(io.BytesIO(payload),filename=f"ticket-{row['ticket_id']}.txt"))
                 transcript_sent=True

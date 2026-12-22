@@ -261,7 +261,13 @@ class ApplyStudio(Studio):
         if cfg.get("apply_thumbnail") and not panel_perms.attach_files:
             return await i.response.send_message("CUTIE also needs Attach Files to publish the saved thumbnail 💗",ephemeral=True)
         panel_embed, panel_file = panel_embed_and_file(cfg["apply_title"], cfg["apply_description"], cfg.get("apply_thumbnail"), PURPLE)
-        try: await ch.send(embed=panel_embed, file=panel_file, view=ApplyOpenView())
+        panel_embed.set_footer(text="CUTIE Team Applications • Staff will review your submission")
+        try:
+            # Match the ticket panel: banner image first, then description + Apply Now button.
+            if panel_file:
+                panel_embed.set_image(url=None)
+                await ch.send(file=panel_file)
+            await ch.send(embed=panel_embed, view=ApplyOpenView())
         except discord.HTTPException:
             log.exception("Apply panel publish failed"); return await i.response.send_message("Publish failed. Check bot channel permissions and host logs 💗",ephemeral=True)
         await i.response.send_message(f"Apply panel published in {ch.mention} 📝",ephemeral=True)

@@ -347,10 +347,22 @@ class TicketOpenView(discord.ui.View):
                     await ch.delete(reason="CUTIE duplicate ticket cleanup")
                 except discord.HTTPException:
                     log.exception("Could not clean up duplicate ticket channel")
-                with connect() as con:
-                    row=con.execute("SELECT channel_id FROM cutie_tickets WHERE guild_id=? AND opener_id=? AND status='open'",(i.guild_id,i.user.id)).fetchone()
-                existing=i.guild.get_channel(row["channel_id"]) if row else None
-                await i.followup.send(f"You already have an open ticket: {existing.mention} 💗" if existing else "A ticket was already created. Please check your ticket list 💗",ephemeral=True)
+                try:
+                    with connect() as con:
+                        row=con.execute("SELECT channel_id FROM cutie_tickets WHERE guild_id=? AND opener_id=? AND status='open'",(i.guild_id,i.user.id)).fetchone()
+                    existing=i.guild.get_channel(row["channel_id"]) if row else None
+                except sqlite3.Error:
+                    log.exception("Could not retrieve existing ticket after duplicate insert")
+                    existing=None
+                await i.followup.send(f"You already have an open ticket: {existing.mention} 💗" if existing else "A ticket was already created or database lookup failed. Please check the ticket channel list and ask an admin if needed 💗",ephemeral=True)
+                return
+            except sqlite3.Error:
+                log.exception("Ticket database insert failed")
+                try:
+                    await ch.delete(reason="CUTIE ticket database insert failed; cleanup")
+                except discord.HTTPException:
+                    log.exception("Could not clean up channel after ticket database failure")
+                await i.followup.send("CUTIE created a channel but couldn't save its ticket record. Cleanup was attempted; please check the channel list and host database/logs before trying again 🌷",ephemeral=True)
                 return
             try:
                 await ch.send(embed=embed("🎫 Support Ticket",f"Hi {i.user.mention}! Describe your issue here and our staff will help.\\n\\n"
@@ -502,6 +514,12 @@ class ApplicationModal(discord.ui.Modal):
                 try: await msg.delete()
                 except discord.HTTPException: log.exception("Could not delete duplicate application review message")
                 return await i.followup.send("You already have a pending application 💗", ephemeral=True)
+            except sqlite3.Error:
+                log.exception("Application database insert failed")
+                try: await msg.delete()
+                except discord.HTTPException: log.exception("Could not clean up review message after database failure")
+                await i.followup.send("CUTIE couldn't save your application record. The review message cleanup was attempted; please try again later or contact staff if it remains in the review channel 🌷",ephemeral=True)
+                return
             await i.followup.send("Application submitted successfully! Staff will review it 💗",ephemeral=True)
         except discord.HTTPException:
             log.exception("Application submission failed")
@@ -517,11 +535,15 @@ class ReviewView(discord.ui.View):
         cfg=config(i.guild_id)
         if not manager(i,cfg,"apply_manager_role") and not staff(i,cfg.get("apply_staff_role")):
             return await i.response.send_message("Only application staff, Apply Manager, or server admins can review 💗",ephemeral=True)
-        with connect() as con:
-            row=con.execute("SELECT * FROM cutie_applications WHERE guild_id=? AND review_message_id=?",(i.guild_id,i.message.id)).fetchone()
-            if not row or row["status"]!="pending":return await i.response.send_message("Already reviewed 🌷",ephemeral=True)
-            changed=con.execute("UPDATE cutie_applications SET status=? WHERE application_id=? AND status='pending'",(status,row["application_id"])).rowcount
-            con.commit()
+        try:
+            with connect() as con:
+                row=con.execute("SELECT * FROM cutie_applications WHERE guild_id=? AND review_message_id=?",(i.guild_id,i.message.id)).fetchone()
+                if not row or row["status"]!="pending":return await i.response.send_message("Already reviewed 🌷",ephemeral=True)
+                changed=con.execute("UPDATE cutie_applications SET status=? WHERE application_id=? AND status='pending'",(status,row["application_id"])).rowcount
+                con.commit()
+        except sqlite3.Error:
+            log.exception("Application review database update failed")
+            return await i.response.send_message("Couldn't save this review decision because of a database issue. No decision was confirmed; please try again or contact an admin 🌷",ephemeral=True)
         if not changed:
             return await i.response.send_message("This application was already reviewed 🌷",ephemeral=True)
         e=i.message.embeds[0] if i.message.embeds else embed("Application","Reviewed")

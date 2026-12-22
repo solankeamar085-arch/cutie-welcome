@@ -12,7 +12,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord welcome bot. Serve
 - Welcome ON/OFF toggle
 - Select a welcome text channel using Discord's channel picker
 - Edit welcome card title, message, and footer in a modal
-- Customize card accent color using a 6-digit HEX code
+- `/hex set` — private Color Studio with Welcome/Goodbye target picker, 12 pastel presets, and custom 6-digit HEX\n- Customize card accent color using the private color studio
 - Custom card layout: server name + server icon in header, joining member avatar in the upper-right thumbnail, custom title/message, upload-only banner image, and custom footer
 - Optional member/server details and account/join timestamps via message placeholders
 - Banner Studio — request upload, then send an image attachment in the server channel
@@ -43,12 +43,12 @@ CUTIE is a lightweight, cute, clean, and customizable Discord welcome bot. Serve
 
 | Command | Purpose | Permission |
 |---|---|---|
-| `/setup` | Open CUTIE's private main control panel | Manage Server |
+| `/setup` | Open CUTIE's private main control panel | Manage Server |\n| `/hex set` | Open the private Welcome/Goodbye color studio with 12 presets and Custom HEX | Manage Server |
 
 ## Repository structure
 
 - `bot.py` — startup, slash commands, member join/leave events, logging
-- `panel.py` — private setup dashboard, channel pickers, text/color modals
+- `panel.py` — private setup dashboard, channel pickers, text modals, banner upload, and color studio
 - `welcome.py` — welcome-card builder and message placeholder formatting
 - `database.py` — SQLite initialization and per-server settings
 - `config.py` — defaults, token, data path, image limits

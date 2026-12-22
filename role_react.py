@@ -1,5 +1,6 @@
 import logging
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 
 import discord
@@ -21,8 +22,18 @@ def connect():
     return db
 
 
+@contextmanager
+def db_session():
+    db = connect()
+    try:
+        with db:
+            yield db
+    finally:
+        db.close()
+
+
 async def init_role_db():
-    with connect() as db:
+    with db_session() as db:
         db.execute("""CREATE TABLE IF NOT EXISTS role_panels (
             panel_id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL,
             panel_type TEXT NOT NULL, channel_id INTEGER NOT NULL, message_id INTEGER NOT NULL,
@@ -74,7 +85,7 @@ class RoleReactHome(discord.ui.View):
 
     @discord.ui.button(label="Role Panel Manager", emoji="🗂️", style=discord.ButtonStyle.secondary, row=1)
     async def manager(self, i, b):
-        with connect() as db:
+        with db_session() as db:
             rows = db.execute("SELECT panel_id,panel_type,title,channel_id,message_id FROM role_panels WHERE guild_id=? ORDER BY panel_id DESC LIMIT 25", (self.guild_id,)).fetchall()
         if not rows:
             return await i.response.send_message("No role panels yet 🌷 Create one in Button Studio or React Studio first.", ephemeral=True)
@@ -104,7 +115,7 @@ class PanelManagerSelect(discord.ui.Select):
         super().__init__(placeholder="🗂️ Choose a role panel to manage", min_values=1, max_values=1, options=options)
     async def callback(self, i):
         panel_id = int(self.values[0])
-        with connect() as db:
+        with db_session() as db:
             row = db.execute("SELECT * FROM role_panels WHERE panel_id=? AND guild_id=?", (panel_id, i.guild_id)).fetchone()
             items = db.execute("SELECT role_id,emoji,label FROM role_panel_items WHERE panel_id=?", (panel_id,)).fetchall()
         if row is None:
@@ -130,7 +141,7 @@ class DeletePanelView(discord.ui.View):
             pass
         except discord.Forbidden:
             return await i.response.send_message("I couldn't delete the public panel. Check my Manage Messages permission 💗", ephemeral=True)
-        with connect() as db:
+        with db_session() as db:
             db.execute("DELETE FROM reaction_role_map WHERE guild_id=? AND channel_id=? AND message_id=?", (self.guild_id, self.channel_id, self.message_id))
             db.execute("DELETE FROM role_panel_items WHERE panel_id=?", (self.panel_id,))
             db.execute("DELETE FROM role_panels WHERE panel_id=? AND guild_id=?", (self.panel_id, self.guild_id))
@@ -232,7 +243,7 @@ class RolePanelBuilder(discord.ui.View):
                     await msg.add_reaction(emoji)
         except discord.HTTPException:
             return await i.followup.send("Could not publish the panel. Check channel permissions and try again 🌷", ephemeral=True)
-        with connect() as db:
+        with db_session() as db:
             cur = db.execute("INSERT INTO role_panels(guild_id,panel_type,channel_id,message_id,title,description,created_by) VALUES(?,?,?,?,?,?,?)",
                 (guild.id, self.panel_type, self.channel.id, msg.id, self.title, self.description, i.user.id))
             panel_id = cur.lastrowid
@@ -292,7 +303,7 @@ class ButtonRole(discord.ui.Button):
 
 
 async def restore_button_views(bot):
-    with connect() as db:
+    with db_session() as db:
         panels = db.execute("SELECT panel_id,message_id FROM role_panels WHERE panel_type='button'").fetchall()
         for panel in panels:
             items = db.execute("SELECT role_id,label,emoji FROM role_panel_items WHERE panel_id=?", (panel["panel_id"],)).fetchall()
@@ -304,7 +315,7 @@ async def handle_raw_reaction(bot, payload, adding):
     if payload.guild_id is None or (adding and payload.member and payload.member.bot):
         return
     emoji = str(payload.emoji)
-    with connect() as db:
+    with db_session() as db:
         row = db.execute("SELECT role_id FROM reaction_role_map WHERE guild_id=? AND channel_id=? AND message_id=? AND emoji=?",
             (payload.guild_id, payload.channel_id, payload.message_id, emoji)).fetchone()
     if not row:

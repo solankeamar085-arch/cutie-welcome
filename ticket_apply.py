@@ -204,12 +204,12 @@ def panel_embed_and_file(title, description, image_path=None, color=PINK):
 
 def home(cfg):
     return embed("🎀 CUTIE • Ticket & Apply Center",
-        "Manage support tickets and team applications in separate studios.\n\n"
+        "Manage support tickets, reports and team applications from one private control center.\n\n"
         f"🎫 Ticket panel: {'Set' if cfg.get('ticket_panel_channel') else 'Not set'}\n"
         f"📝 Apply panel: {'Set' if cfg.get('apply_panel_channel') else 'Not set'}\n"
         f"🛡️ Ticket Manager: {'Set' if cfg.get('ticket_manager_role') else 'Not set'}\n"
         f"🛡️ Apply Manager: {'Set' if cfg.get('apply_manager_role') else 'Not set'}\n\n"
-        "Panel banner upload: use /ticket thumbnail and attach an image.")
+        "Ticket Studio includes panel text, staff roles, logs, image manager and publishing controls. Apply Studio remains separate.")
 
 
 class HomePanel(discord.ui.View):
@@ -224,7 +224,7 @@ class HomePanel(discord.ui.View):
     @discord.ui.button(label="Ticket Studio", emoji="🎫", style=discord.ButtonStyle.primary, row=0)
     async def ticket(self, i, b):
         await i.response.edit_message(embed=embed("🎫 CUTIE • Ticket Studio",
-            "Panel layout: description first, wide banner image below the text, then Need Help and Report Member buttons. Select the public panel channel, optional category and transcript archive channel. Configure Ticket Support and Report Staff roles, then publish. Use /ticket thumbnail to upload or replace the banner."),
+            "Configure the public panel channel, ticket category, transcript log channel, Ticket Support and Report Staff roles. Edit title/description/footer, review logs and publish from here. The image manager explains the supported upload flow."),
             view=TicketStudio(self.gid))
     @discord.ui.button(label="Apply Studio", emoji="📝", style=discord.ButtonStyle.primary, row=0)
     async def apply(self, i, b):
@@ -293,6 +293,12 @@ class TicketPanelTextModal(discord.ui.Modal, title="🎫 Edit Ticket Panel Text"
 class TicketStudio(Studio):
     def __init__(self,gid):
         super().__init__(gid); self.add_item(TicketPanelChannel()); self.add_item(TicketCategory()); self.add_item(TicketLogChannel())
+    @discord.ui.button(label="Ticket Staff Role", emoji="🎭", style=discord.ButtonStyle.secondary, row=2)
+    async def staff_role(self,i,b):
+        await i.response.edit_message(embed=embed("🎭 CUTIE • Ticket Staff Role","Set or clear the role allowed to view and manage member support tickets."),view=TicketRoles(self.gid))
+    @discord.ui.button(label="Report Staff Roles", emoji="🚨", style=discord.ButtonStyle.secondary, row=2)
+    async def report_role(self,i,b):
+        await i.response.edit_message(embed=embed("🚨 CUTIE • Report Staff Roles","Set Report Staff and Report Manager access for private report rooms."),view=ReportRoles(self.gid))
     @discord.ui.button(label="Edit Panel Text", emoji="✏️", style=discord.ButtonStyle.primary, row=3)
     async def edit_text(self,i,b):
         await i.response.send_modal(TicketPanelTextModal(self.gid))

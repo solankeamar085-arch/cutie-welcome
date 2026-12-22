@@ -11,9 +11,9 @@ CUTIE is a lightweight, cute, clean, and customizable Discord welcome bot. Serve
 - `/welcome` — private setup dashboard with a live settings summary
 - Welcome ON/OFF toggle
 - Select a welcome text channel using Discord's channel picker
-- Edit welcome message and footer in a modal
+- Edit welcome card title, message, and footer in a modal
 - Customize card accent color using a 6-digit HEX code
-- Card shows member display name/avatar, server name, and member count
+- Custom card layout: server name + server icon in header, joining member avatar in the upper-right thumbnail, custom title/message, upload-only banner image, and custom footer\n- Optional member/server details and account/join timestamps via message placeholders
 - `/welcome_image` — upload a custom image attachment for the card
 - **Image customization is upload-only; image URLs/links are not accepted**
 - Upload accepts PNG, JPG, JPEG, WEBP, and GIF, up to 8 MB

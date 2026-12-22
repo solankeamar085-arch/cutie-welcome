@@ -22,4 +22,4 @@ jobs:
       - name: Import bot modules without starting the bot
         run: python -c "import config, database, welcome, panel, role_react, ticket_apply; print('CUTIE modules imported successfully')"
       - name: Smoke-test application question modal
-        run: python -c "from ticket_apply import QuestionModal; modal = QuestionModal(123); assert len(modal.children) == 5, f'Expected 5 question inputs, got {len(modal.children)}'; print('Application modal has exactly five inputs')"
+        run: python -c "import asyncio, tempfile; from pathlib import Path; import ticket_apply; ticket_apply.DB_PATH = Path(tempfile.mkdtemp()) / 'test.sqlite3'; asyncio.run(ticket_apply.init_db()); modal = ticket_apply.QuestionModal(123); assert len(modal.children) == 5, f'Expected 5 question inputs, got {len(modal.children)}'; print('Application modal has exactly five inputs')"

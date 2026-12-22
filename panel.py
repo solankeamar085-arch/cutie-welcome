@@ -1,3 +1,4 @@
+import asyncio
 import discord
 from pathlib import Path
 
@@ -12,18 +13,42 @@ def status(value):
 def cute_success(title, description, color=0xECA9D2, theme="✨  ♡  ✦  ♡  ✨"):
     e=discord.Embed(
         title=f"🎀 {title}",
-        description=f"{theme}\\n\\n{description}\\n\\n╰┈➤ **Done with love by CUTIE** 💗",
+        description=f"{theme}\n\n{description}\n\n╰┈➤ **Done with love by CUTIE** 💗",
         color=discord.Color(color),
     )
     e.set_footer(text="CUTIE • Sweet little updates 🌸")
     return e
 
 
+def cute_loading(title, color=0xECA9D2, theme="🌸  →  ✨  →  💗"):
+    e=discord.Embed(
+        title=f"⏳ {title}",
+        description=f"{theme}\n\nA tiny moment… CUTIE is working on it ♡",
+        color=discord.Color(color),
+    )
+    e.set_footer(text="CUTIE • Please wait a little 🌷")
+    return e
+
+
 async def send_success(interaction, title, description, color=0xECA9D2, theme="✨  ♡  ✦  ♡  ✨"):
     await interaction.response.send_message(
-        embed=cute_success(title, description, color, theme),
+        embed=cute_loading("Saving your cute changes…",color,theme),
         ephemeral=True,
     )
+    await asyncio.sleep(0.45)
+    await interaction.edit_original_response(
+        embed=cute_success(title,description,color,theme)
+    )
+
+
+async def send_followup_success(interaction, title, description, color=0xECA9D2, theme="✨  ♡  ✦  ♡  ✨"):
+    msg=await interaction.followup.send(
+        embed=cute_loading("Finishing up…",color,theme),
+        ephemeral=True,
+        wait=True,
+    )
+    await asyncio.sleep(0.45)
+    await msg.edit(embed=cute_success(title,description,color,theme))
 
 
 def home_embed(guild, settings):
@@ -200,7 +225,7 @@ class WelcomePanel(BasePanel):
         try: await ch.send(embed=e,file=f,allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
         finally:
             if f: f.close()
-        await i.followup.send(embed=cute_success("Welcome Preview Sent!","Your test welcome card has landed in the selected channel 🌷",0xF4A7C7,"🌷  ✧  💌  ✧  🌷"),ephemeral=True)
+        await send_followup_success(i,"Welcome Preview Sent!","Your test welcome card has landed in the selected channel 🌷",0xF4A7C7,"🌷  ✧  💌  ✧  🌷")
 
 
 class GoodbyePanel(BasePanel):
@@ -231,7 +256,7 @@ class GoodbyePanel(BasePanel):
             e.set_footer(text=format_message(s["goodbye_footer"],i.user))
         await i.response.defer(ephemeral=True,thinking=True)
         await ch.send(embed=e,allowed_mentions=discord.AllowedMentions.none())
-        await i.followup.send(embed=cute_success("Goodbye Preview Sent!","Your test goodbye card has arrived in the selected channel 🌙",0xB9A7F4,"🌙  ✧  👋  ✧  🌙"),ephemeral=True)
+        await send_followup_success(i,"Goodbye Preview Sent!","Your test goodbye card has arrived in the selected channel 🌙",0xB9A7F4,"🌙  ✧  👋  ✧  🌙")
 
 
 class BannerUploadModal(discord.ui.Modal, title="🖼️ Upload your banner"):
@@ -268,7 +293,7 @@ class BannerUploadModal(discord.ui.Modal, title="🖼️ Upload your banner"):
             settings = await get_settings(self.guild_id)
             settings["image_path"] = str(path)
             await save_settings(self.guild_id, settings)
-            await interaction.followup.send(embed=cute_success("Banner Uploaded!","Your new banner is safely saved 🖼️\nOpen /setup → Banner Studio → Refresh to preview it.",0xA7D8F4,"🖼️  ◌  🎀  ◌  ✨"),ephemeral=True)
+            await send_followup_success(interaction,"Banner Uploaded!","Your new banner is safely saved 🖼️\nOpen /setup → Banner Studio → Refresh to preview it.",0xA7D8F4,"🖼️  ◌  🎀  ◌  ✨")
         except Exception:
             import logging
             logging.getLogger("cutie").exception("Banner modal upload failed for guild %s", self.guild_id)
@@ -288,7 +313,7 @@ class BannerPanel(BasePanel):
             except OSError: return await i.response.send_message("Couldn't remove image from host storage. Check host logs.",ephemeral=True)
         s["image_path"]=None; await save_settings(self.guild_id,s)
         await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"banner"),view=self)
-        await i.followup.send(embed=cute_success("Banner Removed!","Your avatar-style card is restored 🌷",0xA7D8F4,"🧹  ◌  🖼️  ◌  🌷"),ephemeral=True)
+        await send_followup_success(i,"Banner Removed!","Your avatar-style card is restored 🌷",0xA7D8F4,"🧹  ◌  🖼️  ◌  🌷")
 
 
 class HomePanel(discord.ui.View):

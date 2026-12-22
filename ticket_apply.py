@@ -207,7 +207,7 @@ def home(cfg):
         f"📝 Apply panel: {'Set' if cfg.get('apply_panel_channel') else 'Not set'}\n"
         f"🛡️ Ticket Manager: {'Set' if cfg.get('ticket_manager_role') else 'Not set'}\n"
         f"🛡️ Apply Manager: {'Set' if cfg.get('apply_manager_role') else 'Not set'}\n\n"
-        "Thumbnail upload: use /ticket thumbnail and attach an image.")
+        "Panel banner upload: use /ticket thumbnail and attach an image.")
 
 
 class HomePanel(discord.ui.View):
@@ -222,7 +222,7 @@ class HomePanel(discord.ui.View):
     @discord.ui.button(label="Ticket Studio", emoji="🎫", style=discord.ButtonStyle.primary, row=0)
     async def ticket(self, i, b):
         await i.response.edit_message(embed=embed("🎫 CUTIE • Ticket Studio",
-            "Panel layout: thumbnail beside the title/description, with the Create Ticket button below.\n\nSelect the public panel channel, optional ticket category and transcript archive channel. Set the staff role in Ticket Role Studio, then publish. Use /ticket thumbnail to upload or replace the banner."),
+            "Panel layout: description first, wide banner image below the text, then Need Help and Report Member buttons. Select the public panel channel, optional category and transcript archive channel. Set Ticket and Report staff roles in their studios, then publish. Use /ticket thumbnail to upload or replace the banner.\n\nSelect the public panel channel, optional ticket category and transcript archive channel. Set the staff role in Ticket Role Studio, then publish. Use /ticket thumbnail to upload or replace the banner."),
             view=TicketStudio(self.gid))
     @discord.ui.button(label="Apply Studio", emoji="📝", style=discord.ButtonStyle.primary, row=0)
     async def apply(self, i, b):

@@ -324,7 +324,7 @@ class QuestionModal(discord.ui.Modal,title="📝 CUTIE • Application Questions
     def __init__(self,gid):
         super().__init__(); self.gid=gid; cfg=config(gid)
         for n,f in enumerate((self.q1,self.q2,self.q3,self.q4,self.q5),1):
-            f.default=cfg.get(f"question_{n}") or QUESTIONS[n-1]; self.add_item(f)
+            f.default=cfg.get(f"question_{n}") or QUESTIONS[n-1]
     async def on_submit(self,i):
         save(self.gid,**{f"question_{n}":f.value.strip() for n,f in enumerate((self.q1,self.q2,self.q3,self.q4,self.q5),1)})
         await i.response.send_message("All five application questions saved 💗",ephemeral=True)

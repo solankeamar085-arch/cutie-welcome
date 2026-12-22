@@ -1,6 +1,7 @@
 import discord
 
 from database import get_settings, save_settings
+from welcome import build_welcome
 
 
 def setup_embed(guild: discord.Guild, settings: dict) -> discord.Embed:
@@ -30,6 +31,7 @@ def setup_embed(guild: discord.Guild, settings: dict) -> discord.Embed:
         value="`{user}` mention • `{username}` name • `{server}` server • `{count}` member count",
         inline=False,
     )
+    embed.add_field(name="Image tools", value="Upload with `/welcome_image` • Remove with `/welcome_image_remove`", inline=False)
     embed.set_footer(text="Only server managers can use this private panel • CUTIE 🎀")
     return embed
 
@@ -139,6 +141,25 @@ class WelcomePanel(discord.ui.View):
             "Select the channel for leave messages:",
             view=ChannelPicker(self.guild_id, "goodbye"), ephemeral=True,
         )
+
+    @discord.ui.button(label="Send test card", emoji="💌", style=discord.ButtonStyle.primary, row=3)
+    async def test_card(self, interaction: discord.Interaction, button: discord.ui.Button):
+        settings = await get_settings(self.guild_id)
+        channel = interaction.guild.get_channel(settings["channel_id"]) if settings["channel_id"] else None
+        if not isinstance(channel, discord.TextChannel):
+            return await interaction.response.send_message("Choose a welcome channel first.", ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        embed, image_file, _ = await build_welcome(interaction.user)
+        try:
+            await channel.send(
+                embed=embed,
+                file=image_file,
+                allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False),
+            )
+        finally:
+            if image_file:
+                image_file.close()
+        await interaction.followup.send("Test welcome card sent to your configured channel 🎀", ephemeral=True)
 
     @discord.ui.button(label="Refresh panel", emoji="🔄", style=discord.ButtonStyle.secondary, row=3)
     async def refresh(self, interaction: discord.Interaction, button: discord.ui.Button):

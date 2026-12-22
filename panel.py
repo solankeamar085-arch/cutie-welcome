@@ -1,4 +1,5 @@
 import discord
+from pathlib import Path
 
 from database import get_settings, save_settings
 from welcome import build_welcome
@@ -134,6 +135,37 @@ class WelcomePanel(discord.ui.View):
     async def goodbye_channel(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_message("Pick where goodbye messages should appear 💌",
                                                 view=ChannelPicker(self.guild_id, "goodbye"), ephemeral=True)
+
+    @discord.ui.button(label="Banner upload", emoji="🖼️", style=discord.ButtonStyle.primary, row=4)
+    async def banner_upload(self, interaction: discord.Interaction, button: discord.ui.Button):
+        embed = discord.Embed(
+            title="🖼️ Welcome banner",
+            description=("Add a custom image to make your welcome card extra cute! 💗\\n\\n"
+                        "**Upload:** run `/welcome_image` and attach a PNG, JPG, JPEG, WEBP, or GIF (max 8 MB).\\n"
+                        "**Remove:** tap the `Remove banner` button below.\\n\\n"
+                        "Image links aren't accepted; upload the actual image file."),
+            color=discord.Color(0xF4A7C7),
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    @discord.ui.button(label="Remove banner", emoji="🧹", style=discord.ButtonStyle.secondary, row=4)
+    async def banner_remove(self, interaction: discord.Interaction, button: discord.ui.Button):
+        settings = await get_settings(self.guild_id)
+        saved_path = settings.get("image_path")
+        if saved_path:
+            try:
+                Path(saved_path).unlink(missing_ok=True)
+            except OSError:
+                await interaction.response.send_message(
+                    "Couldn't remove the banner file from hosting storage. Check host logs 💗",
+                    ephemeral=True,
+                )
+                return
+        settings["image_path"] = None
+        await save_settings(self.guild_id, settings)
+        latest = await get_settings(self.guild_id)
+        await interaction.response.edit_message(embed=setup_embed(interaction.guild, latest), view=self)
+        await interaction.followup.send("Banner removed! Cutie will use the member avatar again 🌷", ephemeral=True)
 
     @discord.ui.button(label="Test welcome", emoji="💗", style=discord.ButtonStyle.primary, row=3)
     async def test_card(self, interaction: discord.Interaction, button: discord.ui.Button):

@@ -61,7 +61,7 @@ class TicketApplyTests(unittest.TestCase):
         self.assertIn("\nReporter:", report.description)
         self.assertIn("\nReported member:", report.description)
         self.assertIn("\n\n**Reason / details**\nPlease review this report.", report.description)
-        self.assertNotIn(r"\\n", report.description)
+        self.assertNotIn(r"\n", report.description)
 
     def test_image_signature_validation(self):
         self.assertTrue(ticket_apply.valid_image_bytes(".png", b"\x89PNG\r\n\x1a\nrest"))

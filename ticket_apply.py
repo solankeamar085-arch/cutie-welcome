@@ -436,6 +436,8 @@ class ApplicationModal(discord.ui.Modal):
             question=(cfg.get(f"question_{n}") or QUESTIONS[n-1])[:256]
             answer=field.value.strip() or "(No answer provided)"
             application_embed.add_field(name=question,value=answer[:1024],inline=False)
+        await i.response.defer(ephemeral=True,thinking=True)
+        msg=None
         try:
             msg=await ch.send(embed=application_embed,view=ReviewView())
             try:
@@ -444,10 +446,15 @@ class ApplicationModal(discord.ui.Modal):
                     con.commit()
             except sqlite3.IntegrityError:
                 try: await msg.delete()
-                except discord.HTTPException: pass
-                return await i.response.send_message("You already have a pending application 💗", ephemeral=True)
-            await i.response.send_message("Application submitted successfully! Staff will review it 💗",ephemeral=True)
-        except discord.HTTPException:log.exception("Application submission failed"); await i.response.send_message("Couldn't submit your application. Try again later 🌷",ephemeral=True)
+                except discord.HTTPException: log.exception("Could not delete duplicate application review message")
+                return await i.followup.send("You already have a pending application 💗", ephemeral=True)
+            await i.followup.send("Application submitted successfully! Staff will review it 💗",ephemeral=True)
+        except discord.HTTPException:
+            log.exception("Application submission failed")
+            if msg:
+                try: await msg.delete()
+                except discord.HTTPException: log.exception("Could not clean up orphan application review message")
+            await i.followup.send("Couldn't submit your application. No pending submission was saved. Please try again later 🌷",ephemeral=True)
 
 
 class ReviewView(discord.ui.View):

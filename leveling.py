@@ -526,7 +526,11 @@ class LevelCog(commands.Cog):
             await save_config(i.guild_id, rank_banner_url=banner.url)
         cfg = await get_config(i.guild_id)
         note = "\n\nBanner uploaded and saved 🎨" if banner else "\n\nTo upload/change the card banner, run `/level setup` again and attach an image."
-        home = level_home_embed(cfg)\n        home.add_field(name="Ranked Card Banner", value="Configured" if cfg.get("rank_banner_url") else "Not set", inline=True)\n        if banner:\n            home.add_field(name="Banner Update", value="Uploaded and saved 🎨", inline=True)\n        await i.response.send_message(embed=home, view=LevelHome(i.guild_id), ephemeral=True)
+        home = level_home_embed(cfg)
+        home.add_field(name="Ranked Card Banner", value="Configured" if cfg.get("rank_banner_url") else "Not set", inline=True)
+        if banner:
+            home.add_field(name="Banner Update", value="Uploaded and saved 🎨", inline=True)
+        await i.response.send_message(embed=home, view=LevelHome(i.guild_id), ephemeral=True)
     @level_group.command(name="rank", description="Show your or another member's CUTIE rank card")
     @app_commands.guild_only()
     async def rank(self, i, member: discord.Member = None):

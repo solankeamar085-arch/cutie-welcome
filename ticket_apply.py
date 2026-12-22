@@ -211,8 +211,16 @@ class ApplyStudio(Studio):
         cfg=config(self.gid); ch=i.guild.get_channel(cfg.get("apply_panel_channel")) if cfg.get("apply_panel_channel") else None
         if not isinstance(ch,discord.TextChannel):
             return await i.response.send_message("Select a valid public apply panel channel first 🌷",ephemeral=True)
-        if not cfg.get("apply_review_channel"):
-            return await i.response.send_message("Select a staff review channel first 💗",ephemeral=True)
+        review_ch=i.guild.get_channel(cfg.get("apply_review_channel")) if cfg.get("apply_review_channel") else None
+        if not isinstance(review_ch,discord.TextChannel):
+            return await i.response.send_message("Select a valid staff review text channel first 💗",ephemeral=True)
+        review_role=i.guild.get_role(cfg.get("apply_staff_role")) if cfg.get("apply_staff_role") else None
+        if not review_role:
+            return await i.response.send_message("Set the Application Review Staff role in Apply Role Studio before publishing 🌷",ephemeral=True)
+        me=i.guild.me
+        perms=review_ch.permissions_for(me) if me else None
+        if not perms or not (perms.view_channel and perms.send_messages and perms.embed_links):
+            return await i.response.send_message("CUTIE needs View Channel, Send Messages and Embed Links in the review channel 💗",ephemeral=True)
         panel_embed, panel_file = panel_embed_and_file(cfg["apply_title"], cfg["apply_description"], cfg.get("apply_thumbnail"), PURPLE)
         try: await ch.send(embed=panel_embed, file=panel_file, view=ApplyOpenView())
         except discord.HTTPException:
@@ -337,9 +345,20 @@ class TicketOpenView(discord.ui.View):
                 existing=i.guild.get_channel(row["channel_id"]) if row else None
                 await i.followup.send(f"You already have an open ticket: {existing.mention} 💗" if existing else "A ticket was already created. Please check your ticket list 💗",ephemeral=True)
                 return
-            await ch.send(embed=embed("🎫 Support Ticket",f"Hi {i.user.mention}! Describe your issue here and our staff will help.\n\n"
-                f"Support role: {sr.mention if sr else 'Not configured'}\nUse Claim or Close & Transcript below.",color=PURPLE),
-                view=TicketControls(),allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
+            try:
+                await ch.send(embed=embed("🎫 Support Ticket",f"Hi {i.user.mention}! Describe your issue here and our staff will help.\\n\\n"
+                    f"Support role: {sr.mention if sr else 'Not configured'}\\nUse Claim or Close & Transcript below.",color=PURPLE),
+                    view=TicketControls(),allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
+            except discord.HTTPException:
+                with connect() as con:
+                    con.execute("UPDATE cutie_tickets SET status='closed' WHERE guild_id=? AND channel_id=? AND status='open'",(i.guild_id,ch.id))
+                    con.commit()
+                try:
+                    await ch.delete(reason="CUTIE ticket setup message failed; cleaning up")
+                except discord.HTTPException:
+                    log.exception("Ticket welcome message failed and channel cleanup failed")
+                await i.followup.send("Ticket channel was created, but CUTIE couldn't send its setup message. The incomplete ticket was closed and cleanup attempted. Check bot channel permissions/logs, then try again 💗",ephemeral=True)
+                return
             await i.followup.send(f"Your private ticket is ready: {ch.mention} 💗",ephemeral=True)
         except discord.HTTPException:
             log.exception("Ticket creation failed"); await i.followup.send("Couldn't create ticket. CUTIE needs Manage Channels and category access 💗",ephemeral=True)

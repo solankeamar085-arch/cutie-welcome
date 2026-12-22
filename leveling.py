@@ -279,15 +279,21 @@ class LevelStudio(discord.ui.View):
 class LevelChannelPicker(discord.ui.View):
     def __init__(self, guild_id):
         super().__init__(timeout=180); self.guild_id = guild_id
-        self.add_item(discord.ui.ChannelSelect(channel_types=[discord.ChannelType.text], placeholder="Select level-up channel"))
+        self.add_item(LevelChannelSelect())
     async def interaction_check(self, i):
-        return i.guild_id == self.guild_id and i.user.guild_permissions.manage_guild
-    @discord.ui.channel_select(channel_types=[discord.ChannelType.text], placeholder="Select level-up channel")
-    async def pick(self, i, select):
-        channel = i.guild.get_channel(select.values[0].id)
-        await save_config(self.guild_id, level_channel_id=channel.id)
-        await i.response.send_message(f"Level announcements will go to {channel.mention} 💗", ephemeral=True)
+        if i.guild_id != self.guild_id or not i.user.guild_permissions.manage_guild:
+            await i.response.send_message("Manage Server permission required 💗", ephemeral=True)
+            return False
+        return True
 
+
+class LevelChannelSelect(discord.ui.ChannelSelect):
+    def __init__(self):
+        super().__init__(channel_types=[discord.ChannelType.text], placeholder="Select level-up channel", min_values=1, max_values=1)
+    async def callback(self, i):
+        channel = i.guild.get_channel(self.values[0].id)
+        await save_config(self.view.guild_id, level_channel_id=channel.id)
+        await i.response.send_message(f"Level announcements will go to {channel.mention} 💗", ephemeral=True)
 
 class RewardStudio(discord.ui.View):
     def __init__(self, guild_id):

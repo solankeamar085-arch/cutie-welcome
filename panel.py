@@ -66,8 +66,8 @@ class MessageModal(discord.ui.Modal):
 
 class ColorModal(discord.ui.Modal,title="🎨 Card color"):
     hex_color=discord.ui.TextInput(label="HEX color (example: #F4A7C7)",max_length=7,min_length=6)
-    def __init__(self,guild_id,current):
-        super().__init__(); self.guild_id=guild_id; self.hex_color.default=f"#{current['color']:06X}"
+    def __init__(self,guild_id,current,section="welcome"):
+        super().__init__(); self.guild_id=guild_id; self.key="goodbye_color" if section=="goodbye" else "color"; self.hex_color.default=f"#{current.get(self.key,current['color']):06X}"
     async def on_submit(self,interaction):
         raw=str(self.hex_color.value).strip().lstrip("#")
         try:
@@ -75,7 +75,7 @@ class ColorModal(discord.ui.Modal,title="🎨 Card color"):
             color=int(raw,16)
         except ValueError:
             return await interaction.response.send_message("Use a valid HEX color, e.g. #F4A7C7 🎨",ephemeral=True)
-        s=await get_settings(self.guild_id); s["color"]=color; await save_settings(self.guild_id,s)
+        s=await get_settings(self.guild_id); s[self.key]=color; await save_settings(self.guild_id,s)
         await interaction.response.send_message("Card color saved 🎨",ephemeral=True)
 
 
@@ -129,7 +129,7 @@ class GoodbyePanel(BasePanel):
     @discord.ui.button(label="Edit message",emoji="💌",style=discord.ButtonStyle.secondary,row=1)
     async def message(self,i,b): await i.response.send_modal(MessageModal(self.guild_id,await get_settings(self.guild_id),"goodbye"))
     @discord.ui.button(label="Card color",emoji="🎨",style=discord.ButtonStyle.secondary,row=1)
-    async def color(self,i,b): await i.response.send_modal(ColorModal(self.guild_id,await get_settings(self.guild_id)))
+    async def color(self,i,b): await i.response.send_modal(ColorModal(self.guild_id,await get_settings(self.guild_id),"goodbye"))
 
 
 class BannerPanel(BasePanel):

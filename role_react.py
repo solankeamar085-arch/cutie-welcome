@@ -79,7 +79,7 @@ class RoleReactHome(discord.ui.View):
 
     async def interaction_check(self, i):
         if i.guild_id != self.guild_id or not has_role_react_access(i):
-            await i.response.send_message("Manage Server permission is needed for CUTIE Role Studio 💗", ephemeral=True)
+            await i.response.send_message("Role React Manager role or Manage Server permission is needed for CUTIE Role Studio 💗", ephemeral=True)
             return False
         return True
 
@@ -116,8 +116,8 @@ class PanelManagerView(discord.ui.View):
         self.guild_id = guild_id
         self.add_item(PanelManagerSelect(options))
     async def interaction_check(self, i):
-        if i.guild_id != self.guild_id or not admin_check(i):
-            await i.response.send_message("Manage Server permission is needed 💗", ephemeral=True)
+        if i.guild_id != self.guild_id or not has_role_react_access(i):
+            await i.response.send_message("Role React Manager role or Manage Server permission is needed 💗", ephemeral=True)
             return False
         return True
 
@@ -142,7 +142,7 @@ class DeletePanelView(discord.ui.View):
         self.panel_id, self.guild_id, self.channel_id, self.message_id = panel_id, guild_id, channel_id, message_id
     @discord.ui.button(label="Delete Panel", emoji="🗑️", style=discord.ButtonStyle.danger)
     async def delete(self, i, b):
-        if i.guild_id != self.guild_id or not admin_check(i):
+        if i.guild_id != self.guild_id or not has_role_react_access(i):
             return await i.response.send_message("Manage Server permission is needed 💗", ephemeral=True)
         channel = i.guild.get_channel(self.channel_id)
         try:
@@ -200,7 +200,7 @@ class RolePanelModal(discord.ui.Modal):
 
     async def on_submit(self, i):
         if i.guild_id != self.guild_id or i.user.id != self.user_id or not admin_check(i):
-            return await i.response.send_message("This setup belongs to its creator and server. Manage Server permission is required 💗", ephemeral=True)
+            return await i.response.send_message("This setup belongs to its creator and server. Role React Manager role or Manage Server permission is required 💗", ephemeral=True)
         await i.response.send_message(
             embed=role_embed("🌷 Panel Draft • Step 2",
                 f"**{discord.utils.escape_markdown(self.panel_title.value)}**\n{discord.utils.escape_markdown(self.description.value)}\n\n1. Select up to 25 roles below.\n2. Choose the channel to publish in.\n3. Press **Publish Panel** when ready.\n\nThis draft is private until published 💗"),
@@ -220,7 +220,7 @@ class RolePanelBuilder(discord.ui.View):
 
     async def interaction_check(self, i):
         if i.guild_id != self.guild_id or i.user.id != self.user_id or not admin_check(i):
-            await i.response.send_message("This private draft belongs to its creator and server 💗", ephemeral=True)
+            await i.response.send_message("This private draft belongs to its creator and server. Role React Manager role or Manage Server permission is required 💗", ephemeral=True)
             return False
         return True
 

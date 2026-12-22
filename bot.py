@@ -7,6 +7,7 @@ from discord.ext import commands
 from config import TOKEN
 from database import get_settings, init_db
 from panel import HomePanel, home_embed, ColorStudioPanel
+import role_react
 
 from welcome import build_welcome, format_message
 
@@ -23,6 +24,7 @@ intents.members = True  # Enable Server Members Intent in the Developer Portal.
 class CutieBot(commands.Bot):
     async def setup_hook(self):
         await init_db()
+        await role_react.setup(self)
         synced = await self.tree.sync()
         log.info("Synced %d application commands.", len(synced))
 
@@ -79,6 +81,20 @@ async def on_member_remove(member: discord.Member):
         await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
     except Exception:
         log.exception("Failed to send goodbye message in guild %s", member.guild.id)
+
+@bot.event
+async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
+    try:
+        await role_react.handle_raw_reaction(bot, payload, True)
+    except Exception:
+        log.exception("CUTIE reaction-role add handler failed")
+
+@bot.event
+async def on_raw_reaction_remove(payload: discord.RawReactionActionEvent):
+    try:
+        await role_react.handle_raw_reaction(bot, payload, False)
+    except Exception:
+        log.exception("CUTIE reaction-role remove handler failed")
 
 hex_group = app_commands.Group(name="hex", description="CUTIE welcome and goodbye card color controls")
 

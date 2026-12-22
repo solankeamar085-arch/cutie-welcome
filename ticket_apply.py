@@ -3,12 +3,13 @@ import io
 import logging
 import sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
 
 import discord
 from discord import app_commands
 from discord.ext import commands
 
-from config import DB_PATH
+from config import DB_PATH, DATA_DIR, MAX_IMAGE_BYTES, ALLOWED_IMAGE_EXTENSIONS
 
 log = logging.getLogger("cutie.ticket_apply")
 PINK, PURPLE = 0xECA9D2, 0xB9A7F4
@@ -53,6 +54,8 @@ async def init_db():
           review_message_id INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
           created_at TEXT NOT NULL
         );
+        CREATE UNIQUE INDEX IF NOT EXISTS cutie_one_pending_application
+          ON cutie_applications(guild_id, applicant_id) WHERE status='pending';
         """)
         con.commit()
 
@@ -96,6 +99,18 @@ def embed(title, description, image=None, color=PINK):
         e.set_thumbnail(url=image)
     e.set_footer(text="CUTIE • Cozy community tools ♡")
     return e
+
+
+def panel_embed_and_file(title, description, image_path=None, color=PINK):
+    e = embed(title, description, color=color)
+    file = None
+    if image_path:
+        path = Path(image_path)
+        if path.is_file():
+            filename = path.name
+            e.set_thumbnail(url=f'attachment://{filename}')
+            file = discord.File(path, filename=filename)
+    return e, file
 
 
 def home(cfg):
@@ -176,7 +191,8 @@ class TicketStudio(Studio):
         me=i.guild.me
         if not me or not me.guild_permissions.send_messages or not me.guild_permissions.embed_links:
             return await i.response.send_message("CUTIE needs Send Messages and Embed Links 💗",ephemeral=True)
-        try: await ch.send(embed=embed(cfg["ticket_title"],cfg["ticket_description"],cfg.get("ticket_thumbnail")),view=TicketOpenView())
+        panel_embed, panel_file = panel_embed_and_file(cfg["ticket_title"], cfg["ticket_description"], cfg.get("ticket_thumbnail"))
+        try: await ch.send(embed=panel_embed, file=panel_file, view=TicketOpenView())
         except discord.HTTPException:
             log.exception("Ticket panel publish failed"); return await i.response.send_message("Publish failed. Check bot channel permissions and host logs 💗",ephemeral=True)
         await i.response.send_message(f"Ticket panel published in {ch.mention} 🎫",ephemeral=True)
@@ -195,7 +211,8 @@ class ApplyStudio(Studio):
             return await i.response.send_message("Select a valid public apply panel channel first 🌷",ephemeral=True)
         if not cfg.get("apply_review_channel"):
             return await i.response.send_message("Select a staff review channel first 💗",ephemeral=True)
-        try: await ch.send(embed=embed(cfg["apply_title"],cfg["apply_description"],cfg.get("apply_thumbnail"),PURPLE),view=ApplyOpenView())
+        panel_embed, panel_file = panel_embed_and_file(cfg["apply_title"], cfg["apply_description"], cfg.get("apply_thumbnail"), PURPLE)
+        try: await ch.send(embed=panel_embed, file=panel_file, view=ApplyOpenView())
         except discord.HTTPException:
             log.exception("Apply panel publish failed"); return await i.response.send_message("Publish failed. Check bot channel permissions and host logs 💗",ephemeral=True)
         await i.response.send_message(f"Apply panel published in {ch.mention} 📝",ephemeral=True)
@@ -279,17 +296,26 @@ class TicketOpenView(discord.ui.View):
     @discord.ui.button(label="Create Ticket",emoji="🎫",style=discord.ButtonStyle.success,custom_id="cutie:ticket:create")
     async def create_ticket(self,i,b):
         cfg=config(i.guild_id)
+        if not cfg.get("ticket_staff_role"):
+            return await i.response.send_message("Ticket support staff role isn't configured yet. Please contact a server admin 🌷", ephemeral=True)
+        if not i.guild.me or not i.guild.me.guild_permissions.manage_channels:
+            return await i.response.send_message("CUTIE needs Manage Channels permission to create private tickets 💗", ephemeral=True)
         with connect() as con:
             row=con.execute("SELECT channel_id FROM cutie_tickets WHERE guild_id=? AND opener_id=? AND status='open'",(i.guild_id,i.user.id)).fetchone()
         if row:
             existing=i.guild.get_channel(row["channel_id"])
             if existing: return await i.response.send_message(f"You already have an open ticket: {existing.mention} 💗",ephemeral=True)
+            with connect() as con:
+                con.execute("UPDATE cutie_tickets SET status='closed' WHERE guild_id=? AND channel_id=?",(i.guild_id,row["channel_id"]))
+                con.commit()
         cat=i.guild.get_channel(cfg.get("ticket_category")) if cfg.get("ticket_category") else None
         overwrites={i.guild.default_role:discord.PermissionOverwrite(view_channel=False),
                     i.user:discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)}
         if i.guild.me: overwrites[i.guild.me]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True,manage_channels=True)
         sr=i.guild.get_role(cfg.get("ticket_staff_role")) if cfg.get("ticket_staff_role") else None
         if sr: overwrites[sr]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
+        manager_role=i.guild.get_role(cfg.get("ticket_manager_role")) if cfg.get("ticket_manager_role") else None
+        if manager_role: overwrites[manager_role]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
         await i.response.defer(ephemeral=True,thinking=True)
         try:
             ch=await i.guild.create_text_channel("ticket-"+i.user.name.lower().replace(" ","-")[:18],
@@ -367,10 +393,21 @@ class ApplicationModal(discord.ui.Modal):
     async def on_submit(self,i):
         cfg=config(self.gid); ch=i.guild.get_channel(cfg.get("apply_review_channel")) if cfg.get("apply_review_channel") else None
         if not isinstance(ch,discord.TextChannel):return await i.response.send_message("Application review channel isn't configured. Please contact staff 🌷",ephemeral=True)
-        desc=f"Applicant: {i.user.mention} (ID {i.user.id})\n\n"+"\n\n".join(f"**{discord.utils.escape_markdown(cfg.get(f'question_{n}') or QUESTIONS[n-1])}**\n{discord.utils.escape_markdown(f.value)}" for n,f in enumerate(self.fields,1))
+        application_embed=embed("📝 New Team Application",f"Applicant: {i.user.mention} (ID {i.user.id})\nSubmitted {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",color=PURPLE)
+        for n,field in enumerate(self.fields,1):
+            question=(cfg.get(f"question_{n}") or QUESTIONS[n-1])[:256]
+            answer=field.value.strip() or "(No answer provided)"
+            application_embed.add_field(name=question,value=answer[:1024],inline=False)
         try:
-            msg=await ch.send(embed=embed("📝 New Team Application",desc,color=PURPLE),view=ReviewView())
-            with connect() as con: con.execute("INSERT INTO cutie_applications(guild_id,applicant_id,review_channel_id,review_message_id,created_at) VALUES(?,?,?,?,?)",(i.guild_id,i.user.id,ch.id,msg.id,datetime.now(timezone.utc).isoformat())); con.commit()
+            msg=await ch.send(embed=application_embed,view=ReviewView())
+            try:
+                with connect() as con:
+                    con.execute("INSERT INTO cutie_applications(guild_id,applicant_id,review_channel_id,review_message_id,created_at) VALUES(?,?,?,?,?)",(i.guild_id,i.user.id,ch.id,msg.id,datetime.now(timezone.utc).isoformat()))
+                    con.commit()
+            except sqlite3.IntegrityError:
+                try: await msg.delete()
+                except discord.HTTPException: pass
+                return await i.response.send_message("You already have a pending application 💗", ephemeral=True)
             await i.response.send_message("Application submitted successfully! Staff will review it 💗",ephemeral=True)
         except discord.HTTPException:log.exception("Application submission failed"); await i.response.send_message("Couldn't submit your application. Try again later 🌷",ephemeral=True)
 
@@ -410,10 +447,19 @@ class TicketGroup(app_commands.Group):
     @app_commands.checks.has_permissions(manage_guild=True)
     @app_commands.choices(panel=[app_commands.Choice(name="Ticket",value="ticket"),app_commands.Choice(name="Apply",value="apply")])
     async def thumbnail(self,i,panel:app_commands.Choice[str],image:discord.Attachment):
-        if image.content_type and not image.content_type.startswith("image/"):return await i.response.send_message("Upload an image (PNG, JPG, WEBP or GIF) 🖼️",ephemeral=True)
-        if image.size>8*1024*1024:return await i.response.send_message("Image limit is 8 MB 💗",ephemeral=True)
-        save(i.guild_id,**{panel.value+"_thumbnail":image.url})
-        await i.response.send_message(embed=embed("🖼️ Thumbnail Saved",f"Saved image for {panel.name} panel. Publish/re-publish the panel to apply it 💗"),ephemeral=True)
+        extension=Path(image.filename or "").suffix.lower()
+        if extension not in ALLOWED_IMAGE_EXTENSIONS or (image.content_type and not image.content_type.startswith("image/")):
+            return await i.response.send_message("Upload a PNG, JPG, JPEG, WEBP or GIF image 🖼️",ephemeral=True)
+        if image.size>MAX_IMAGE_BYTES:return await i.response.send_message("Image limit is 8 MB 💗",ephemeral=True)
+        try:
+            DATA_DIR.mkdir(parents=True,exist_ok=True)
+            target=DATA_DIR/f"cutie_{panel.value}_thumbnail_{i.guild_id}{extension}"
+            target.write_bytes(await image.read())
+            save(i.guild_id,**{panel.value+"_thumbnail":str(target)})
+        except (OSError,discord.HTTPException):
+            log.exception("Panel thumbnail save failed")
+            return await i.response.send_message("Couldn't save this image. Check host storage and try again 💗",ephemeral=True)
+        await i.response.send_message(embed=embed("🖼️ Thumbnail Saved",f"Saved image for {panel.name} panel on the host. Publish/re-publish the panel to apply it 💗"),ephemeral=True)
 
 
 async def setup(bot):

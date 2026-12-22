@@ -362,13 +362,15 @@ class PublishChannelSelect(discord.ui.ChannelSelect):
 class ButtonRoleView(discord.ui.View):
     def __init__(self, items):
         super().__init__(timeout=None)
+        panel_role_ids = [int(role_id) for role_id, _, _ in items[:25]]
         for role_id, label, emoji in items[:25]:
-            self.add_item(ButtonRole(role_id, label[:80], emoji))
+            self.add_item(ButtonRole(role_id, label[:80], emoji, panel_role_ids))
 
 class ButtonRole(discord.ui.Button):
-    def __init__(self, role_id, label, emoji):
+    def __init__(self, role_id, label, emoji, panel_role_ids):
         super().__init__(label=label, emoji=emoji or "🎀", style=discord.ButtonStyle.secondary, custom_id=f"cutie:role:{role_id}")
         self.role_id = int(role_id)
+        self.panel_role_ids = [int(x) for x in panel_role_ids if int(x) != self.role_id]
     async def callback(self, i):
         role = i.guild.get_role(self.role_id) if i.guild else None
         if role is None:
@@ -383,8 +385,12 @@ class ButtonRole(discord.ui.Button):
                 await i.user.remove_roles(role, reason="CUTIE button role toggle")
                 text = f"Role removed: {role.mention} 🌷"
             else:
+                old_roles = [i.guild.get_role(rid) for rid in self.panel_role_ids]
+                old_roles = [r for r in old_roles if r and r in i.user.roles and not r.managed and r < me.top_role]
+                if old_roles:
+                    await i.user.remove_roles(*old_roles, reason="CUTIE exclusive role panel: replace previous choice")
                 await i.user.add_roles(role, reason="CUTIE button role toggle")
-                text = f"Role added: {role.mention} 🎀"
+                text = f"Role added: {role.mention} 🎀\\nPrevious role from this panel removed automatically." if old_roles else f"Role added: {role.mention} 🎀"
             await i.response.send_message(text, ephemeral=True)
         except discord.Forbidden:
             await i.response.send_message("I don't have permission to manage that role. Check my Manage Roles permission and role position 💗", ephemeral=True)
@@ -410,6 +416,8 @@ async def handle_raw_reaction(bot, payload, adding):
     with db_session() as db:
         row = db.execute("SELECT role_id FROM reaction_role_map WHERE guild_id=? AND channel_id=? AND message_id=? AND emoji=?",
             (payload.guild_id, payload.channel_id, payload.message_id, emoji)).fetchone()
+        panel_roles = db.execute("SELECT role_id FROM reaction_role_map WHERE guild_id=? AND channel_id=? AND message_id=?",
+            (payload.guild_id, payload.channel_id, payload.message_id)).fetchall()
     if not row:
         return
     guild = bot.get_guild(payload.guild_id)
@@ -429,6 +437,11 @@ async def handle_raw_reaction(bot, payload, adding):
         return
     try:
         if adding:
+            # Single-choice within this reaction panel: clear previous selection first.
+            other_roles = [guild.get_role(x["role_id"]) for x in panel_roles if x["role_id"] != role.id]
+            other_roles = [r for r in other_roles if r and r in member.roles and not r.managed and r < me.top_role]
+            if other_roles:
+                await member.remove_roles(*other_roles, reason="CUTIE exclusive reaction panel: replace previous choice")
             await member.add_roles(role, reason="CUTIE reaction role")
         else:
             await member.remove_roles(role, reason="CUTIE reaction role removed")

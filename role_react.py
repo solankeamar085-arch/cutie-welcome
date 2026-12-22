@@ -223,10 +223,10 @@ class RolePanelBuilder(discord.ui.View):
             return await i.response.send_message("Please choose a valid publish channel first 🌷", ephemeral=True)
         # Discord ChannelSelect may return a PartialChannel, not a TextChannel.
         # Resolve it through the guild before validating permissions or publishing.
-        channel = guild.get_channel(channel.id)
+        channel = guild.get_channel(self.channel.id)
         if channel is None:
             try:
-                channel = await guild.fetch_channel(channel.id)
+                channel = await guild.fetch_channel(self.channel.id)
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                 return await i.response.send_message("I couldn't access that channel. Please select a text channel where CUTIE has permission 💗", ephemeral=True)
         if not isinstance(channel, discord.TextChannel):

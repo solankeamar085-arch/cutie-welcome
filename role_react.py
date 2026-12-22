@@ -110,9 +110,57 @@ class RoleReactHome(discord.ui.View):
         await i.response.send_message(embed=role_embed("🗂️ CUTIE • Role Panel Manager", "Select an existing panel below to view its details or remove it 💗"),
             view=PanelManagerView(self.guild_id, options), ephemeral=True)
 
+    @discord.ui.button(label="Role Permission Studio", emoji="🔐", style=discord.ButtonStyle.primary, row=2)
+    async def permission_studio(self, i, b):
+        with db_session() as db:
+            row = db.execute("SELECT role_id FROM role_react_manager_roles WHERE guild_id=?", (self.guild_id,)).fetchone()
+        current = i.guild.get_role(row["role_id"]) if row and i.guild else None
+        description = f"**Current Manager Role:** {current.mention if current else 'Not configured'}\\n\\nChoose a server role below to grant access to CUTIE Role Setup. Only Manage Server admins can change this permission.\\nChanges save automatically 💗"
+        await i.response.send_message(embed=role_embed("🔐 CUTIE • Role Permission Studio", description),
+            view=RolePermissionStudio(self.guild_id), ephemeral=True)
+
     @discord.ui.button(label="Home", emoji="🏠", style=discord.ButtonStyle.secondary, row=4)
     async def home(self, i, b):
         await i.response.edit_message(embed=role_embed(), view=self)
+
+
+class RolePermissionStudio(discord.ui.View):
+    def __init__(self, guild_id):
+        super().__init__(timeout=300)
+        self.guild_id = guild_id
+        self.add_item(RolePermissionSelect())
+
+    async def admin_only(self, i):
+        if i.guild_id != self.guild_id or not admin_check(i):
+            await i.response.send_message("Only a server admin with Manage Server permission can change the manager role 💗", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Remove Manager Role", emoji="🗑️", style=discord.ButtonStyle.danger, row=1)
+    async def clear_role(self, i, b):
+        if not await self.admin_only(i):
+            return
+        with db_session() as db:
+            db.execute("DELETE FROM role_react_manager_roles WHERE guild_id=?", (self.guild_id,))
+        embed = role_embed("✨ Permission Updated • Success!", "Manager role cleared successfully.\\nManage Server admins still have access 💗")
+        await i.response.edit_message(embed=embed, view=RolePermissionStudio(self.guild_id))
+
+
+class RolePermissionSelect(discord.ui.RoleSelect):
+    def __init__(self):
+        super().__init__(placeholder="🔐 Select a role to set as Role React Manager", min_values=1, max_values=1, row=0)
+
+    async def callback(self, i):
+        if i.guild_id is None or not admin_check(i):
+            return await i.response.send_message("Only a server admin with Manage Server permission can set the manager role 💗", ephemeral=True)
+        role = self.values[0]
+        if role.is_default() or role.managed:
+            return await i.response.send_message("Please select a normal server role, not @everyone or an integration-managed role 🌷", ephemeral=True)
+        with db_session() as db:
+            db.execute("INSERT INTO role_react_manager_roles(guild_id,role_id,configured_by) VALUES(?,?,?) ON CONFLICT(guild_id) DO UPDATE SET role_id=excluded.role_id, configured_by=excluded.configured_by",
+                (i.guild_id, role.id, i.user.id))
+        embed = role_embed("✨ Permission Updated • Success!", f"**Role React Manager is now set!**\\n{role.mention} can open /role-setup and manage Button + Reaction panels.\\nOnly one manager role is active per server.\\nChanges saved successfully 💗")
+        await i.response.edit_message(embed=embed, view=RolePermissionStudio(i.guild_id))
 
 
 class PanelManagerView(discord.ui.View):

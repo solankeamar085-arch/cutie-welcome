@@ -29,6 +29,7 @@ class TicketApplyTests(unittest.TestCase):
             ticket_apply.ticket_channel_name("!!!", 42),
             "ticket-member-42",
         )
+        self.assertLessEqual(len(ticket_apply.ticket_channel_name("x" * 300, 987654321012345678)), 100)
 
     def test_image_signature_validation(self):
         self.assertTrue(ticket_apply.valid_image_bytes(".png", b"\x89PNG\r\n\x1a\nrest"))
@@ -71,6 +72,24 @@ class TicketApplyTests(unittest.TestCase):
             con.execute(
                 "INSERT INTO cutie_applications(guild_id,applicant_id,review_channel_id,review_message_id,created_at) VALUES(2,20,30,42,'now')"
             )
+
+    def test_configuration_is_isolated_per_guild_and_saved(self):
+        ticket_apply.save(101, ticket_title="Guild A ticket", ticket_staff_role=555)
+        ticket_apply.save(202, ticket_title="Guild B ticket", ticket_staff_role=777)
+        self.assertEqual(ticket_apply.config(101)["ticket_title"], "Guild A ticket")
+        self.assertEqual(ticket_apply.config(101)["ticket_staff_role"], 555)
+        self.assertEqual(ticket_apply.config(202)["ticket_title"], "Guild B ticket")
+        self.assertEqual(ticket_apply.config(202)["ticket_staff_role"], 777)
+
+    def test_ticket_close_state_is_recovered_after_restart(self):
+        with ticket_apply.connect() as con:
+            con.execute(
+                "INSERT INTO cutie_tickets(guild_id,channel_id,opener_id,created_at,status) VALUES(1,10,20,'now','closing')"
+            )
+        asyncio.run(ticket_apply.init_db())
+        with ticket_apply.connect() as con:
+            row = con.execute("SELECT status FROM cutie_tickets WHERE channel_id=10").fetchone()
+        self.assertEqual(row["status"], "open")
 
 
 if __name__ == "__main__":

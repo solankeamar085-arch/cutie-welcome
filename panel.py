@@ -36,7 +36,7 @@ def section_embed(guild, settings, section):
         ch=guild.get_channel(settings["goodbye_channel_id"]) if settings["goodbye_channel_id"] else None
         e.add_field(name="🌙 Goodbye status",value=f"{status(settings['goodbye_enabled'])}  •  {ch.mention if ch else 'Choose a channel'}",inline=False)
         e.add_field(name="💌 Goodbye message",value=f"**{discord.utils.escape_markdown(settings.get('goodbye_title') or 'A member said goodbye')}**\n{discord.utils.escape_markdown((settings.get('goodbye_message') or '')[:250])}",inline=False)
-        e.add_field(name="🎨 Card color",value=f"Current: `#{settings.get('goodbye_color',settings.get('color',0xF4A7C7)):06X}`\nTap the **Card color** button to open the cute color palette 💗",inline=False)
+        e.add_field(name="🎨 Card color",value=f"Current: `#{settings.get('goodbye_color',settings.get('color',0xF4A7C7)):06X}`\nUse `/hex set` to open the private cute color palette 💗",inline=False)
         e.add_field(name="🏷️ Goodbye tags",value="`{user}` `{mention}` `{username}` `{display_name}` `{member}` `{member_id}`\n`{server}` `{server_name}` `{count}` `{member_count}`\n`{joined_at}` `{created_at}` `{account_created}` `{server_created}`",inline=False)
     else:
         e.add_field(name="🖼️ Card image",value="🩷 Custom banner uploaded" if settings.get("image_path") else "🤍 No banner yet — member avatar is shown",inline=False)

@@ -8,6 +8,7 @@ DEFAULTS = {
     "goodbye_title": "A member said goodbye 👋",
     "goodbye_message": "We will miss you, {user}! Take care 💗",
     "goodbye_footer": "See you again • {server}",
+    "goodbye_color": 0xB9A7F4,
 }
 
 async def init_db():
@@ -21,7 +22,8 @@ async def init_db():
                 image_path TEXT, goodbye_enabled INTEGER NOT NULL DEFAULT 0,
                 goodbye_channel_id INTEGER, goodbye_title TEXT NOT NULL DEFAULT 'A member said goodbye 👋',
                 goodbye_message TEXT NOT NULL DEFAULT 'We will miss you, {user}! Take care 💗',
-                goodbye_footer TEXT NOT NULL DEFAULT 'See you again • {server}'
+                goodbye_footer TEXT NOT NULL DEFAULT 'See you again • {server}',
+                goodbye_color INTEGER NOT NULL DEFAULT 12102132
             )
         """)
         cur=await db.execute("PRAGMA table_info(guild_settings)")
@@ -31,6 +33,7 @@ async def init_db():
             "goodbye_title":"TEXT NOT NULL DEFAULT 'A member said goodbye 👋'",
             "goodbye_message":"TEXT NOT NULL DEFAULT 'We will miss you, {user}! Take care 💗'",
             "goodbye_footer":"TEXT NOT NULL DEFAULT 'See you again • {server}'",
+            "goodbye_color":"INTEGER NOT NULL DEFAULT 12102132",
         }
         for name,definition in migrations.items():
             if name not in columns:
@@ -55,14 +58,15 @@ async def save_settings(guild_id: int, settings: dict):
         await db.execute("""
             INSERT INTO guild_settings
             (guild_id,enabled,channel_id,title,message,color,footer,image_path,
-             goodbye_enabled,goodbye_channel_id,goodbye_title,goodbye_message,goodbye_footer)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+             goodbye_enabled,goodbye_channel_id,goodbye_title,goodbye_message,goodbye_footer,goodbye_color)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(guild_id) DO UPDATE SET
             enabled=excluded.enabled,channel_id=excluded.channel_id,title=excluded.title,
             message=excluded.message,color=excluded.color,footer=excluded.footer,
             image_path=excluded.image_path,goodbye_enabled=excluded.goodbye_enabled,
             goodbye_channel_id=excluded.goodbye_channel_id,goodbye_title=excluded.goodbye_title,
-            goodbye_message=excluded.goodbye_message,goodbye_footer=excluded.goodbye_footer
+            goodbye_message=excluded.goodbye_message,goodbye_footer=excluded.goodbye_footer,
+            goodbye_color=excluded.goodbye_color
         """,(guild_id,values["enabled"],values["channel_id"],values["title"],values["message"],
              values["color"],values["footer"],values["image_path"],values["goodbye_enabled"],
              values["goodbye_channel_id"],values["goodbye_title"],values["goodbye_message"],

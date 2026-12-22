@@ -219,7 +219,17 @@ class RolePanelBuilder(discord.ui.View):
         if self.channel is None:
             return await i.response.send_message("Please choose a publish channel first 📍", ephemeral=True)
         guild = i.guild
-        if not isinstance(self.channel, discord.TextChannel):
+        if guild is None or self.channel is None:
+            return await i.response.send_message("Please choose a valid publish channel first 🌷", ephemeral=True)
+        # Discord ChannelSelect may return a PartialChannel, not a TextChannel.
+        # Resolve it through the guild before validating permissions or publishing.
+        channel = guild.get_channel(channel.id)
+        if channel is None:
+            try:
+                channel = await guild.fetch_channel(channel.id)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                return await i.response.send_message("I couldn't access that channel. Please select a text channel where CUTIE has permission 💗", ephemeral=True)
+        if not isinstance(channel, discord.TextChannel):
             return await i.response.send_message("Choose a text channel for the role panel 💗", ephemeral=True)
         me = guild.me
         if me is None:
@@ -231,7 +241,7 @@ class RolePanelBuilder(discord.ui.View):
             return await i.response.send_message("None of the selected roles can be managed by CUTIE. Move CUTIE's bot role above them and try again 💗", ephemeral=True)
         if len(valid) != len(self.roles):
             return await i.response.send_message("Some selected roles are above CUTIE or managed by integrations. Move CUTIE's role higher or remove those roles from your selection, then publish again 🌷", ephemeral=True)
-        perms = self.channel.permissions_for(me)
+        perms = channel.permissions_for(me)
         if not perms.send_messages or not perms.embed_links or (self.panel_type == "reaction" and not perms.add_reactions):
             return await i.response.send_message("CUTIE needs Send Messages and Embed Links; React Studio also needs Add Reactions in the selected channel 💗", ephemeral=True)
         items = [(r.id, r.name[:80], ROLE_EMOJIS[n]) for n, r in enumerate(valid)]
@@ -239,21 +249,21 @@ class RolePanelBuilder(discord.ui.View):
         embed.set_footer(text="Choose what feels like you • CUTIE 🎀")
         log.info(
             "Role panel publish started: guild=%s channel=%s type=%s creator=%s roles=%s",
-            guild.id, self.channel.id, self.panel_type, i.user.id, len(items),
+            guild.id, channel.id, self.panel_type, i.user.id, len(items),
         )
         await i.response.defer(ephemeral=True, thinking=True)
         msg = None
         try:
             if self.panel_type == "button":
-                msg = await self.channel.send(embed=embed, view=ButtonRoleView(items))
+                msg = await channel.send(embed=embed, view=ButtonRoleView(items))
             else:
-                msg = await self.channel.send(embed=embed)
+                msg = await channel.send(embed=embed)
                 for _, _, emoji in items:
                     await msg.add_reaction(emoji)
         except discord.Forbidden:
             log.exception(
                 "Discord denied role panel publish: guild=%s channel=%s type=%s",
-                guild.id, self.channel.id, self.panel_type,
+                guild.id, channel.id, self.panel_type,
             )
             if msg is not None:
                 try:
@@ -269,7 +279,7 @@ class RolePanelBuilder(discord.ui.View):
         except discord.NotFound:
             log.exception(
                 "Role panel publish target not found: guild=%s channel=%s type=%s",
-                guild.id, self.channel.id, self.panel_type,
+                guild.id, channel.id, self.panel_type,
             )
             if msg is not None:
                 try:
@@ -283,7 +293,7 @@ class RolePanelBuilder(discord.ui.View):
         except discord.HTTPException as exc:
             log.exception(
                 "Discord HTTP error while publishing role panel: guild=%s channel=%s type=%s status=%s code=%s",
-                guild.id, self.channel.id, self.panel_type, exc.status, exc.code,
+                guild.id, channel.id, self.panel_type, exc.status, exc.code,
             )
             if msg is not None:
                 try:
@@ -298,18 +308,18 @@ class RolePanelBuilder(discord.ui.View):
             )
         log.info(
             "Role panel message published: guild=%s channel=%s type=%s message=%s",
-            guild.id, self.channel.id, self.panel_type, msg.id,
+            guild.id, channel.id, self.panel_type, msg.id,
         )
         try:
             with db_session() as db:
                 cur = db.execute("INSERT INTO role_panels(guild_id,panel_type,channel_id,message_id,title,description,created_by) VALUES(?,?,?,?,?,?,?)",
-                    (guild.id, self.panel_type, self.channel.id, msg.id, self.title, self.description, i.user.id))
+                    (guild.id, self.panel_type, channel.id, msg.id, self.title, self.description, i.user.id))
                 panel_id = cur.lastrowid
                 for role_id, label, emoji in items:
                     db.execute("INSERT INTO role_panel_items(panel_id,role_id,emoji,label) VALUES(?,?,?,?)", (panel_id, role_id, emoji, label))
                     if self.panel_type == "reaction":
                         db.execute("INSERT INTO reaction_role_map(guild_id,channel_id,message_id,emoji,role_id) VALUES(?,?,?,?,?)",
-                            (guild.id, self.channel.id, msg.id, emoji, role_id))
+                            (guild.id, channel.id, msg.id, emoji, role_id))
         except sqlite3.Error:
             try:
                 await msg.delete()
@@ -317,7 +327,7 @@ class RolePanelBuilder(discord.ui.View):
                 log.exception("Failed to clean up orphan role panel message %s", msg.id)
             log.exception("Failed to save role panel %s to SQLite", msg.id)
             return await i.followup.send("The panel was sent, but CUTIE couldn't save its setup. I removed the public message; please try again 💗", ephemeral=True)
-        await i.followup.send(f"🎀 Your **{self.panel_type.title()} Role Panel** is published in {self.channel.mention}!\nPanel ID: `{panel_id}`\nCUTIE will now manage role selections 💗", ephemeral=True)
+        await i.followup.send(f"🎀 Your **{self.panel_type.title()} Role Panel** is published in {channel.mention}!\nPanel ID: `{panel_id}`\nCUTIE will now manage role selections 💗", ephemeral=True)
 
 
 class RoleMultiSelect(discord.ui.RoleSelect):

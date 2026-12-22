@@ -52,6 +52,7 @@ async def init_db():
         CREATE TABLE IF NOT EXISTS cutie_ta_config (
           guild_id INTEGER PRIMARY KEY, ticket_panel_channel INTEGER, ticket_category INTEGER,
           ticket_staff_role INTEGER, ticket_manager_role INTEGER, ticket_log_channel INTEGER,
+          report_staff_role INTEGER, report_manager_role INTEGER,
           ticket_title TEXT NOT NULL DEFAULT 'Need a little help? 🎀',
           ticket_description TEXT NOT NULL DEFAULT 'Press below to open a private support ticket.',
           ticket_thumbnail TEXT, apply_panel_channel INTEGER, apply_review_channel INTEGER,
@@ -69,6 +70,12 @@ async def init_db():
           ticket_number INTEGER, channel_id INTEGER NOT NULL UNIQUE, opener_id INTEGER NOT NULL,
           claimed_by INTEGER, status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS cutie_reports (
+          report_id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL,
+          report_number INTEGER, channel_id INTEGER NOT NULL UNIQUE, reporter_id INTEGER NOT NULL,
+          reported_user_id INTEGER NOT NULL, reason TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'open',
+          created_at TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS cutie_applications (
           application_id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL,
           application_number INTEGER, applicant_id INTEGER NOT NULL, review_channel_id INTEGER NOT NULL,
@@ -80,10 +87,15 @@ async def init_db():
         CREATE UNIQUE INDEX IF NOT EXISTS cutie_one_open_ticket
           ON cutie_tickets(guild_id, opener_id) WHERE status='open';
         """)
-        # Upgrade existing CUTIE databases without deleting any ticket/application records.
+        # Upgrade existing CUTIE databases without deleting existing records.
+        config_columns = {row['name'] for row in con.execute('PRAGMA table_info(cutie_ta_config)')}
+        for name in ('report_staff_role', 'report_manager_role'):
+            if name not in config_columns:
+                con.execute(f'ALTER TABLE cutie_ta_config ADD COLUMN {name} INTEGER')
         for table, number_column, primary_column in (
             ("cutie_tickets", "ticket_number", "ticket_id"),
             ("cutie_applications", "application_number", "application_id"),
+            ("cutie_reports", "report_number", "report_id"),
         ):
             columns = {row["name"] for row in con.execute(f"PRAGMA table_info({table})")}
             if number_column not in columns:
@@ -176,14 +188,14 @@ def panel_banner_embed(url, color=PINK):
 
 
 def panel_embed_and_file(title, description, image_path=None, color=PINK):
-    # Wide banner at top; title and description below it; panel button is rendered underneath.
+    # Discord embed: text first, wide banner below, panel buttons underneath.
     e = embed(title, description, color=color)
     file = None
     if image_path:
         path = Path(image_path)
         if path.is_file():
             filename = path.name
-            e.set_thumbnail(url=f'attachment://{filename}')
+            e.set_image(url=f'attachment://{filename}')
             file = discord.File(path, filename=filename)
     return e, file
 
@@ -232,6 +244,10 @@ class HomePanel(discord.ui.View):
     async def apply_role(self, i, b):
         await i.response.edit_message(embed=embed("🌸 CUTIE • Apply Role Studio",
             "Select the application review staff role. Only this role, Apply Manager and admins can review submissions."), view=ApplyRoles(self.gid))
+    @discord.ui.button(label="Report Role", emoji="🚨", style=discord.ButtonStyle.secondary, row=2)
+    async def report_role(self, i, b):
+        await i.response.edit_message(embed=embed("🚨 CUTIE • Report Role Studio",
+            "Choose separate Report Staff and Report Manager roles. Only these roles and server admins can view private report channels."), view=ReportRoles(self.gid))
     @discord.ui.button(label="Refresh", emoji="🔄", style=discord.ButtonStyle.secondary, row=4)
     async def refresh(self, i, b):
         await i.response.edit_message(embed=home(config(self.gid)), view=self)
@@ -331,6 +347,11 @@ class RoleStudio(Studio):
 class TicketRoles(RoleStudio):
     role_key="ticket_staff_role"; placeholder="🎫 Ticket Support Staff role"
 
+class ReportRoles(RoleStudio):
+    role_key="report_staff_role"; placeholder="🚨 Report Staff role"
+    def __init__(self,gid):
+        super().__init__(gid); self.add_item(RoleSaveSelect("report_manager_role","🚨 Report Manager role",row=1))
+
 
 class ApplyRoles(RoleStudio):
     role_key="apply_staff_role"; placeholder="📝 Application Review Staff role"
@@ -338,7 +359,7 @@ class ApplyRoles(RoleStudio):
 
 class PermissionStudio(Studio):
     def __init__(self,gid):
-        super().__init__(gid); self.add_item(RoleSaveSelect("ticket_manager_role","🛡️ Ticket Manager role")); self.add_item(RoleSaveSelect("apply_manager_role","🛡️ Apply Manager role",row=1))
+        super().__init__(gid); self.add_item(RoleSaveSelect("ticket_manager_role","🛡️ Ticket Manager role")); self.add_item(RoleSaveSelect("apply_manager_role","🛡️ Apply Manager role",row=1)); self.add_item(RoleSaveSelect("report_manager_role","🚨 Report Manager role",row=2))
 
 
 class RoleSaveSelect(discord.ui.RoleSelect):
@@ -399,7 +420,7 @@ class QuestionModal(discord.ui.Modal,title="📝 CUTIE • Application Questions
 
 class TicketOpenView(discord.ui.View):
     def __init__(self): super().__init__(timeout=None)
-    @discord.ui.button(label="Create Ticket",emoji="🎫",style=discord.ButtonStyle.success,custom_id="cutie:ticket:create")
+    @discord.ui.button(label="Need Help",emoji="🎫",style=discord.ButtonStyle.success,row=0,custom_id="cutie:ticket:create")
     async def create_ticket(self,i,b):
         cfg=config(i.guild_id)
         staff_role=i.guild.get_role(cfg.get("ticket_staff_role")) if cfg.get("ticket_staff_role") else None
@@ -431,7 +452,7 @@ class TicketOpenView(discord.ui.View):
         if manager_role: overwrites[manager_role]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
         await i.response.defer(ephemeral=True,thinking=True)
         try:
-            ch=await i.guild.create_text_channel("need-help-pending",
+            ch=await i.guild.create_text_channel("ticket-pending",
                 category=cat if isinstance(cat,discord.CategoryChannel) else None,overwrites=overwrites,reason="CUTIE support ticket")
             try:
                 with connect() as con:
@@ -440,7 +461,7 @@ class TicketOpenView(discord.ui.View):
                     con.execute("INSERT INTO cutie_tickets(guild_id,ticket_number,channel_id,opener_id,created_at) VALUES(?,?,?,?,?)",(i.guild_id,number,ch.id,i.user.id,datetime.now(timezone.utc).isoformat()))
                     con.commit()
                     ticket_row=con.execute("SELECT ticket_id,ticket_number FROM cutie_tickets WHERE channel_id=?",(ch.id,)).fetchone()
-                await ch.edit(name=numbered_channel_name("Need-help",ticket_row["ticket_number"]),reason="Set per-server sequential CUTIE ticket channel name")
+                await ch.edit(name=numbered_channel_name("Ticket",ticket_row["ticket_number"]),reason="Set per-server sequential CUTIE ticket channel name")
             except sqlite3.IntegrityError:
                 # Another click may have created a ticket after our initial lookup.
                 try:
@@ -492,6 +513,63 @@ class TicketOpenView(discord.ui.View):
             await i.followup.send(f"Your private ticket is ready: {ch.mention} 💗",ephemeral=True)
         except discord.HTTPException:
             log.exception("Ticket creation failed"); await i.followup.send("Couldn't create ticket. CUTIE needs Manage Channels and category access 💗",ephemeral=True)
+
+
+    @discord.ui.button(label="Report Member",emoji="🚨",style=discord.ButtonStyle.danger,row=0,custom_id="cutie:report:open")
+    async def report_member(self,i,b):
+        if not i.guild or not i.guild.me or not i.guild.me.guild_permissions.manage_channels:
+            return await i.response.send_message("CUTIE needs Manage Channels permission to create a private report channel 💗",ephemeral=True)
+        cfg=config(i.guild_id)
+        if not cfg.get("report_staff_role"):
+            return await i.response.send_message("Report Staff role isn't configured yet. Please contact a server admin 🌷",ephemeral=True)
+        await i.response.send_message("Select the member you want to report. They will not be given access to the report channel.",view=ReportTargetView(),ephemeral=True)
+
+
+class ReportTargetView(discord.ui.View):
+    def __init__(self): super().__init__(timeout=180)
+    @discord.ui.user_select(placeholder="Select the member to report",min_values=1,max_values=1)
+    async def target(self,i,select):
+        target=select.values[0]
+        if target.id==i.user.id:
+            return await i.response.send_message("You can't report yourself through this panel 🌷",ephemeral=True)
+        await i.response.send_modal(ReportReasonModal(target.id))
+
+
+class ReportReasonModal(discord.ui.Modal):
+    def __init__(self,target_id):
+        super().__init__(title="🚨 CUTIE • Member Report")
+        self.target_id=target_id
+        self.reason=discord.ui.TextInput(label="Report reason / details",style=discord.TextStyle.paragraph,min_length=5,max_length=1000,required=True,placeholder="Explain what happened clearly...")
+        self.add_item(self.reason)
+    async def on_submit(self,i):
+        cfg=config(i.guild_id); staff_role=i.guild.get_role(cfg.get("report_staff_role")) if cfg.get("report_staff_role") else None
+        manager_role=i.guild.get_role(cfg.get("report_manager_role")) if cfg.get("report_manager_role") else None
+        if not staff_role:
+            return await i.response.send_message("Report Staff role is not configured. Please contact an admin 🌷",ephemeral=True)
+        if not i.guild.me or not i.guild.me.guild_permissions.manage_channels:
+            return await i.response.send_message("CUTIE needs Manage Channels permission 💗",ephemeral=True)
+        await i.response.defer(ephemeral=True,thinking=True)
+        overwrites={i.guild.default_role:discord.PermissionOverwrite(view_channel=False),i.user:discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True),i.guild.me:discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True,manage_channels=True),staff_role:discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)}
+        if manager_role: overwrites[manager_role]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
+        ch=None
+        try:
+            ch=await i.guild.create_text_channel("report-pending",overwrites=overwrites,reason="CUTIE private member report")
+            with connect() as con:
+                con.execute("BEGIN IMMEDIATE")
+                number=con.execute("SELECT COALESCE(MAX(report_number),0)+1 FROM cutie_reports WHERE guild_id=?",(i.guild_id,)).fetchone()[0]
+                con.execute("INSERT INTO cutie_reports(guild_id,report_number,channel_id,reporter_id,reported_user_id,reason,created_at) VALUES(?,?,?,?,?,?,?)",(i.guild_id,number,ch.id,i.user.id,self.target_id,self.reason.value.strip(),datetime.now(timezone.utc).isoformat()))
+                con.commit()
+            await ch.edit(name=numbered_channel_name("Report",number),reason="Set sequential CUTIE report channel name")
+            target=i.guild.get_member(self.target_id)
+            e=embed("🚨 Member Report",f"**Report #{number:02d}**\nReporter: {i.user.mention} (`{i.user.id}`)\nReported member: {target.mention if target else f'<@{self.target_id}>'} (`{self.target_id}`)\n\n**Reason / details**\n{self.reason.value.strip()}",color=0xF08A8A)
+            await ch.send(embed=e,allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
+            await i.followup.send(f"Report submitted privately. Staff will review it in {ch.mention} 🚨",ephemeral=True)
+        except (discord.HTTPException,sqlite3.Error):
+            log.exception("Member report creation failed")
+            if ch:
+                try: await ch.delete(reason="CUTIE report creation failed cleanup")
+                except discord.HTTPException: log.exception("Could not clean up failed report channel")
+            await i.followup.send("Couldn't complete the report. Please contact server staff and check CUTIE host logs 🌷",ephemeral=True)
 
 
 class TicketControls(discord.ui.View):

@@ -66,7 +66,7 @@ class RoleReactHome(discord.ui.View):
         self.guild_id = guild_id
 
     async def interaction_check(self, i):
-        if i.guild_id != self.guild_id or not admin_check(i):
+        if i.guild_id != self.guild_id or not has_role_react_access(i):
             await i.response.send_message("Manage Server permission is needed for CUTIE Role Studio 💗", ephemeral=True)
             return False
         return True

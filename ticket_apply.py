@@ -167,6 +167,20 @@ def embed(title, description, image=None, color=PINK):
 
 
 
+async def animated_success(i, title, description):
+    """Show a short, polished ephemeral progress animation ending in success."""
+    frames = [
+        embed("✨ CUTIE • Processing", "🔄 Preparing your private request...", color=PURPLE),
+        embed("✨ CUTIE • Almost there", "🗂️ Saving details and finishing setup...", color=PURPLE),
+        embed(title, f"✅ **SUCCESS**\\n\\n{description}\\n\\n🎉 Done • CUTIE", color=0xA8DDB8),
+    ]
+    message = await i.followup.send(embed=frames[0], ephemeral=True, wait=True)
+    await asyncio.sleep(0.45)
+    await message.edit(embed=frames[1])
+    await asyncio.sleep(0.45)
+    await message.edit(embed=frames[2])
+
+
 def environment_banner_url(variable):
     """Return a safe HTTP(S) banner URL from an optional environment variable."""
     value = os.getenv(variable, "").strip()
@@ -621,7 +635,7 @@ class TicketOpenView(discord.ui.View):
                     log.exception("Ticket welcome message failed and channel cleanup failed")
                 await i.followup.send("Ticket channel was created, but CUTIE couldn't send its setup message. The incomplete ticket was closed and cleanup attempted. Check bot channel permissions/logs, then try again 💗",ephemeral=True)
                 return
-            await i.followup.send(f"Your private ticket is ready: {ch.mention} 💗",ephemeral=True)
+            await animated_success(i, "🎫 Ticket Created Successfully", f"Your private ticket is ready: {ch.mention}. Support staff can now help you.")
         except discord.HTTPException:
             log.exception("Ticket creation failed"); await i.followup.send("Couldn't create ticket. CUTIE needs Manage Channels and category access 💗",ephemeral=True)
 
@@ -690,7 +704,7 @@ class ReportReasonModal(discord.ui.Modal):
             target=i.guild.get_member(self.target_id)
             e=embed("🚨 Member Report",f"**Report #{number:02d}**\\nReporter: {i.user.mention} (`{i.user.id}`)\\nReported member: {target.mention if target else f'<@{self.target_id}>'} (`{self.target_id}`)\\n\\n**Reason / details**\\n{self.reason.value.strip()}",color=0xF08A8A)
             await ch.send(embed=e,allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
-            await i.followup.send("Report submitted privately. The report channel is visible only to report staff, report managers, and server admins. Staff will review it 🚨",ephemeral=True)
+            await animated_success(i, "🚨 Report Submitted Successfully", f"Your private report channel is {ch.mention}. Only report staff, report managers, and server admins can view it. Staff will review your report.")
         except (discord.HTTPException,sqlite3.Error):
             log.exception("Member report creation failed")
             if report_saved and ch:
@@ -892,7 +906,7 @@ class ApplicationModal(discord.ui.Modal):
                 except discord.HTTPException: log.exception('Could not clean up application channel after database failure')
                 await i.followup.send('CUTIE could not save your application. Cleanup was attempted; please try again later 🌷',ephemeral=True)
                 return
-            await i.followup.send(f'Application submitted! Your private channel is {application_channel.mention}. Staff will review it there 💗',ephemeral=True)
+            await animated_success(i, "📝 Application Submitted Successfully", f"Your private review channel is {application_channel.mention}. Staff will review your application.")
         except discord.HTTPException:
             log.exception('Application channel creation/submission failed')
             if application_channel:

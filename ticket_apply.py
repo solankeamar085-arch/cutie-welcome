@@ -281,10 +281,10 @@ class TicketPanelTextModal(discord.ui.Modal, title="🎫 Edit Ticket Panel Text"
 class TicketStudio(Studio):
     def __init__(self,gid):
         super().__init__(gid); self.add_item(TicketPanelChannel()); self.add_item(TicketCategory()); self.add_item(TicketLogChannel())
-    @discord.ui.button(label="Ticket Staff Role", emoji="🎭", style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label="Ticket Staff Role", emoji="🎭", style=discord.ButtonStyle.secondary, row=3)
     async def staff_role(self,i,b):
         await i.response.edit_message(embed=embed("🎭 CUTIE • Ticket Staff Role","Set or clear the role allowed to view and manage member support tickets."),view=TicketRoles(self.gid))
-    @discord.ui.button(label="Report Staff Roles", emoji="🚨", style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label="Report Staff Roles", emoji="🚨", style=discord.ButtonStyle.secondary, row=3)
     async def report_role(self,i,b):
         await i.response.edit_message(embed=embed("🚨 CUTIE • Report Staff Roles","Set Report Staff and Report Manager access for private report rooms."),view=ReportRoles(self.gid))
     @discord.ui.button(label="Edit Panel Text", emoji="✏️", style=discord.ButtonStyle.primary, row=3)

@@ -7,7 +7,7 @@ from discord.ext import commands
 from config import ALLOWED_IMAGE_EXTENSIONS, IMAGE_DIR, MAX_IMAGE_BYTES, TOKEN
 from database import get_settings, init_db, save_settings
 from panel import HomePanel, home_embed
-from welcome import build_welcome
+from welcome import build_welcome, format_message
 
 logging.basicConfig(
     level=logging.INFO,

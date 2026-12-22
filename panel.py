@@ -156,37 +156,6 @@ class ColorTargetSelect(discord.ui.Select):
         view.section=self.values[0]
         name="Welcome" if view.section=="welcome" else "Goodbye"
         await i.response.send_message(f"Color Studio target set to **{name} card** 🎨",ephemeral=True)
-    @discord.ui.button(label="Rose",emoji="🌹",style=discord.ButtonStyle.secondary,row=0)
-    async def rose(self,i,b): await self.set_preset(i,0xF7B7D2,"Rose")
-    @discord.ui.button(label="Lilac",emoji="🦋",style=discord.ButtonStyle.secondary,row=0)
-    async def lilac(self,i,b): await self.set_preset(i,0xCDB7F6,"Lilac")
-    @discord.ui.button(label="Peach",emoji="🍑",style=discord.ButtonStyle.secondary,row=0)
-    async def peach(self,i,b): await self.set_preset(i,0xFFD2B8,"Peach")
-    @discord.ui.button(label="Mint",emoji="🐸",style=discord.ButtonStyle.secondary,row=0)
-    async def mint(self,i,b): await self.set_preset(i,0xBFE8D0,"Mint")
-    @discord.ui.button(label="Sky",emoji="🐦",style=discord.ButtonStyle.secondary,row=1)
-    async def sky(self,i,b): await self.set_preset(i,0xB8E3F5,"Sky")
-    @discord.ui.button(label="Vanilla",emoji="🐰",style=discord.ButtonStyle.secondary,row=1)
-    async def vanilla(self,i,b): await self.set_preset(i,0xF5E6CC,"Vanilla")
-    @discord.ui.button(label="Lavender",emoji="💜",style=discord.ButtonStyle.secondary,row=1)
-    async def lavender(self,i,b): await self.set_preset(i,0xDCC6F2,"Lavender")
-    @discord.ui.button(label="Butter",emoji="🧈",style=discord.ButtonStyle.secondary,row=1)
-    async def butter(self,i,b): await self.set_preset(i,0xF9E7A8,"Butter")
-    @discord.ui.button(label="Aqua",emoji="🐬",style=discord.ButtonStyle.secondary,row=2)
-    async def aqua(self,i,b): await self.set_preset(i,0xB7E7E8,"Aqua")
-    @discord.ui.button(label="Cherry",emoji="🍒",style=discord.ButtonStyle.secondary,row=2)
-    async def cherry(self,i,b): await self.set_preset(i,0xF4A6A6,"Cherry")
-    @discord.ui.button(label="Sakura",emoji="🌸",style=discord.ButtonStyle.secondary,row=2)
-    async def sakura(self,i,b): await self.set_preset(i,0xF8C8DC,"Sakura")
-    @discord.ui.button(label="Cloud",emoji="☁️",style=discord.ButtonStyle.secondary,row=2)
-    async def cloud(self,i,b): await self.set_preset(i,0xDCE6F2,"Cloud")
-    @discord.ui.button(label="Custom HEX",emoji="🖌️",style=discord.ButtonStyle.primary,row=3)
-    async def custom(self,i,b): await i.response.send_modal(ColorModal(self.guild_id,await get_settings(self.guild_id),self.section))
-    @discord.ui.button(label="Back",emoji="↩️",style=discord.ButtonStyle.secondary,row=3)
-    async def back(self,i,b):
-        s=await get_settings(self.guild_id); panel=WelcomePanel(self.guild_id) if self.section=="welcome" else GoodbyePanel(self.guild_id)
-        await i.response.edit_message(embed=section_embed(i.guild,s,self.section),view=panel)
-
 
 class WelcomePanel(BasePanel):
     def __init__(self,guild_id): super().__init__(guild_id,"welcome")

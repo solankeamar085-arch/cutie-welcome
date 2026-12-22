@@ -128,6 +128,7 @@ def embed(title, description, image=None, color=PINK):
 
 
 def panel_embed_and_file(title, description, image_path=None, color=PINK):
+    # Wide banner at top; title and description below it; panel button is rendered underneath.
     e = embed(title, description, color=color)
     file = None
     if image_path:
@@ -161,7 +162,7 @@ class HomePanel(discord.ui.View):
     @discord.ui.button(label="Ticket Studio", emoji="🎫", style=discord.ButtonStyle.primary, row=0)
     async def ticket(self, i, b):
         await i.response.edit_message(embed=embed("🎫 CUTIE • Ticket Studio",
-            "Select the public panel channel, optional ticket category and transcript log channel. Set the staff role in Ticket Role Studio, then publish."),
+            "Panel layout: wide banner at the top, description beneath it, and the Create Ticket button at the bottom.\n\nSelect the public panel channel, optional ticket category and transcript archive channel. Set the staff role in Ticket Role Studio, then publish. Use /ticket thumbnail to upload or replace the banner."),
             view=TicketStudio(self.gid))
     @discord.ui.button(label="Apply Studio", emoji="📝", style=discord.ButtonStyle.primary, row=0)
     async def apply(self, i, b):
@@ -221,6 +222,7 @@ class TicketStudio(Studio):
         if cfg.get("ticket_thumbnail") and not perms.attach_files:
             return await i.response.send_message("CUTIE also needs Attach Files to publish the saved thumbnail 💗",ephemeral=True)
         panel_embed, panel_file = panel_embed_and_file(cfg["ticket_title"], cfg["ticket_description"], cfg.get("ticket_thumbnail"))
+        panel_embed.set_footer(text="CUTIE Support • Private tickets • Staff will assist you")
         try: await ch.send(embed=panel_embed, file=panel_file, view=TicketOpenView())
         except discord.HTTPException:
             log.exception("Ticket panel publish failed"); return await i.response.send_message("Publish failed. Check bot channel permissions and host logs 💗",ephemeral=True)

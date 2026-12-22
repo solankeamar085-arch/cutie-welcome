@@ -340,7 +340,7 @@ class LevelStudio(discord.ui.View):
     @discord.ui.button(label="Ranked Studio", emoji="🏆", style=discord.ButtonStyle.primary, row=2)
     async def ranked(self, i, b):
         cfg = await get_config(self.guild_id)
-        await i.response.send_message(embed=panel_embed("Ranked Studio", "Ranks are calculated from level automatically:\nBronze 1 • Silver 5 • Gold 10 • Platinum 20 • Diamond 30 • Master 40 • Grandmaster 50\nCustomize the card banner, title, description and footer below."), view=RankedStudio(self.guild_id), ephemeral=True)
+        await i.response.send_message(embed=panel_embed("Ranked Studio", "Ranks are calculated from level automatically:\n🌼 Bronze 1 • 🕊️ Silver 5 • 🦋 Gold 10 • 🦚 Platinum 20 • 🦅 Diamond 30 • 🐺 Master 40 • 🦁 Grandmaster 50\nNature-themed emblems upgrade with your rank. Customize the card banner, title, description and footer below."), view=RankedStudio(self.guild_id), ephemeral=True)
     @discord.ui.button(label="Home", emoji="🏠", style=discord.ButtonStyle.secondary, row=4)
     async def home(self, i, b):
         await i.response.edit_message(embed=level_home_embed(await get_config(self.guild_id)), view=LevelHome(self.guild_id))

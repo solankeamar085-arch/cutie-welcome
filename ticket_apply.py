@@ -363,14 +363,18 @@ class TicketControls(discord.ui.View):
                 lines.append(f"[{m.created_at.isoformat()}] {m.author} ({m.author.id}): {body}")
         except discord.HTTPException: lines.append("Transcript incomplete: Discord history fetch failed.")
         logch=i.guild.get_channel(cfg.get("ticket_log_channel")) if cfg.get("ticket_log_channel") else None
+        transcript_sent=False
         if isinstance(logch,discord.TextChannel):
-            try: await logch.send(embed=embed("📜 Ticket Transcript",f"Ticket #{row['ticket_id']} • Closed by {i.user.mention}"),file=discord.File(io.BytesIO("\n".join(lines).encode()),filename=f"ticket-{row['ticket_id']}.txt"))
+            try:
+                await logch.send(embed=embed("📜 Ticket Transcript",f"Ticket #{row['ticket_id']} • Closed by {i.user.mention}"),file=discord.File(io.BytesIO("\n".join(lines).encode()),filename=f"ticket-{row['ticket_id']}.txt"))
+                transcript_sent=True
             except discord.HTTPException: log.exception("Transcript delivery failed")
         with connect() as con: con.execute("UPDATE cutie_tickets SET status='closed' WHERE ticket_id=?",(row["ticket_id"],)); con.commit()
         try:
             opener=i.guild.get_member(row["opener_id"])
             if opener: await i.channel.set_permissions(opener,view_channel=False,reason="CUTIE ticket closed")
-            await i.channel.send(embed=embed("🔒 Ticket Closed",f"Closed by {i.user.mention}. Transcript {'sent to log channel' if isinstance(logch,discord.TextChannel) else 'not delivered: log channel not configured'} 💗"))
+            transcript_status='sent to log channel' if transcript_sent else 'not delivered; check the log channel and bot permissions'
+            await i.channel.send(embed=embed("🔒 Ticket Closed",f"Closed by {i.user.mention}. Transcript {transcript_status} 💗"))
         except discord.HTTPException: log.exception("Ticket close finalization failed")
         await i.followup.send("Ticket closed. Transcript is ready 💗",ephemeral=True)
 

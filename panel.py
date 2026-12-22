@@ -140,8 +140,6 @@ class ColorStudioPanel(discord.ui.View):
     async def cloud(self,i,b): await self.set_preset(i,0xDCE6F2,"Cloud")
     @discord.ui.button(label="Custom HEX",emoji="🖌️",style=discord.ButtonStyle.primary,row=4)
     async def custom(self,i,b): await i.response.send_modal(ColorModal(self.guild_id,await get_settings(self.guild_id),self.section))
-    @discord.ui.button(label="Home",emoji="🏠",style=discord.ButtonStyle.secondary,row=4)
-    async def home(self,i,b): await i.response.edit_message(embed=home_embed(i.guild,await get_settings(self.guild_id)),view=HomePanel(self.guild_id))
 
 
 class ColorTargetSelect(discord.ui.Select):
@@ -167,8 +165,6 @@ class WelcomePanel(BasePanel):
     async def channel(self,i,b): await i.response.send_message("Choose the channel for welcome messages 🌷",view=ChannelPicker(self.guild_id,"welcome"),ephemeral=True)
     @discord.ui.button(label="Edit Text",emoji="💌",style=discord.ButtonStyle.secondary,row=1)
     async def message(self,i,b): await i.response.send_modal(MessageModal(self.guild_id,await get_settings(self.guild_id),"welcome"))
-    @discord.ui.button(label="Color",emoji="🎨",style=discord.ButtonStyle.secondary,row=1)
-    async def color(self,i,b): await i.response.send_message("🎨 Choose your Welcome card color below 💗",view=ColorStudioPanel(self.guild_id),ephemeral=True)
     @discord.ui.button(label="Test",emoji="💗",style=discord.ButtonStyle.primary,row=2)
     async def test(self,i,b):
         s=await get_settings(self.guild_id); ch=i.guild.get_channel(s["channel_id"]) if s["channel_id"] else None
@@ -191,8 +187,6 @@ class GoodbyePanel(BasePanel):
     async def channel(self,i,b): await i.response.send_message("Choose where goodbye messages should appear 💌",view=ChannelPicker(self.guild_id,"goodbye"),ephemeral=True)
     @discord.ui.button(label="Edit Text",emoji="💌",style=discord.ButtonStyle.secondary,row=1)
     async def message(self,i,b): await i.response.send_modal(MessageModal(self.guild_id,await get_settings(self.guild_id),"goodbye"))
-    @discord.ui.button(label="Color",emoji="🎨",style=discord.ButtonStyle.secondary,row=1)
-    async def color(self,i,b): await i.response.send_message("🎨 Choose your Goodbye card color below 💗",view=ColorStudioPanel(self.guild_id),ephemeral=True)
     @discord.ui.button(label="Test",emoji="💗",style=discord.ButtonStyle.primary,row=2)
     async def test(self,i,b):
         s=await get_settings(self.guild_id)
@@ -282,10 +276,6 @@ class HomePanel(discord.ui.View):
     async def goodbye(self,i,b): await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"goodbye"),view=GoodbyePanel(self.guild_id))
     @discord.ui.button(label="Banner",emoji="🖼️",style=discord.ButtonStyle.secondary,row=2)
     async def banner(self,i,b): await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"banner"),view=BannerPanel(self.guild_id))
-    @discord.ui.button(label="Color Studio",emoji="🎨",style=discord.ButtonStyle.primary,row=3)
-    async def colors(self,i,b):
-        e=discord.Embed(title="🎨 CUTIE • Color Studio",description="Choose which card to recolor from the menu, then tap a cute preset or Custom HEX. Your settings save automatically 💗",color=discord.Color(0xECA9D2))
-        await i.response.send_message(embed=e,view=ColorStudioPanel(self.guild_id),ephemeral=True)
     @discord.ui.button(label="Refresh",emoji="🔄",style=discord.ButtonStyle.secondary,row=4)
     async def refresh(self,i,b): await i.response.edit_message(embed=home_embed(i.guild,await get_settings(self.guild_id)),view=self)
 

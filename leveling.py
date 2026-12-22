@@ -54,8 +54,23 @@ async def init_db():
             rank_title TEXT NOT NULL DEFAULT '{user} • Ranked Profile',
             rank_message TEXT NOT NULL DEFAULT 'Level **{level}**  •  Rank **{rank}**  •  XP **{xp}**',
             rank_footer TEXT NOT NULL DEFAULT 'CUTIE • Level & Ranked',
-            rank_banner_url TEXT
+            rank_banner_url TEXT,
+            leaderboard_title TEXT NOT NULL DEFAULT '🏆 Level Leaderboard',
+            leaderboard_description TEXT NOT NULL DEFAULT 'Top members by total XP',
+            leaderboard_footer TEXT NOT NULL DEFAULT 'CUTIE • Level & Ranked',
+            leaderboard_banner_url TEXT
         )""")
+        cur = await db.execute("PRAGMA table_info(cutie_level_config)")
+        columns = {row[1] for row in await cur.fetchall()}
+        migrations = {
+            "leaderboard_title": "TEXT NOT NULL DEFAULT '🏆 Level Leaderboard'",
+            "leaderboard_description": "TEXT NOT NULL DEFAULT 'Top members by total XP'",
+            "leaderboard_footer": "TEXT NOT NULL DEFAULT 'CUTIE • Level & Ranked'",
+            "leaderboard_banner_url": "TEXT",
+        }
+        for name, definition in migrations.items():
+            if name not in columns:
+                await db.execute(f"ALTER TABLE cutie_level_config ADD COLUMN {name} {definition}")
         await db.execute("""
         CREATE TABLE IF NOT EXISTS cutie_levels(
             guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
@@ -84,7 +99,8 @@ async def get_config(guild_id):
 
 async def save_config(guild_id, **values):
     allowed = {"enabled", "xp_min", "xp_max", "cooldown", "level_channel_id", "level_message",
-               "announce_enabled", "rank_title", "rank_message", "rank_footer", "rank_banner_url"}
+               "announce_enabled", "rank_title", "rank_message", "rank_footer", "rank_banner_url",
+               "leaderboard_title", "leaderboard_description", "leaderboard_footer", "leaderboard_banner_url"}
     values = {k: v for k, v in values.items() if k in allowed}
     if not values:
         return
@@ -382,6 +398,73 @@ class RemoveRewardModal(discord.ui.Modal, title="🧹 Remove Level Reward"):
         await i.response.send_message(f"Reward for Level {level} removed (if it existed) 🧹", ephemeral=True)
 
 
+class LeaderboardModal(discord.ui.Modal, title="🏆 Customize Leaderboard"):
+    title_text = discord.ui.TextInput(label="Leaderboard title", max_length=256)
+    description = discord.ui.TextInput(label="Description / subtitle", max_length=900, required=False)
+    footer = discord.ui.TextInput(label="Footer", max_length=200, required=False)
+    banner = discord.ui.TextInput(label="Banner image URL (https://) • blank removes", max_length=500, required=False)
+
+    def __init__(self, guild_id, cfg):
+        super().__init__()
+        self.guild_id = guild_id
+        self.title_text.default = cfg.get("leaderboard_title") or "🏆 Level Leaderboard"
+        self.description.default = cfg.get("leaderboard_description") or "Top members by total XP"
+        self.footer.default = cfg.get("leaderboard_footer") or "CUTIE • Level & Ranked"
+        self.banner.default = cfg.get("leaderboard_banner_url") or ""
+
+    async def on_submit(self, i):
+        url = self.banner.value.strip()
+        if url and not url.startswith(("https://", "http://")):
+            return await i.response.send_message("Banner URL must begin with https:// or http:// 💗", ephemeral=True)
+        await save_config(self.guild_id, leaderboard_title=self.title_text.value.strip(),
+                          leaderboard_description=self.description.value.strip(),
+                          leaderboard_footer=self.footer.value.strip(),
+                          leaderboard_banner_url=url or None)
+        await i.response.send_message("Leaderboard design saved 🎨", ephemeral=True)
+
+
+class LeaderboardStudio(discord.ui.View):
+    def __init__(self, guild_id):
+        super().__init__(timeout=300); self.guild_id = guild_id
+
+    async def interaction_check(self, i):
+        if i.guild_id != self.guild_id or not i.user.guild_permissions.manage_guild:
+            await i.response.send_message("Manage Server permission required 💗", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Customize Leaderboard", emoji="🎨", style=discord.ButtonStyle.primary, row=0)
+    async def customize(self, i, b):
+        await i.response.send_modal(LeaderboardModal(self.guild_id, await get_config(self.guild_id)))
+
+    @discord.ui.button(label="Preview Leaderboard", emoji="👀", style=discord.ButtonStyle.success, row=0)
+    async def preview(self, i, b):
+        await i.response.send_message(embed=await leaderboard_embed(i.guild, await get_config(self.guild_id)), ephemeral=True)
+
+    @discord.ui.button(label="Home", emoji="🏠", style=discord.ButtonStyle.secondary, row=4)
+    async def home(self, i, b):
+        await i.response.edit_message(embed=level_home_embed(await get_config(self.guild_id)), view=LevelHome(self.guild_id))
+
+
+async def leaderboard_embed(guild, cfg):
+    rows = await get_top(guild.id, 10)
+    lines = []
+    for n, row in enumerate(rows, 1):
+        member = guild.get_member(int(row[0]))
+        name = member.display_name if member else f"Member {row[0]}"
+        lvl = level_from_xp(int(row[1]))[0]
+        lines.append(f"**{n}.** {name} — Level **{lvl}** · {int(row[1]):,} XP")
+    embed = discord.Embed(title=cfg.get("leaderboard_title") or "🏆 Level Leaderboard",
+                          description=(cfg.get("leaderboard_description") or "Top members by total XP") +
+                          ("\\n\\n" + "\\n".join(lines) if lines else "\\n\\nNo level data yet."),
+                          color=ACCENT)
+    if cfg.get("leaderboard_banner_url"):
+        embed.set_image(url=cfg["leaderboard_banner_url"])
+    if cfg.get("leaderboard_footer"):
+        embed.set_footer(text=cfg["leaderboard_footer"])
+    return embed
+
+
 class RankedStudio(discord.ui.View):
     def __init__(self, guild_id):
         super().__init__(timeout=300); self.guild_id = guild_id
@@ -420,6 +503,9 @@ class LevelHome(discord.ui.View):
     @discord.ui.button(label="Ranked Studio", emoji="🏆", style=discord.ButtonStyle.success, row=0)
     async def ranked(self, i, b):
         await i.response.edit_message(embed=panel_embed("Ranked Studio", "Customize ranked card banner, title, description and footer; preview your profile card."), view=RankedStudio(self.guild_id))
+    @discord.ui.button(label="Leaderboard Studio", emoji="📊", style=discord.ButtonStyle.secondary, row=1)
+    async def leaderboard(self, i, b):
+        await i.response.edit_message(embed=panel_embed("Leaderboard Studio", "Customize title, description, footer and banner. Preview the leaderboard from this panel."), view=LeaderboardStudio(self.guild_id))
     @discord.ui.button(label="Refresh", emoji="🔄", style=discord.ButtonStyle.secondary, row=4)
     async def refresh(self, i, b):
         await i.response.edit_message(embed=level_home_embed(await get_config(self.guild_id)), view=self)
@@ -450,15 +536,7 @@ class LevelCog(commands.Cog):
     @level_group.command(name="leaderboard", description="Show the top 10 CUTIE level members")
     @app_commands.guild_only()
     async def leaderboard(self, i):
-        rows = await get_top(i.guild_id, 10)
-        if not rows: return await i.response.send_message("No level data yet. Enable Level Studio and start chatting 💗", ephemeral=True)
-        lines = []
-        for n, row in enumerate(rows, 1):
-            member = i.guild.get_member(int(row[0]))
-            name = member.display_name if member else f"Member {row[0]}"
-            lvl = level_from_xp(int(row[1]))[0]
-            lines.append(f"**{n}.** {name} — Level **{lvl}** · {int(row[1]):,} XP")
-        await i.response.send_message(embed=panel_embed("🏆 Level Leaderboard", "\\n".join(lines)))
+        await i.response.send_message(embed=await leaderboard_embed(i.guild, await get_config(i.guild_id)))
 
 
 async def setup(bot):

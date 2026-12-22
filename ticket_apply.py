@@ -18,6 +18,19 @@ QUESTIONS = ["Why would you like to join our team?", "What experience do you hav
              "Anything else you want us to know?"]
 
 
+def valid_image_bytes(extension, data):
+    """Check real image signatures, not only the user-supplied filename."""
+    if extension in {".jpg", ".jpeg"}:
+        return data.startswith(b"\\xff\\xd8\\xff")
+    if extension == ".png":
+        return data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
+    if extension == ".gif":
+        return data.startswith((b"GIF87a", b"GIF89a"))
+    if extension == ".webp":
+        return len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    return False
+
+
 def connect():
     con = sqlite3.connect(DB_PATH)
     con.row_factory = sqlite3.Row
@@ -191,8 +204,11 @@ class TicketStudio(Studio):
         if not isinstance(ch,discord.TextChannel):
             return await i.response.send_message("Select a valid public text channel first 🌷",ephemeral=True)
         me=i.guild.me
-        if not me or not me.guild_permissions.send_messages or not me.guild_permissions.embed_links:
-            return await i.response.send_message("CUTIE needs Send Messages and Embed Links 💗",ephemeral=True)
+        perms=ch.permissions_for(me) if me else None
+        if not perms or not (perms.view_channel and perms.send_messages and perms.embed_links):
+            return await i.response.send_message("CUTIE needs View Channel, Send Messages and Embed Links in the panel channel 💗",ephemeral=True)
+        if cfg.get("ticket_thumbnail") and not perms.attach_files:
+            return await i.response.send_message("CUTIE also needs Attach Files to publish the saved thumbnail 💗",ephemeral=True)
         panel_embed, panel_file = panel_embed_and_file(cfg["ticket_title"], cfg["ticket_description"], cfg.get("ticket_thumbnail"))
         try: await ch.send(embed=panel_embed, file=panel_file, view=TicketOpenView())
         except discord.HTTPException:
@@ -218,9 +234,14 @@ class ApplyStudio(Studio):
         if not review_role:
             return await i.response.send_message("Set the Application Review Staff role in Apply Role Studio before publishing 🌷",ephemeral=True)
         me=i.guild.me
-        perms=review_ch.permissions_for(me) if me else None
-        if not perms or not (perms.view_channel and perms.send_messages and perms.embed_links):
+        review_perms=review_ch.permissions_for(me) if me else None
+        panel_perms=ch.permissions_for(me) if me else None
+        if not review_perms or not (review_perms.view_channel and review_perms.send_messages and review_perms.embed_links):
             return await i.response.send_message("CUTIE needs View Channel, Send Messages and Embed Links in the review channel 💗",ephemeral=True)
+        if not panel_perms or not (panel_perms.view_channel and panel_perms.send_messages and panel_perms.embed_links):
+            return await i.response.send_message("CUTIE needs View Channel, Send Messages and Embed Links in the public apply panel channel 💗",ephemeral=True)
+        if cfg.get("apply_thumbnail") and not panel_perms.attach_files:
+            return await i.response.send_message("CUTIE also needs Attach Files to publish the saved thumbnail 💗",ephemeral=True)
         panel_embed, panel_file = panel_embed_and_file(cfg["apply_title"], cfg["apply_description"], cfg.get("apply_thumbnail"), PURPLE)
         try: await ch.send(embed=panel_embed, file=panel_file, view=ApplyOpenView())
         except discord.HTTPException:
@@ -423,60 +444,64 @@ class TicketControls(discord.ui.View):
         if i.user.id!=row["opener_id"] and not manager(i,cfg,"ticket_manager_role") and not staff(i,cfg.get("ticket_staff_role")):
             return await i.response.send_message("Only opener, ticket staff, or Ticket Manager can close 💗",ephemeral=True)
         await i.response.defer(ephemeral=True,thinking=True)
-        lines=[f"CUTIE Transcript | Server {i.guild.name} | Channel {i.channel.name}",f"Opener ID {row['opener_id']} | Opened {row['created_at']}",f"Closed by {i.user} ({i.user.id})",""]
+        try:
+            with connect() as con:
+                changed=con.execute("UPDATE cutie_tickets SET status='closing' WHERE ticket_id=? AND status='open'",(row["ticket_id"],)).rowcount
+                con.commit()
+        except sqlite3.Error:
+            log.exception("Ticket close reservation failed")
+            return await i.followup.send("Couldn't start closing this ticket because of a database issue. Please try again or contact an admin 🌷",ephemeral=True)
+        if not changed:
+            return await i.followup.send("This ticket is already being closed or has been closed 🌷",ephemeral=True)
+        lines=[f"CUTIE Transcript | Server {i.guild.name} | Channel {i.channel.name}",
+               f"Opener ID {row['opener_id']} | Opened {row['created_at']}",
+               f"Closed by {i.user} ({i.user.id})",""]
         try:
             async for m in i.channel.history(limit=500,oldest_first=True):
                 body=m.content or ""
                 if m.embeds: body+=" [embed: "+" | ".join((e.title or "")+" "+(e.description or "") for e in m.embeds)+"]"
                 if m.attachments: body+=" [attachments: "+", ".join(a.url for a in m.attachments)+"]"
                 lines.append(f"[{m.created_at.isoformat()}] {m.author} ({m.author.id}): {body}")
-        except discord.HTTPException: lines.append("Transcript incomplete: Discord history fetch failed.")
+        except discord.HTTPException:
+            lines.append("Transcript incomplete: Discord history fetch failed.")
+            log.exception("Ticket transcript history fetch failed")
         logch=i.guild.get_channel(cfg.get("ticket_log_channel")) if cfg.get("ticket_log_channel") else None
         transcript_sent=False
         if isinstance(logch,discord.TextChannel):
             try:
-                await logch.send(embed=embed("📜 Ticket Transcript",f"Ticket #{row['ticket_id']} • Closed by {i.user.mention}"),file=discord.File(io.BytesIO("\n".join(lines).encode()),filename=f"ticket-{row['ticket_id']}.txt"))
+                payload="\\n".join(lines).encode("utf-8")
+                if len(payload)>7_500_000: payload=payload[:7_500_000]+b"\\n[Transcript truncated to fit Discord upload limit.]"
+                await logch.send(embed=embed("📜 Ticket Transcript",f"Ticket #{row['ticket_id']} • Closed by {i.user.mention}"),
+                    file=discord.File(io.BytesIO(payload),filename=f"ticket-{row['ticket_id']}.txt"))
                 transcript_sent=True
             except discord.HTTPException: log.exception("Transcript delivery failed")
         try:
             with connect() as con:
-                changed=con.execute(
-                    "UPDATE cutie_tickets SET status='closed' WHERE ticket_id=? AND status='open'",
-                    (row["ticket_id"],)
-                ).rowcount
+                changed=con.execute("UPDATE cutie_tickets SET status='closed' WHERE ticket_id=? AND status='closing'",(row["ticket_id"],)).rowcount
                 con.commit()
         except sqlite3.Error:
-            log.exception("Ticket close database update failed")
-            await i.followup.send(
-                "Transcript processing finished, but CUTIE couldn't save the ticket's closed status. The channel remains registered as open; please ask an admin to check the host database/logs 🌷",
-                ephemeral=True
-            )
+            log.exception("Ticket close final database update failed")
+            await i.followup.send("Transcript processing finished, but CUTIE couldn't finalize the ticket status. It may remain marked as closing; please check the host database/logs 🌷",ephemeral=True)
             return
         if not changed:
-            return await i.followup.send("This ticket was already closed by another action 🌷",ephemeral=True)
-        channel_locked=False
-        final_message_sent=False
+            return await i.followup.send("Ticket close status changed unexpectedly. Please ask an admin to check host logs 🌷",ephemeral=True)
+        channel_locked=False; final_message_sent=False
         try:
             opener=i.guild.get_member(row["opener_id"])
-            if opener:
-                await i.channel.set_permissions(opener,view_channel=False,reason="CUTIE ticket closed")
+            if opener: await i.channel.set_permissions(opener,view_channel=False,reason="CUTIE ticket closed")
             channel_locked=True
-        except discord.HTTPException:
-            log.exception("Ticket closed in database but channel permission lock failed")
+        except discord.HTTPException: log.exception("Ticket closed in database but channel permission lock failed")
         transcript_status='sent to log channel' if transcript_sent else 'not delivered; check the log channel and bot permissions'
         try:
-            await i.channel.send(embed=embed("🔒 Ticket Closed",f"Closed by {i.user.mention}. Transcript {transcript_status} 💗"))
+            await i.channel.send(embed=embed("🔒 Ticket Closed",f"Closed by {i.user}. Transcript {transcript_status} 💗"))
             final_message_sent=True
-        except discord.HTTPException:
-            log.exception("Ticket close final message failed")
+        except discord.HTTPException: log.exception("Ticket close final message failed")
         details=[]
         if not channel_locked: details.append("channel permissions could not be locked")
         if not final_message_sent: details.append("close notice could not be posted")
         if not transcript_sent: details.append("transcript delivery failed or no log channel is set")
-        if details:
-            await i.followup.send("Ticket status is closed in CUTIE's database, but: "+", ".join(details)+". Please check bot permissions and host logs 🌷",ephemeral=True)
-        else:
-            await i.followup.send("Ticket closed, channel locked, and transcript sent to the configured log channel 💗",ephemeral=True)
+        if details: await i.followup.send("Ticket status is closed in CUTIE's database, but: "+", ".join(details)+". Please check bot permissions and host logs 🌷",ephemeral=True)
+        else: await i.followup.send("Ticket closed, channel locked, and transcript sent to the configured log channel 💗",ephemeral=True)
 
 
 class ApplyOpenView(discord.ui.View):
@@ -535,46 +560,35 @@ class ReviewView(discord.ui.View):
         cfg=config(i.guild_id)
         if not manager(i,cfg,"apply_manager_role") and not staff(i,cfg.get("apply_staff_role")):
             return await i.response.send_message("Only application staff, Apply Manager, or server admins can review 💗",ephemeral=True)
+        await i.response.defer(ephemeral=True,thinking=True)
         try:
             with connect() as con:
                 row=con.execute("SELECT * FROM cutie_applications WHERE guild_id=? AND review_message_id=?",(i.guild_id,i.message.id)).fetchone()
-                if not row or row["status"]!="pending":return await i.response.send_message("Already reviewed 🌷",ephemeral=True)
+                if not row or row["status"]!="pending": return await i.followup.send("Already reviewed 🌷",ephemeral=True)
                 changed=con.execute("UPDATE cutie_applications SET status=? WHERE application_id=? AND status='pending'",(status,row["application_id"])).rowcount
                 con.commit()
         except sqlite3.Error:
             log.exception("Application review database update failed")
-            return await i.response.send_message("Couldn't save this review decision because of a database issue. No decision was confirmed; please try again or contact an admin 🌷",ephemeral=True)
-        if not changed:
-            return await i.response.send_message("This application was already reviewed 🌷",ephemeral=True)
+            return await i.followup.send("Couldn't save this review decision because of a database issue. No decision was confirmed; please try again or contact an admin 🌷",ephemeral=True)
+        if not changed: return await i.followup.send("This application was already reviewed 🌷",ephemeral=True)
         e=i.message.embeds[0] if i.message.embeds else embed("Application","Reviewed")
         e.color=discord.Color(0xA8DDB8 if status=="accepted" else 0xF0A4A4)
         e.add_field(name="Status",value=f"{status.title()} by {i.user.mention}",inline=False)
-        await i.response.defer(ephemeral=True,thinking=True)
         review_message_updated=False
         try:
             await i.message.edit(embed=e,view=None)
             review_message_updated=True
-        except discord.HTTPException:
-            log.exception("Application status saved, but review message update failed")
+        except discord.HTTPException: log.exception("Application status saved, but review message update failed")
         if not review_message_updated:
-            await i.followup.send(
-                f"Decision saved as **{status}** in CUTIE's database, but the review message buttons couldn't be removed. Further clicks will be blocked by the saved status. Please manually update/archive this message 🌷",
-                ephemeral=True
-            )
+            await i.followup.send(f"Decision saved as **{status}** in CUTIE's database, but the review message buttons couldn't be removed. Further clicks will be blocked by the saved status. Please manually update/archive this message 🌷",ephemeral=True)
         member=i.guild.get_member(row["applicant_id"])
         if member:
             try:
-                await member.send(embed=embed(f"Application {status.title()}",
-                    "Thank you for applying. Contact server staff if you have questions 💗",color=PURPLE))
+                await member.send(embed=embed(f"Application {status.title()}","Thank you for applying. Contact server staff if you have questions 💗",color=PURPLE))
             except discord.HTTPException:
                 log.exception("Application decision saved but applicant DM failed")
-                try:
-                    await i.followup.send(
-                        f"Decision saved as **{status}**, but I couldn't DM the applicant (they may have DMs closed). Please notify them manually 💗",
-                        ephemeral=True
-                    )
-                except discord.HTTPException:
-                    log.exception("Could not notify reviewer about applicant DM failure")
+                try: await i.followup.send(f"Decision saved as **{status}**, but I couldn't DM the applicant (they may have DMs closed). Please notify them manually 💗",ephemeral=True)
+                except discord.HTTPException: log.exception("Could not notify reviewer about applicant DM failure")
     @discord.ui.button(label="Accept",emoji="✅",style=discord.ButtonStyle.success,custom_id="cutie:apply:accept")
     async def accept(self,i,b):await self.decide(i,"accepted")
     @discord.ui.button(label="Reject",emoji="❌",style=discord.ButtonStyle.danger,custom_id="cutie:apply:reject")
@@ -598,9 +612,12 @@ class TicketGroup(app_commands.Group):
             return await i.response.send_message("Upload a PNG, JPG, JPEG, WEBP or GIF image 🖼️",ephemeral=True)
         if image.size>MAX_IMAGE_BYTES:return await i.response.send_message("Image limit is 8 MB 💗",ephemeral=True)
         try:
+            data=await image.read()
+            if len(data)>MAX_IMAGE_BYTES or not valid_image_bytes(extension,data):
+                return await i.response.send_message("This file doesn't match a supported real image format, or exceeds 8 MB 💗",ephemeral=True)
             DATA_DIR.mkdir(parents=True,exist_ok=True)
             target=DATA_DIR/f"cutie_{panel.value}_thumbnail_{i.guild_id}{extension}"
-            target.write_bytes(await image.read())
+            target.write_bytes(data)
             save(i.guild_id,**{panel.value+"_thumbnail":str(target)})
         except (OSError,discord.HTTPException):
             log.exception("Panel thumbnail save failed")

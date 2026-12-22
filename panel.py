@@ -38,16 +38,18 @@ def setup_embed(guild: discord.Guild, settings: dict) -> discord.Embed:
         preview = preview[:147] + "..."
     embed.add_field(name="💌 Card text", value=f"**{discord.utils.escape_markdown(title)}**\n{discord.utils.escape_markdown(preview)}", inline=False)
     embed.add_field(
-        name="🏷️ All message tags • copy into card text",
+        name="🏷️ Tags for each card",
         value=(
-            "**👤 Member**\\n"
-            "`{user}` / `{mention}` = mention  ·  `{username}` / `{display_name}` / `{member}` = name\\n"
-            "`{member_id}` = ID  ·  `{joined_at}` = joined server\\n"
-            "**🏰 Server**\\n"
-            "`{server}` / `{server_name}` = server name  ·  `{count}` / `{member_count}` = member total\\n"
-            "**📅 Dates**\\n"
-            "`{created_at}` / `{account_created}` = account created  ·  `{server_created}` = server created\\n"
-            "*All tags are listed here—copy the exact curly-brace text into Edit card text 💗*"
+            "**🌷 WELCOME tags**\\n"
+            "`{user}` `{mention}` · `{username}` `{display_name}` `{member}` · `{member_id}` · `{joined_at}`\\n"
+            "`{server}` `{server_name}` · `{count}` `{member_count}` · `{created_at}` `{account_created}` `{server_created}`\\n\\n"
+            "**👋 GOODBYE tags**\\n"
+            "Member: `{user}` `{mention}` `{username}` `{display_name}` `{member}` `{member_id}`\\n"
+            "Server: `{server}` `{server_name}` `{count}` `{member_count}`\\n"
+            "Dates: `{joined_at}` `{created_at}` `{account_created}` `{server_created}`\\n\\n"
+            "**🖼️ BANNER**\\n"
+            "Banner is an image setting, not a text card—welcome tags apply to the welcome message shown over the banner card.\\n"
+            "*Tag meanings: names/mentions, IDs, member count, join & creation dates. Copy exact tags into card text 💗*"
         ),
         inline=False,
     )

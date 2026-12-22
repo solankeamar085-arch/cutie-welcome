@@ -291,7 +291,7 @@ class TicketStudio(Studio):
             panel_embed.set_image(url=env_banner)
         panel_embed.set_footer(text="CUTIE Support • Private tickets • Staff will assist you")
         try:
-            # Publish one compact embed: thumbnail beside the panel text, with button below.
+            # Publish one panel embed with description, wide banner image, and the Apply Now button.
             await ch.send(embed=panel_embed, file=panel_file, view=TicketOpenView())
         except discord.HTTPException:
             log.exception("Ticket panel publish failed"); return await i.response.send_message("Publish failed. Check bot channel permissions and host logs 💗",ephemeral=True)

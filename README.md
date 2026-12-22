@@ -22,7 +22,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord welcome bot. Serve
 - Banner Studio — remove the uploaded card image
 - Welcome Setup — send a test card to the configured welcome channel
 - Goodbye Studio — enable/disable messages, choose a separate channel, edit title/message/footer, and set an independent card color
-- Role React Studio: `/role-setup` opens private Button Studio, React Studio, and Role Panel Manager; `/perm-role` configures one manager role per server
+- Role React Studio: `/role-setup` opens private Button Studio, React Studio, and Role Panel Manager, and Role Permission Studio to set/clear the single manager role directly from the private panel; `/perm-role` remains available as a shortcut
 - Each role panel has an **Exclusive Roles** setting (default ON): when enabled, choosing a role removes other roles from that same panel; when disabled, members can keep multiple roles from that panel. Configure it in `/role-setup` → Role Panel Manager → select panel → Toggle Exclusive Roles
 - SQLite stores settings separately per Discord server
 - Safe mention policy prevents accidental @everyone/@here and role pings in bot messages

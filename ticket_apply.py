@@ -222,7 +222,7 @@ def home(cfg):
         f"📝 Review channel: {channel_status('apply_review_channel')}\n"
         f"🎭 Application Staff: {role_status('apply_staff_role')}\n"
         f"🛡️ Apply Manager: {role_status('apply_manager_role')}\n\n"
-        f"🖼️ Ticket banner: {'Saved' if cfg.get('ticket_thumbnail') else 'Not set'} • Apply banner: {'Saved' if cfg.get('apply_thumbnail') else 'Not set'}\n\n"
+        f"🖼️ Ticket banner: {'Upload saved' if cfg.get('ticket_thumbnail') else ('Environment URL set' if environment_banner_url('TICKET_PANEL_BANNER') else 'Not set')} • Apply banner: {'Upload saved' if cfg.get('apply_thumbnail') else ('Environment URL set' if environment_banner_url('APPLY_PANEL_BANNER') else 'Not set')}\n\n"
         "Use Ticket Studio, Apply Studio, Permission Studio and Banner Studio below. Settings save automatically; publish panels again after changing their text or banner.")
 
 
@@ -952,8 +952,15 @@ class TicketGroup(app_commands.Group):
                 return await i.response.send_message("This file doesn't match a supported real image format, or exceeds 8 MB 💗",ephemeral=True)
             DATA_DIR.mkdir(parents=True,exist_ok=True)
             target=DATA_DIR/f"cutie_{panel.value}_thumbnail_{i.guild_id}{extension}"
+            previous=config(i.guild_id).get(panel.value+"_thumbnail")
             target.write_bytes(data)
             save(i.guild_id,**{panel.value+"_thumbnail":str(target)})
+            # Remove an older extension variant only after the new upload was saved.
+            if previous and previous != str(target):
+                try:
+                    Path(previous).unlink(missing_ok=True)
+                except OSError:
+                    log.warning("New %s banner saved, but old banner file cleanup failed: %s",panel.value,previous,exc_info=True)
         except (OSError,discord.HTTPException):
             log.exception("Panel thumbnail save failed")
             return await i.response.send_message("Couldn't save this image. Check host storage and try again 💗",ephemeral=True)

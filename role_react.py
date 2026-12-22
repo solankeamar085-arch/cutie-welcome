@@ -65,14 +65,14 @@ def role_embed(title="🎀 CUTIE • Role React Studio", description=None):
 
 
 def role_success_embed(title, description):
-    embed = role_embed(f"✨ {title} • Success!", f"🌸  →  💫  →  🎀\\n\\n{description}\\n\\n╰┈➤ **Saved with love by CUTIE** 💗")
+    embed = role_embed(f"✨ {title} • Success!", f"🌸  →  💫  →  🎀\n\n{description}\n\n╰┈➤ **Saved with love by CUTIE** 💗")
     embed.color = discord.Color(0xBFE8D0)
     embed.set_footer(text="CUTIE • Sweet little updates 🌷")
     return embed
 
 
 async def animate_role_success(i, title, description, view=None):
-    loading = role_embed("⏳ Just a little moment…", "🌸  →  💫  →  🎀\\n\\nCUTIE is saving your changes, please wait a second 💗")
+    loading = role_embed("⏳ Just a little moment…", "🌸  →  💫  →  🎀\n\nCUTIE is saving your changes, please wait a second 💗")
     await i.response.send_message(embed=loading, ephemeral=True)
     message = await i.original_response()
     await asyncio.sleep(0.35)
@@ -158,8 +158,7 @@ class RolePermissionStudio(discord.ui.View):
             return
         with db_session() as db:
             db.execute("DELETE FROM role_react_manager_roles WHERE guild_id=?", (self.guild_id,))
-        embed = role_embed("✨ Permission Updated • Success!", "Manager role cleared successfully.\nManage Server admins still have access 💗")
-        await i.response.edit_message(embed=embed, view=RolePermissionStudio(self.guild_id))
+        await animate_role_success(i, "Manager Role Removed", "The manager role was cleared successfully.\nManage Server admins still have access 💗", view=RolePermissionStudio(self.guild_id))
 
     @discord.ui.button(label="Back to Role Setup", emoji="🏠", style=discord.ButtonStyle.secondary, row=2)
     async def back_home(self, i, b):
@@ -181,8 +180,7 @@ class RolePermissionSelect(discord.ui.RoleSelect):
         with db_session() as db:
             db.execute("INSERT INTO role_react_manager_roles(guild_id,role_id,configured_by) VALUES(?,?,?) ON CONFLICT(guild_id) DO UPDATE SET role_id=excluded.role_id, configured_by=excluded.configured_by",
                 (i.guild_id, role.id, i.user.id))
-        embed = role_embed("✨ Permission Updated • Success!", f"**Role React Manager is now set!**\n{role.mention} can open /role-setup and manage Button + Reaction panels.\nOnly one manager role is active per server.\nChanges saved successfully 💗")
-        await i.response.edit_message(embed=embed, view=RolePermissionStudio(i.guild_id))
+        await animate_role_success(i, "Manager Role Set", f"{role.mention} can open /role-setup and manage Button + Reaction panels.\nOnly one manager role is active per server.\nChanges saved successfully 💗", view=RolePermissionStudio(i.guild_id))
 
 
 class PanelManagerView(discord.ui.View):
@@ -228,8 +226,7 @@ class DeletePanelView(discord.ui.View):
             db.execute("UPDATE role_panels SET exclusive_roles=? WHERE panel_id=? AND guild_id=?",
                 (int(self.exclusive_roles), self.panel_id, self.guild_id))
         state = "ON — members can hold only one role from this panel" if self.exclusive_roles else "OFF — members can hold multiple roles from this panel"
-        embed = role_embed(f"🗂️ Panel #{self.panel_id}", f"**Exclusive roles:** {state}\n\nSetting saved automatically 💗")
-        await i.response.edit_message(embed=embed, view=self)
+        await animate_role_success(i, "Exclusive Roles Updated", f"Panel #{self.panel_id}\n**Exclusive roles:** {state}\nSetting saved automatically 💗", view=self)
     @discord.ui.button(label="Delete Panel", emoji="🗑️", style=discord.ButtonStyle.danger)
     async def delete(self, i, b):
         if i.guild_id != self.guild_id or not has_role_react_access(i):
@@ -429,7 +426,9 @@ class RolePanelBuilder(discord.ui.View):
                 log.exception("Failed to clean up orphan role panel message %s", msg.id)
             log.exception("Failed to save role panel %s to SQLite", msg.id)
             return await i.followup.send("The panel was sent, but CUTIE couldn't save its setup. I removed the public message; please try again 💗", ephemeral=True)
-        await i.followup.send(f"🎀 Your **{self.panel_type.title()} Role Panel** is published in {channel.mention}!\nPanel ID: `{panel_id}`\nCUTIE will now manage role selections 💗", ephemeral=True)
+        success_msg = await i.followup.send(embed=role_embed("⏳ Publishing complete…", "🌸  →  💫  →  🎀\n\nCUTIE is finishing the panel setup 💗"), ephemeral=True, wait=True)
+        await asyncio.sleep(0.35)
+        await success_msg.edit(embed=role_success_embed(f"{self.panel_type.title()} Role Panel Published", f"Published in {channel.mention}!\nPanel ID: `{panel_id}`\nCUTIE will now manage role selections 💗"))
 
 
 class RoleMultiSelect(discord.ui.RoleSelect):

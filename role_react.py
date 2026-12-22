@@ -145,6 +145,12 @@ class RolePermissionStudio(discord.ui.View):
         embed = role_embed("✨ Permission Updated • Success!", "Manager role cleared successfully.\nManage Server admins still have access 💗")
         await i.response.edit_message(embed=embed, view=RolePermissionStudio(self.guild_id))
 
+    @discord.ui.button(label="Back to Role Setup", emoji="🏠", style=discord.ButtonStyle.secondary, row=2)
+    async def back_home(self, i, b):
+        if i.guild_id != self.guild_id or not has_role_react_access(i):
+            return await i.response.send_message("Role React Manager role or Manage Server permission is needed 💗", ephemeral=True)
+        await i.response.edit_message(embed=role_embed(), view=RoleReactHome(self.guild_id))
+
 
 class RolePermissionSelect(discord.ui.RoleSelect):
     def __init__(self):

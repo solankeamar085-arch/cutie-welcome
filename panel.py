@@ -31,7 +31,7 @@ def section_embed(guild, settings, section):
         ch=guild.get_channel(settings["channel_id"]) if settings["channel_id"] else None
         e.add_field(name="🌷 Welcome messages",value=f"{status(settings['enabled'])}  •  {ch.mention if ch else 'Choose your welcome channel'}",inline=False)
         e.add_field(name="💌 Your welcome card",value=f"**{discord.utils.escape_markdown(settings.get('title') or 'Welcome!')}**\n{discord.utils.escape_markdown((settings.get('message') or '')[:250])}",inline=False)
-        e.add_field(name="🌸 Cute card color palette",value="🌸 Rose  `#F7B7D2`   🪻 Lilac  `#CDB7F6`\n🌷 Peach  `#FFD2B8`   🌼 Mint  `#BFE8D0`\n🩵 Sky  `#B8E3F5`\nTap a flower button below to apply its HEX color instantly 🎨",inline=False)
+        e.add_field(name="🌸 Cute card color palette",value="🌸 Rose  `#F7B7D2`   🪻 Lilac  `#CDB7F6`\n🌷 Peach  `#FFD2B8`   🌼 Mint  `#BFE8D0`\n🩵 Sky  `#B8E3F5`   🤍 Vanilla  `#F5E6CC`\nTap a flower button below to apply its HEX color instantly 🎨",inline=False)
     elif section=="goodbye":
         ch=guild.get_channel(settings["goodbye_channel_id"]) if settings["goodbye_channel_id"] else None
         e.add_field(name="🌙 Goodbye status",value=f"{status(settings['goodbye_enabled'])}  •  {ch.mention if ch else 'Choose a channel'}",inline=False)
@@ -121,6 +121,8 @@ class WelcomePanel(BasePanel):
     async def mint(self,i,b): await self.set_preset(i,0xBFE8D0,"Mint")
     @discord.ui.button(label="Sky #B8E3F5",emoji="🩵",style=discord.ButtonStyle.secondary,row=3)
     async def sky(self,i,b): await self.set_preset(i,0xB8E3F5,"Sky")
+    @discord.ui.button(label="Vanilla #F5E6CC",emoji="🤍",style=discord.ButtonStyle.secondary,row=3)
+    async def vanilla(self,i,b): await self.set_preset(i,0xF5E6CC,"Vanilla")
     @discord.ui.button(label="Test welcome",emoji="💗",style=discord.ButtonStyle.primary,row=2)
     async def test(self,i,b):
         s=await get_settings(self.guild_id); ch=i.guild.get_channel(s["channel_id"]) if s["channel_id"] else None

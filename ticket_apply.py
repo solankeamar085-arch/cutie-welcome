@@ -714,7 +714,8 @@ class ReportReasonModal(discord.ui.Modal):
             await ch.edit(name=numbered_channel_name("Report",number),reason="Set sequential CUTIE report channel name")
             target=i.guild.get_member(self.target_id)
             e=report_embed(number, i.user.mention, i.user.id, target.mention if target else f"<@{self.target_id}>", self.target_id, self.reason.value)
-            await ch.send(embed=e,allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
+            # Keep report mentions readable without pinging the reported member.
+            await ch.send(embed=e,allowed_mentions=discord.AllowedMentions.none())
             await animated_success(i, "🚨 Report Submitted Successfully", f"Your private report channel is {ch.mention}. Only report staff, report managers, and server admins can view it. Staff will review your report.")
         except (discord.HTTPException,sqlite3.Error):
             log.exception("Member report creation failed")

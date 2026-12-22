@@ -10,7 +10,7 @@ def setup_embed(guild: discord.Guild, settings: dict) -> discord.Embed:
     goodbye_channel = guild.get_channel(settings["goodbye_channel_id"]) if settings["goodbye_channel_id"] else None
     embed = discord.Embed(
         title="CUTIE • Welcome Control Panel 🎀",
-        description=("Personalize your server welcome card and goodbye messages.\\n"
+        description=("Personalize your server welcome card and goodbye messages.\n"
                     "Changes save automatically and apply only to this server."),
         color=discord.Color(settings["color"]),
     )

@@ -20,16 +20,12 @@ class TicketApplyTests(unittest.TestCase):
         modal = ticket_apply.QuestionModal(123)
         self.assertEqual(len(modal.children), 5)
 
-    def test_ticket_channel_name_is_discord_safe_and_unique(self):
-        self.assertEqual(
-            ticket_apply.ticket_channel_name("🌸 User / Name!", 123456789),
-            "ticket-user-name-123456789",
-        )
-        self.assertEqual(
-            ticket_apply.ticket_channel_name("!!!", 42),
-            "ticket-member-42",
-        )
-        self.assertLessEqual(len(ticket_apply.ticket_channel_name("x" * 300, 987654321012345678)), 100)
+    def test_sequential_channel_names_match_requested_format(self):
+        self.assertEqual(ticket_apply.numbered_channel_name("Need-help", 1), "Need-help-01")
+        self.assertEqual(ticket_apply.numbered_channel_name("Need-help", 12), "Need-help-12")
+        self.assertEqual(ticket_apply.numbered_channel_name("Help-desk", 3), "Help-desk-03")
+        self.assertEqual(ticket_apply.numbered_channel_name("Apply", 7), "Apply-07")
+        self.assertEqual(ticket_apply.numbered_channel_name("Apply", 120), "Apply-120")
 
     def test_image_signature_validation(self):
         self.assertTrue(ticket_apply.valid_image_bytes(".png", b"\x89PNG\r\n\x1a\nrest"))

@@ -31,7 +31,7 @@ def section_embed(guild, settings, section):
         ch=guild.get_channel(settings["channel_id"]) if settings["channel_id"] else None
         e.add_field(name="🌷 Welcome messages",value=f"{status(settings['enabled'])}  •  {ch.mention if ch else 'Choose your welcome channel'}",inline=False)
         e.add_field(name="💌 Your welcome card",value=f"**{discord.utils.escape_markdown(settings.get('title') or 'Welcome!')}**\n{discord.utils.escape_markdown((settings.get('message') or '')[:250])}",inline=False)
-        e.add_field(name="🎨 Card color",value=f"Current: `#{settings.get('color',0xF4A7C7):06X}`\nTap the **Card color** button to open the cute color palette 💗",inline=False)
+        e.add_field(name="🎨 Card color",value=f"Current: `#{settings.get('color',0xF4A7C7):06X}`\nUse `/hex set` to open the private cute color palette 💗",inline=False)
     elif section=="goodbye":
         ch=guild.get_channel(settings["goodbye_channel_id"]) if settings["goodbye_channel_id"] else None
         e.add_field(name="🌙 Goodbye status",value=f"{status(settings['goodbye_enabled'])}  •  {ch.mention if ch else 'Choose a channel'}",inline=False)

@@ -38,15 +38,16 @@ def setup_embed(guild: discord.Guild, settings: dict) -> discord.Embed:
         preview = preview[:147] + "..."
     embed.add_field(name="💌 Card text", value=f"**{discord.utils.escape_markdown(title)}**\n{discord.utils.escape_markdown(preview)}", inline=False)
     embed.add_field(
-        name="🏷️ Message tags • use in your text",
+        name="🏷️ All message tags • copy into card text",
         value=(
-            "**Member**\n"
-            "`{user}` · `{mention}` = mention  |  `{username}` · `{display_name}` · `{member}` = name\n"
-            "`{member_id}` = ID  |  `{joined_at}` = server join date\n\n"
-            "**Server**\n"
-            "`{server}` · `{server_name}` = server name  |  `{count}` · `{member_count}` = member total\n"
-            "`{created_at}` · `{account_created}` = account creation date  |  `{server_created}` = server creation date\n"
-            "*Use these exact tags in Edit card text; CUTIE fills them automatically 💗*"
+            "**👤 Member**\\n"
+            "`{user}` / `{mention}` = mention  ·  `{username}` / `{display_name}` / `{member}` = name\\n"
+            "`{member_id}` = ID  ·  `{joined_at}` = joined server\\n"
+            "**🏰 Server**\\n"
+            "`{server}` / `{server_name}` = server name  ·  `{count}` / `{member_count}` = member total\\n"
+            "**📅 Dates**\\n"
+            "`{created_at}` / `{account_created}` = account created  ·  `{server_created}` = server created\\n"
+            "*All tags are listed here—copy the exact curly-brace text into Edit card text 💗*"
         ),
         inline=False,
     )

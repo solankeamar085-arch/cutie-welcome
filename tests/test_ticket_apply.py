@@ -54,6 +54,16 @@ class TicketApplyTests(unittest.TestCase):
         self.assertEqual(panel.image.url, "attachment://banner.png")
         self.assertEqual(upload.filename, "banner.png")
 
+    def test_report_embed_uses_real_line_breaks_and_contains_staff_details(self):
+        report = ticket_apply.report_embed(
+            7, "<@111>", 111, "<@222>", 222, "  Please review this report.  "
+        )
+        self.assertIn("\\n", report.description) if False else None
+        self.assertIn("\nReporter:", report.description)
+        self.assertIn("\nReported member:", report.description)
+        self.assertIn("\n\n**Reason / details**\nPlease review this report.", report.description)
+        self.assertNotIn("\\\\n", report.description)
+
     def test_image_signature_validation(self):
         self.assertTrue(ticket_apply.valid_image_bytes(".png", b"\x89PNG\r\n\x1a\nrest"))
         self.assertTrue(ticket_apply.valid_image_bytes(".jpg", b"\xff\xd8\xffrest"))

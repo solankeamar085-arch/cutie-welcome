@@ -525,7 +525,7 @@ class ApplicationModal(discord.ui.Modal):
     def __init__(self,gid):
         super().__init__(title="📝 CUTIE • Team Application"); self.gid=gid; cfg=config(gid); self.fields=[]
         for n in range(1,6):
-            f=discord.ui.TextInput(label=(cfg.get(f"question_{n}") or QUESTIONS[n-1])[:45],style=discord.TextStyle.paragraph,max_length=900,required=n<=3)
+            f=discord.ui.TextInput(label=(cfg.get(f"question_{n}") or QUESTIONS[n-1])[:45],style=discord.TextStyle.paragraph,max_length=800,required=n<=3)
             self.add_item(f); self.fields.append(f)
     async def on_submit(self,i):
         cfg=config(self.gid); ch=i.guild.get_channel(cfg.get("apply_review_channel")) if cfg.get("apply_review_channel") else None

@@ -45,13 +45,13 @@ class TicketApplyTests(unittest.TestCase):
         self.assertEqual(banner.color.value, ticket_apply.PURPLE)
         self.assertIsNone(banner.description)
 
-    def test_panel_thumbnail_sits_beside_text_and_keeps_description(self):
+    def test_panel_banner_appears_below_text_and_keeps_description(self):
         image_path = Path(self.temp_dir.name) / "banner.png"
         image_path.write_bytes(b"\x89PNG\r\n\x1a\nminimal")
         panel, upload = ticket_apply.panel_embed_and_file("Support title", "Panel description", image_path)
         self.assertEqual(panel.title, "Support title")
         self.assertEqual(panel.description, "Panel description")
-        self.assertEqual(panel.thumbnail.url, "attachment://banner.png")
+        self.assertEqual(panel.image.url, "attachment://banner.png")
         self.assertEqual(upload.filename, "banner.png")
 
     def test_image_signature_validation(self):

@@ -139,6 +139,16 @@ class ColorPresetPanel(discord.ui.View):
 
 class WelcomePanel(BasePanel):
     def __init__(self,guild_id): super().__init__(guild_id,"welcome")
+    @discord.ui.button(label="Welcome ON / OFF",emoji="🌷",style=discord.ButtonStyle.success,row=0)
+    async def toggle(self,i,b):
+        s=await get_settings(self.guild_id); s["enabled"]=0 if s["enabled"] else 1; await save_settings(self.guild_id,s)
+        await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"welcome"),view=self)
+    @discord.ui.button(label="Choose channel",emoji="📍",style=discord.ButtonStyle.primary,row=0)
+    async def channel(self,i,b): await i.response.send_message("Choose the channel for welcome messages 🌷",view=ChannelPicker(self.guild_id,"welcome"),ephemeral=True)
+    @discord.ui.button(label="Edit message",emoji="💌",style=discord.ButtonStyle.secondary,row=1)
+    async def message(self,i,b): await i.response.send_modal(MessageModal(self.guild_id,await get_settings(self.guild_id),"welcome"))
+    @discord.ui.button(label="Card color",emoji="🎨",style=discord.ButtonStyle.secondary,row=1)
+    async def color(self,i,b): await i.response.send_message("🎨 Choose your Welcome card color below 💗",view=ColorPresetPanel(self.guild_id,"welcome"),ephemeral=True)
     @discord.ui.button(label="Test welcome",emoji="💗",style=discord.ButtonStyle.primary,row=2)
     async def test(self,i,b):
         s=await get_settings(self.guild_id); ch=i.guild.get_channel(s["channel_id"]) if s["channel_id"] else None

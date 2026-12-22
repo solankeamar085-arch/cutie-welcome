@@ -9,6 +9,22 @@ from config import ALLOWED_IMAGE_EXTENSIONS, IMAGE_DIR, MAX_IMAGE_BYTES
 def status(value):
     return "🟢 **ON**" if value else "⚪ **OFF**"
 
+def cute_success(title, description, color=0xECA9D2, theme="✨  ♡  ✦  ♡  ✨"):
+    e=discord.Embed(
+        title=f"🎀 {title}",
+        description=f"{theme}\\n\\n{description}\\n\\n╰┈➤ **Done with love by CUTIE** 💗",
+        color=discord.Color(color),
+    )
+    e.set_footer(text="CUTIE • Sweet little updates 🌸")
+    return e
+
+
+async def send_success(interaction, title, description, color=0xECA9D2, theme="✨  ♡  ✦  ♡  ✨"):
+    await interaction.response.send_message(
+        embed=cute_success(title, description, color, theme),
+        ephemeral=True,
+    )
+
 
 def home_embed(guild, settings):
     e=discord.Embed(title="🎀 CUTIE • Control Center",
@@ -63,7 +79,7 @@ class MessageModal(discord.ui.Modal):
         for k,v in zip(self.keys,(self.title_input.value,self.message_input.value,self.footer_input.value)):
             s[k]=str(v).strip()
         await save_settings(self.guild_id,s)
-        await interaction.response.send_message("Your message is saved with love 💗",ephemeral=True)
+        await send_success(interaction,"Message Saved!","Your lovely card text is updated and ready 🌷",0xF4A7C7,"🌷  ✧  💌  ✧  🌷")
 
 
 class ColorModal(discord.ui.Modal,title="🎨 Card color"):
@@ -82,10 +98,7 @@ class ColorModal(discord.ui.Modal,title="🎨 Card color"):
         # On mobile that creates a second panel and can make the controls look truncated.
         # Keep the original setup panel untouched and confirm the HEX save privately.
         label="Welcome" if self.key=="color" else "Goodbye"
-        await interaction.response.send_message(
-            f"Custom {label} card color saved! #{color:06X} 🎨\nOpen /setup and tap Refresh to see the updated color.",
-            ephemeral=True,
-        )
+        await send_success(interaction,f"{label} Color Updated!",f"Your new pastel shade is saved: **#{color:06X}** 🎨\nOpen /setup → {label} Setup → Refresh to preview it.",0xCDB7F6,"🎨  ◌  🩷  ◌  💜")
 
 
 class BasePanel(discord.ui.View):
@@ -126,7 +139,7 @@ class ColorStudioPanel(discord.ui.View):
         s=await get_settings(self.guild_id); key="goodbye_color" if self.section=="goodbye" else "color"
         s[key]=color; await save_settings(self.guild_id,s)
         label="Goodbye" if self.section=="goodbye" else "Welcome"
-        await i.response.send_message(f"{name} {label} card color saved! #{color:06X} 🎨 Open /setup → {label} Setup → Refresh to view it.",ephemeral=True)
+        await send_success(i,f"{name} Color Applied!",f"Your **{label}** card is now shade #{color:06X} 🎨\nOpen /setup → {label} Setup → Refresh to see it.",0xCDB7F6,"🎨  ◌  🩷  ◌  💜")
 
     @discord.ui.button(label="Rose",emoji="🌹",style=discord.ButtonStyle.secondary,row=0)
     async def rose(self,i,b): await self.set_preset(i,0xF7B7D2,"Rose")
@@ -187,7 +200,7 @@ class WelcomePanel(BasePanel):
         try: await ch.send(embed=e,file=f,allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
         finally:
             if f: f.close()
-        await i.followup.send("Test welcome card sent 💗",ephemeral=True)
+        await i.followup.send(embed=cute_success("Welcome Preview Sent!","Your test welcome card has landed in the selected channel 🌷",0xF4A7C7,"🌷  ✧  💌  ✧  🌷"),ephemeral=True)
 
 
 class GoodbyePanel(BasePanel):
@@ -218,7 +231,7 @@ class GoodbyePanel(BasePanel):
             e.set_footer(text=format_message(s["goodbye_footer"],i.user))
         await i.response.defer(ephemeral=True,thinking=True)
         await ch.send(embed=e,allowed_mentions=discord.AllowedMentions.none())
-        await i.followup.send("Test goodbye card sent with love 💗",ephemeral=True)
+        await i.followup.send(embed=cute_success("Goodbye Preview Sent!","Your test goodbye card has arrived in the selected channel 🌙",0xB9A7F4,"🌙  ✧  👋  ✧  🌙"),ephemeral=True)
 
 
 class BannerUploadModal(discord.ui.Modal, title="🖼️ Upload your banner"):
@@ -255,7 +268,7 @@ class BannerUploadModal(discord.ui.Modal, title="🖼️ Upload your banner"):
             settings = await get_settings(self.guild_id)
             settings["image_path"] = str(path)
             await save_settings(self.guild_id, settings)
-            await interaction.followup.send("Banner uploaded and saved beautifully 🎀 Open /setup → Banner Studio → Refresh to see it.", ephemeral=True)
+            await interaction.followup.send(embed=cute_success("Banner Uploaded!","Your new banner is safely saved 🖼️\nOpen /setup → Banner Studio → Refresh to preview it.",0xA7D8F4,"🖼️  ◌  🎀  ◌  ✨"),ephemeral=True)
         except Exception:
             import logging
             logging.getLogger("cutie").exception("Banner modal upload failed for guild %s", self.guild_id)
@@ -275,7 +288,7 @@ class BannerPanel(BasePanel):
             except OSError: return await i.response.send_message("Couldn't remove image from host storage. Check host logs.",ephemeral=True)
         s["image_path"]=None; await save_settings(self.guild_id,s)
         await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"banner"),view=self)
-        await i.followup.send("Banner removed! Avatar card restored 🌷",ephemeral=True)
+        await i.followup.send(embed=cute_success("Banner Removed!","Your avatar-style card is restored 🌷",0xA7D8F4,"🧹  ◌  🖼️  ◌  🌷"),ephemeral=True)
 
 
 class HomePanel(discord.ui.View):
@@ -326,4 +339,4 @@ class ChannelSelect(discord.ui.ChannelSelect):
         else:
             s["channel_id"]=ch.id; label="Welcome"
             if not s["goodbye_channel_id"]: s["goodbye_channel_id"]=ch.id
-        await save_settings(self.guild_id,s); await i.response.send_message(f"{label} channel saved to {ch.mention} 💗",ephemeral=True)
+        await save_settings(self.guild_id,s); await send_success(i,f"{label} Channel Set!",f"Messages will use {ch.mention} from now on 📍",0xBFE8D0,"📍  ◌  🌷  ◌  💚")

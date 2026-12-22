@@ -19,11 +19,9 @@ QUESTIONS = ["Why would you like to join our team?", "What experience do you hav
              "Anything else you want us to know?"]
 
 
-def ticket_channel_name(username, user_id):
-    """Create a Discord-safe, identifiable channel name from a member name."""
-    slug = re.sub(r"[^a-z0-9-]+", "-", (username or "").lower()).strip("-")
-    slug = re.sub(r"-{2,}", "-", slug)[:18].strip("-") or "member"
-    return f"ticket-{slug}-{user_id}"
+def numbered_channel_name(prefix, number):
+    """Create a predictable Discord-safe sequential channel name from a DB ID."""
+    return f"{prefix}-{number:02d}"
 
 
 def valid_image_bytes(extension, data):
@@ -136,7 +134,7 @@ def panel_embed_and_file(title, description, image_path=None, color=PINK):
         path = Path(image_path)
         if path.is_file():
             filename = path.name
-            e.set_thumbnail(url=f'attachment://{filename}')
+            e.set_image(url=f'attachment://{filename}')
             file = discord.File(path, filename=filename)
     return e, file
 
@@ -372,12 +370,14 @@ class TicketOpenView(discord.ui.View):
         if manager_role: overwrites[manager_role]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
         await i.response.defer(ephemeral=True,thinking=True)
         try:
-            ch=await i.guild.create_text_channel(ticket_channel_name(i.user.name,i.user.id),
+            ch=await i.guild.create_text_channel("need-help-pending",
                 category=cat if isinstance(cat,discord.CategoryChannel) else None,overwrites=overwrites,reason="CUTIE support ticket")
             try:
                 with connect() as con:
                     con.execute("INSERT INTO cutie_tickets(guild_id,channel_id,opener_id,created_at) VALUES(?,?,?,?)",(i.guild_id,ch.id,i.user.id,datetime.now(timezone.utc).isoformat()))
                     con.commit()
+                    ticket_row=con.execute("SELECT ticket_id FROM cutie_tickets WHERE channel_id=?",(ch.id,)).fetchone()
+                await ch.edit(name=numbered_channel_name("Need-help",ticket_row["ticket_id"]),reason="Set sequential CUTIE ticket channel name")
             except sqlite3.IntegrityError:
                 # Another click may have created a ticket after our initial lookup.
                 try:
@@ -539,39 +539,48 @@ class ApplicationModal(discord.ui.Modal):
             f=discord.ui.TextInput(label=(cfg.get(f"question_{n}") or QUESTIONS[n-1])[:45],style=discord.TextStyle.paragraph,max_length=800,required=n<=3)
             self.add_item(f); self.fields.append(f)
     async def on_submit(self,i):
-        cfg=config(self.gid); ch=i.guild.get_channel(cfg.get("apply_review_channel")) if cfg.get("apply_review_channel") else None
-        if not isinstance(ch,discord.TextChannel):return await i.response.send_message("Application review channel isn't configured. Please contact staff 🌷",ephemeral=True)
-        application_embed=embed("📝 New Team Application",f"Applicant: {i.user.mention} (ID {i.user.id})\nSubmitted {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",color=PURPLE)
+        cfg=config(self.gid); ch=i.guild.get_channel(cfg.get('apply_review_channel')) if cfg.get('apply_review_channel') else None
+        if not isinstance(ch,discord.TextChannel): return await i.response.send_message('Application review channel is not configured 🌷',ephemeral=True)
+        application_embed=embed('📝 New Team Application',f'Applicant: {i.user.mention} (ID {i.user.id})\\nSubmitted {datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}',color=PURPLE)
         for n,field in enumerate(self.fields,1):
-            question=(cfg.get(f"question_{n}") or QUESTIONS[n-1])[:256]
-            answer=field.value.strip() or "(No answer provided)"
+            question=(cfg.get(f'question_{n}') or QUESTIONS[n-1])[:256]
+            answer=field.value.strip() or '(No answer provided)'
             application_embed.add_field(name=question,value=answer[:1024],inline=False)
         await i.response.defer(ephemeral=True,thinking=True)
-        msg=None
+        msg=None; application_channel=None
         try:
-            msg=await ch.send(embed=application_embed,view=ReviewView())
+            staff_role=i.guild.get_role(cfg.get('apply_staff_role')) if cfg.get('apply_staff_role') else None
+            manager_role=i.guild.get_role(cfg.get('apply_manager_role')) if cfg.get('apply_manager_role') else None
+            overwrites={i.guild.default_role:discord.PermissionOverwrite(view_channel=False),i.user:discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)}
+            if i.guild.me: overwrites[i.guild.me]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True,manage_channels=True)
+            if staff_role: overwrites[staff_role]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
+            if manager_role: overwrites[manager_role]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
+            application_channel=await i.guild.create_text_channel('apply-pending',overwrites=overwrites,reason='CUTIE private application channel')
+            msg=await application_channel.send(embed=application_embed,view=ReviewView(),allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
             try:
                 with connect() as con:
-                    con.execute("INSERT INTO cutie_applications(guild_id,applicant_id,review_channel_id,review_message_id,created_at) VALUES(?,?,?,?,?)",(i.guild_id,i.user.id,ch.id,msg.id,datetime.now(timezone.utc).isoformat()))
+                    con.execute('INSERT INTO cutie_applications(guild_id,applicant_id,review_channel_id,review_message_id,created_at) VALUES(?,?,?,?,?)',(i.guild_id,i.user.id,application_channel.id,msg.id,datetime.now(timezone.utc).isoformat()))
                     con.commit()
+                    app_row=con.execute('SELECT application_id FROM cutie_applications WHERE review_message_id=?',(msg.id,)).fetchone()
+                await application_channel.edit(name=numbered_channel_name('Apply',app_row['application_id']),reason='Set sequential application channel name')
+                await ch.send(embed=embed('📝 New Application Received',f'Applicant: {i.user.mention}\\nPrivate review channel: {application_channel.mention}',color=PURPLE),allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
             except sqlite3.IntegrityError:
-                try: await msg.delete()
-                except discord.HTTPException: log.exception("Could not delete duplicate application review message")
-                return await i.followup.send("You already have a pending application 💗", ephemeral=True)
+                try: await application_channel.delete(reason='CUTIE duplicate application cleanup')
+                except discord.HTTPException: log.exception('Could not clean up duplicate application channel')
+                return await i.followup.send('You already have a pending application 💗',ephemeral=True)
             except sqlite3.Error:
-                log.exception("Application database insert failed")
-                try: await msg.delete()
-                except discord.HTTPException: log.exception("Could not clean up review message after database failure")
-                await i.followup.send("CUTIE couldn't save your application record. The review message cleanup was attempted; please try again later or contact staff if it remains in the review channel 🌷",ephemeral=True)
+                log.exception('Application database insert failed')
+                try: await application_channel.delete(reason='CUTIE application DB failure cleanup')
+                except discord.HTTPException: log.exception('Could not clean up application channel after database failure')
+                await i.followup.send('CUTIE could not save your application. Cleanup was attempted; please try again later 🌷',ephemeral=True)
                 return
-            await i.followup.send("Application submitted successfully! Staff will review it 💗",ephemeral=True)
+            await i.followup.send(f'Application submitted! Your private channel is {application_channel.mention}. Staff will review it there 💗',ephemeral=True)
         except discord.HTTPException:
-            log.exception("Application submission failed")
-            if msg:
-                try: await msg.delete()
-                except discord.HTTPException: log.exception("Could not clean up orphan application review message")
-            await i.followup.send("Couldn't submit your application. No pending submission was saved. Please try again later 🌷",ephemeral=True)
-
+            log.exception('Application channel creation/submission failed')
+            if application_channel:
+                try: await application_channel.delete(reason='CUTIE failed application cleanup')
+                except discord.HTTPException: log.exception('Could not clean up failed application channel')
+            await i.followup.send('Could not submit your application. Please check bot permissions and try again 🌷',ephemeral=True)
 
 class ReviewView(discord.ui.View):
     def __init__(self):super().__init__(timeout=None)

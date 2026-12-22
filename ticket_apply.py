@@ -222,7 +222,7 @@ class HomePanel(discord.ui.View):
     @discord.ui.button(label="Ticket Studio", emoji="🎫", style=discord.ButtonStyle.primary, row=0)
     async def ticket(self, i, b):
         await i.response.edit_message(embed=embed("🎫 CUTIE • Ticket Studio",
-            "Panel layout: description first, wide banner image below the text, then Need Help and Report Member buttons. Select the public panel channel, optional category and transcript archive channel. Set Ticket and Report staff roles in their studios, then publish. Use /ticket thumbnail to upload or replace the banner.\n\nSelect the public panel channel, optional ticket category and transcript archive channel. Set the staff role in Ticket Role Studio, then publish. Use /ticket thumbnail to upload or replace the banner."),
+            "Panel layout: description first, wide banner image below the text, then Need Help and Report Member buttons. Select the public panel channel, optional category and transcript archive channel. Configure Ticket Support and Report Staff roles, then publish. Use /ticket thumbnail to upload or replace the banner."),
             view=TicketStudio(self.gid))
     @discord.ui.button(label="Apply Studio", emoji="📝", style=discord.ButtonStyle.primary, row=0)
     async def apply(self, i, b):
@@ -291,7 +291,7 @@ class TicketStudio(Studio):
             panel_embed.set_image(url=env_banner)
         panel_embed.set_footer(text="CUTIE Support • Private tickets • Staff will assist you")
         try:
-            # Publish one panel embed with description, wide banner image, and the Apply Now button.
+            # Publish one panel embed with description, wide banner image, and Need Help / Report Member buttons.
             await ch.send(embed=panel_embed, file=panel_file, view=TicketOpenView())
         except discord.HTTPException:
             log.exception("Ticket panel publish failed"); return await i.response.send_message("Publish failed. Check bot channel permissions and host logs 💗",ephemeral=True)
@@ -330,7 +330,7 @@ class ApplyStudio(Studio):
             panel_embed.set_image(url=env_banner)
         panel_embed.set_footer(text="CUTIE Team Applications • Staff will review your submission")
         try:
-            # Publish one compact embed: thumbnail beside the panel text, with button below.
+            # Publish one panel embed with description, wide banner image, and Apply Now button below.
             await ch.send(embed=panel_embed, file=panel_file, view=ApplyOpenView())
         except discord.HTTPException:
             log.exception("Apply panel publish failed"); return await i.response.send_message("Publish failed. Check bot permissions and host logs 💗",ephemeral=True)

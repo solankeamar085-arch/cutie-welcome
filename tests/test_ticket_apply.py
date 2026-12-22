@@ -134,8 +134,9 @@ class TicketApplyTests(unittest.TestCase):
         self.assertIn("Edit Panel Text", labels)
         self.assertIn("Ticket Logs", labels)
         self.assertIn("Publish Ticket Panel", labels)
-        self.assertIn("Ticket public panel channel", labels)
-        self.assertIn("Transcript log channel", labels)
+        placeholders = {item.placeholder for item in studio.children if hasattr(item, "placeholder")}
+        self.assertIn("📍 Ticket public panel channel", placeholders)
+        self.assertIn("📜 Transcript log channel", placeholders)
 
     def test_ticket_close_state_is_recovered_after_restart(self):
         with ticket_apply.connect() as con:

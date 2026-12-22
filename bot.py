@@ -9,7 +9,7 @@ from database import get_settings, init_db, save_settings
 from panel import HomePanel, home_embed, ColorStudioPanel
 
 from welcome import build_welcome, format_message
-from uploads import consume_banner_upload, upload_is_pending
+
 
 logging.basicConfig(
     level=logging.INFO,
@@ -27,38 +27,6 @@ class CutieBot(commands.Bot):
         log.info("Synced %d application commands.", len(synced))
 
 bot = CutieBot(command_prefix="!", intents=intents)
-
-@bot.event
-async def on_message(message: discord.Message):
-    if message.author.bot or not message.guild:
-        return
-    if not upload_is_pending(message.guild.id, message.author.id):
-        await bot.process_commands(message)
-        return
-    if not message.attachments:
-        return
-    attachment = message.attachments[0]
-    extension = "." + attachment.filename.rsplit(".", 1)[-1].lower() if "." in attachment.filename else ""
-    if extension not in ALLOWED_IMAGE_EXTENSIONS or not (attachment.content_type or "").startswith("image/"):
-        await message.reply("Please attach a PNG, JPG, JPEG, WEBP or GIF image file 🖼️", mention_author=False)
-        return
-    if attachment.size > MAX_IMAGE_BYTES:
-        await message.reply("Image must be 8 MB or smaller 💗", mention_author=False)
-        return
-    if not message.author.guild_permissions.manage_guild:
-        return
-    try:
-        IMAGE_DIR.mkdir(parents=True, exist_ok=True)
-        path = IMAGE_DIR / f"{message.guild.id}{extension}"
-        await attachment.save(path)
-        settings = await get_settings(message.guild.id)
-        settings["image_path"] = str(path)
-        await save_settings(message.guild.id, settings)
-        await message.reply("Banner uploaded and saved beautifully 🎀 Open /setup → Banner Studio → Refresh to see it.", mention_author=False)
-        await consume_banner_upload(message.guild.id, message.author.id)
-    except Exception:
-        log.exception("Panel banner upload failed for guild %s", message.guild.id)
-        await message.reply("Could not save banner. Check host storage/logs or Open /setup → Banner Studio and try again.", mention_author=False)
 
 @bot.event
 async def on_ready():

@@ -1,6 +1,7 @@
 import asyncio
 import io
 import logging
+import re
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,6 +17,13 @@ PINK, PURPLE = 0xECA9D2, 0xB9A7F4
 QUESTIONS = ["Why would you like to join our team?", "What experience do you have?",
              "How active are you?", "What makes you a good fit?",
              "Anything else you want us to know?"]
+
+
+def ticket_channel_name(username, user_id):
+    """Create a Discord-safe, identifiable channel name from a member name."""
+    slug = re.sub(r"[^a-z0-9-]+", "-", (username or "").lower()).strip("-")
+    slug = re.sub(r"-{2,}", "-", slug)[:18].strip("-") or "member"
+    return f"ticket-{slug}-{user_id}"
 
 
 def valid_image_bytes(extension, data):
@@ -364,7 +372,7 @@ class TicketOpenView(discord.ui.View):
         if manager_role: overwrites[manager_role]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
         await i.response.defer(ephemeral=True,thinking=True)
         try:
-            ch=await i.guild.create_text_channel("ticket-"+i.user.name.lower().replace(" ","-")[:18],
+            ch=await i.guild.create_text_channel(ticket_channel_name(i.user.name,i.user.id),
                 category=cat if isinstance(cat,discord.CategoryChannel) else None,overwrites=overwrites,reason="CUTIE support ticket")
             try:
                 with connect() as con:

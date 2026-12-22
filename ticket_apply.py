@@ -526,13 +526,22 @@ class TicketOpenView(discord.ui.View):
 
 
 class ReportTargetView(discord.ui.View):
-    def __init__(self): super().__init__(timeout=180)
-    @discord.ui.user_select(placeholder="Select the member to report",min_values=1,max_values=1)
-    async def target(self,i,select):
-        target=select.values[0]
-        if target.id==i.user.id:
-            return await i.response.send_message("You can't report yourself through this panel 🌷",ephemeral=True)
-        await i.response.send_modal(ReportReasonModal(target.id))
+    def __init__(self):
+        super().__init__(timeout=180)
+        select = discord.ui.UserSelect(placeholder="Select the member to report", min_values=1, max_values=1)
+        select.callback = self.target
+        self.add_item(select)
+
+    async def target(self, i):
+        target = i.data.get("values", [])
+        if not target:
+            return await i.response.send_message("Please select a server member first 🌷", ephemeral=True)
+        target_id = int(target[0])
+        if target_id == i.user.id:
+            return await i.response.send_message("You can't report yourself through this panel 🌷", ephemeral=True)
+        if target_id == i.guild.me.id:
+            return await i.response.send_message("Please select a server member, not CUTIE 🌷", ephemeral=True)
+        await i.response.send_modal(ReportReasonModal(target_id))
 
 
 class ReportReasonModal(discord.ui.Modal):

@@ -229,6 +229,8 @@ class RolePanelBuilder(discord.ui.View):
         valid = [r for r in self.roles if not r.is_default() and not r.managed and r < me.top_role]
         if not valid:
             return await i.response.send_message("None of the selected roles can be managed by CUTIE. Move CUTIE's bot role above them and try again 💗", ephemeral=True)
+        if len(valid) != len(self.roles):
+            return await i.response.send_message("Some selected roles are above CUTIE or managed by integrations. Move CUTIE's role higher or remove those roles from your selection, then publish again 🌷", ephemeral=True)
         perms = self.channel.permissions_for(me)
         if not perms.send_messages or not perms.embed_links or (self.panel_type == "reaction" and not perms.add_reactions):
             return await i.response.send_message("CUTIE needs Send Messages and Embed Links; React Studio also needs Add Reactions in the selected channel 💗", ephemeral=True)
@@ -319,8 +321,9 @@ class RolePanelBuilder(discord.ui.View):
 
 
 class RoleMultiSelect(discord.ui.RoleSelect):
-    def __init__(self):
-        super().__init__(placeholder="🎭 Select roles (up to 25)", min_values=1, max_values=25, row=0)
+    def __init__(self, panel_type):
+        limit = 20 if panel_type == "reaction" else 25
+        super().__init__(placeholder=f"🎭 Select roles (up to {limit})", min_values=1, max_values=limit, row=0)
     async def callback(self, i):
         self.view.roles = list(self.values)
         await i.response.send_message(f"Selected **{len(self.values)} role(s)** for this panel 🌷", ephemeral=True)

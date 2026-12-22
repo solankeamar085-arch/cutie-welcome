@@ -122,7 +122,7 @@ class PanelManagerView(discord.ui.View):
         self.add_item(PanelManagerSelect(options))
     async def interaction_check(self, i):
         if i.guild_id != self.guild_id or not has_role_react_access(i):
-            await i.response.send_message("Role React Manager role or Manage Server permission is needed 💗", ephemeral=True)
+            await i.response.send_message("Role React Manager role or Role React Manager role or Manage Server permission is needed 💗", ephemeral=True)
             return False
         return True
 
@@ -223,7 +223,7 @@ class RolePanelModal(discord.ui.Modal):
             return await i.response.send_message("This setup belongs to its creator and server. Role React Manager role or Manage Server permission is required 💗", ephemeral=True)
         await i.response.send_message(
             embed=role_embed("🌷 Panel Draft • Step 2",
-                f"**{discord.utils.escape_markdown(self.panel_title.value)}**\n{discord.utils.escape_markdown(self.description.value)}\n\n1. Select up to 25 roles below.\n2. Choose the channel to publish in.\n3. Press **Publish Panel** when ready.\n\nThis draft is private until published 💗"),
+                f"**{discord.utils.escape_markdown(self.panel_title.value)}**\n{discord.utils.escape_markdown(self.description.value)}\n\n1. Select up to 20 roles in React Studio or 25 in Button Studio below.\n2. Choose the channel to publish in.\n3. Press **Publish Panel** when ready.\n\nThis draft is private until published 💗"),
             view=RolePanelBuilder(self.guild_id, self.panel_type, self.user_id, self.panel_title.value, self.description.value),
             ephemeral=True)
 
@@ -498,7 +498,7 @@ class RoleReactCog(commands.Cog):
             return await i.response.send_message("Please choose a normal server role, not @everyone or an integration role 🌷", ephemeral=True)
         with db_session() as db:
             db.execute("INSERT INTO role_react_manager_roles(guild_id,role_id,configured_by) VALUES(?,?,?) ON CONFLICT(guild_id) DO UPDATE SET role_id=excluded.role_id, configured_by=excluded.configured_by", (i.guild_id, role.id, i.user.id))
-        await i.response.send_message(f"🎀 **Role React Manager configured!**\\n{role.mention} can now use `/Role setup` and manage Button + Reaction panels: setup, publish, add/remove and delete.\\nOnly one manager role is active per server 💗", ephemeral=True)
+        await i.response.send_message(f"🎀 **Role React Manager configured!**\n{role.mention} can now use `/Role setup` and manage Button + Reaction panels: setup, publish, add/remove and delete.\\nOnly one manager role is active per server 💗", ephemeral=True)
 
 
 async def setup(bot):

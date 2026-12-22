@@ -487,6 +487,12 @@ class RankedStudio(discord.ui.View):
     async def preview(self, i, b):
         cfg = await get_config(self.guild_id); xp = await get_member_xp(self.guild_id, i.user.id)
         await i.response.send_message(embed=level_embed(i.user, xp, cfg), ephemeral=True)
+    @discord.ui.button(label="Test Card Here", emoji="🧪", style=discord.ButtonStyle.secondary, row=1)
+    async def test_card(self, i, b):
+        cfg = await get_config(self.guild_id)
+        xp = await get_member_xp(self.guild_id, i.user.id)
+        embed = level_embed(i.user, xp, cfg)
+        await i.response.send_message(content="🧪 **CUTIE Ranked Card Test** — preview using your current level and XP.", embed=embed)
     @discord.ui.button(label="Home", emoji="🏠", style=discord.ButtonStyle.secondary, row=4)
     async def home(self, i, b):
         await i.response.edit_message(embed=level_home_embed(await get_config(self.guild_id)), view=LevelHome(self.guild_id))

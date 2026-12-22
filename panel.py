@@ -12,7 +12,7 @@ def status(value):
 
 def home_embed(guild, settings):
     e=discord.Embed(title="🎀 CUTIE • Control Center",
-        description="A little setup magic for your server ✨\nChoose a section below to manage it separately.",
+        description="Your server’s little welcome & goodbye corner 🌷\nChoose a setup below and make every moment feel special ✨",
         color=discord.Color(0xECA9D2))
     e.add_field(name="🌷 Welcome",value=f"{status(settings['enabled'])}  •  {guild.get_channel(settings['channel_id']).mention if settings['channel_id'] and guild.get_channel(settings['channel_id']) else 'Channel not set'}",inline=False)
     e.add_field(name="👋 Goodbye",value=f"{status(settings['goodbye_enabled'])}  •  {guild.get_channel(settings['goodbye_channel_id']).mention if settings['goodbye_channel_id'] and guild.get_channel(settings['goodbye_channel_id']) else 'Channel not set'}",inline=False)
@@ -23,15 +23,14 @@ def home_embed(guild, settings):
 
 def section_embed(guild, settings, section):
     colors={"welcome":0xF4A7C7,"goodbye":0xB9A7F4,"banner":0xA7D8F4}
-    titles={"welcome":"🌷 Welcome Studio","goodbye":"👋 Goodbye Studio","banner":"🖼️ Banner Studio"}
+    titles={"welcome":"🌷 Welcome Setup","goodbye":"👋 Goodbye Studio","banner":"🖼️ Banner Studio"}
     e=discord.Embed(title=f"🎀 CUTIE • {titles[section]}",
-        description="Your settings save automatically 💗\nUse the buttons below to customize this section.",
+        description="A cozy little setup space for your server 🌸\nChanges save automatically, so just pick a setting and make CUTIE yours! 💗",
         color=discord.Color(colors[section]))
     if section=="welcome":
         ch=guild.get_channel(settings["channel_id"]) if settings["channel_id"] else None
-        e.add_field(name="✨ Welcome status",value=f"{status(settings['enabled'])}  •  {ch.mention if ch else 'Choose a channel'}",inline=False)
-        e.add_field(name="💌 Card preview text",value=f"**{discord.utils.escape_markdown(settings.get('title') or 'Welcome!')}**\n{discord.utils.escape_markdown((settings.get('message') or '')[:250])}",inline=False)
-        e.add_field(name="🏷️ Welcome tags",value="`{user}` `{mention}` `{username}` `{display_name}` `{member}`\n`{server}` `{server_name}` `{count}` `{member_count}`\n`{member_id}` `{joined_at}` `{created_at}` `{account_created}` `{server_created}`",inline=False)
+        e.add_field(name="🌷 Welcome messages",value=f"{status(settings['enabled'])}  •  {ch.mention if ch else 'Choose your welcome channel'}",inline=False)
+        e.add_field(name="💌 Your welcome card",value=f"**{discord.utils.escape_markdown(settings.get('title') or 'Welcome!')}**\n{discord.utils.escape_markdown((settings.get('message') or '')[:250])}",inline=False)
     elif section=="goodbye":
         ch=guild.get_channel(settings["goodbye_channel_id"]) if settings["goodbye_channel_id"] else None
         e.add_field(name="🌙 Goodbye status",value=f"{status(settings['goodbye_enabled'])}  •  {ch.mention if ch else 'Choose a channel'}",inline=False)
@@ -41,7 +40,7 @@ def section_embed(guild, settings, section):
         e.add_field(name="🖼️ Card image",value="🩷 Custom banner uploaded" if settings.get("image_path") else "🤍 No banner yet — member avatar is shown",inline=False)
         e.add_field(name="📤 Upload",value="Tap **Upload banner** below, then send the actual PNG, JPG, JPEG, WEBP or GIF image in this channel (max 8 MB). No URL needed.",inline=False)
         e.add_field(name="🧹 Remove",value="Tap **Remove banner** to return to the avatar-only card.",inline=False)
-    e.set_footer(text="Cute, clean & easy • CUTIE ♡")
+    e.set_footer(text="Made with love for your community • CUTIE ♡")
     return e
 
 
@@ -53,7 +52,7 @@ class MessageModal(discord.ui.Modal):
         msg="message" if section=="welcome" else "goodbye_message"
         foot="footer" if section=="welcome" else "goodbye_footer"
         self.title_input=discord.ui.TextInput(label="Card title",max_length=256,default=current.get(key,""))
-        self.message_input=discord.ui.TextInput(label="Message • use {tags}",style=discord.TextStyle.paragraph,max_length=1000,default=current.get(msg,""),placeholder="Hello {user}! Welcome to {server} 🎀")
+        self.message_input=discord.ui.TextInput(label="Message • use {tags}",style=discord.TextStyle.paragraph,max_length=1000,default=current.get(msg,""),placeholder="A little message to make every new member feel at home 🌷")
         self.footer_input=discord.ui.TextInput(label="Footer (optional)",max_length=200,required=False,default=current.get(foot,""))
         self.add_item(self.title_input); self.add_item(self.message_input); self.add_item(self.footer_input)
         self.keys=(key,msg,foot)
@@ -62,7 +61,7 @@ class MessageModal(discord.ui.Modal):
         for k,v in zip(self.keys,(self.title_input.value,self.message_input.value,self.footer_input.value)):
             s[k]=str(v).strip()
         await save_settings(self.guild_id,s)
-        await interaction.response.send_message("Message saved beautifully 💗",ephemeral=True)
+        await interaction.response.send_message("Your message is saved with love 💗",ephemeral=True)
 
 
 class ColorModal(discord.ui.Modal,title="🎨 Card color"):
@@ -156,7 +155,7 @@ class HomePanel(discord.ui.View):
         if i.guild_id!=self.guild_id or not i.user.guild_permissions.manage_guild:
             await i.response.send_message("Manage Server permission is needed 💗",ephemeral=True); return False
         return True
-    @discord.ui.button(label="Welcome Studio",emoji="🌷",style=discord.ButtonStyle.primary,row=0)
+    @discord.ui.button(label="Welcome Setup",emoji="🌷",style=discord.ButtonStyle.primary,row=0)
     async def welcome(self,i,b): await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"welcome"),view=WelcomePanel(self.guild_id))
     @discord.ui.button(label="Goodbye Studio",emoji="👋",style=discord.ButtonStyle.secondary,row=0)
     async def goodbye(self,i,b): await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"goodbye"),view=GoodbyePanel(self.guild_id))

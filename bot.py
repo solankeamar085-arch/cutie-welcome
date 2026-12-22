@@ -6,7 +6,7 @@ from discord.ext import commands
 
 from config import ALLOWED_IMAGE_EXTENSIONS, IMAGE_DIR, MAX_IMAGE_BYTES, TOKEN
 from database import get_settings, init_db, save_settings
-from panel import WelcomePanel, setup_embed
+from panel import HomePanel, home_embed
 from welcome import build_welcome
 
 logging.basicConfig(
@@ -67,12 +67,13 @@ async def on_member_remove(member: discord.Member):
         if not isinstance(channel, discord.TextChannel):
             return
         embed = discord.Embed(
-            description=f"**{discord.utils.escape_markdown(member.display_name)}** has left the server. We'll miss you 💗",
+            title=settings.get("goodbye_title") or "A member said goodbye 👋",
+            description=format_message(settings.get("goodbye_message") or "We will miss you, {user}! Take care 💗", member),
             color=discord.Color(settings["color"]),
         )
         embed.set_thumbnail(url=member.display_avatar.url)
-        if settings["footer"]:
-            embed.set_footer(text=settings["footer"])
+        if settings.get("goodbye_footer"):
+            embed.set_footer(text=format_message(settings["goodbye_footer"], member))
         await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
     except Exception:
         log.exception("Failed to send goodbye message in guild %s", member.guild.id)
@@ -83,8 +84,8 @@ async def on_member_remove(member: discord.Member):
 async def welcome_panel(interaction: discord.Interaction):
     settings = await get_settings(interaction.guild_id)
     await interaction.response.send_message(
-        embed=setup_embed(interaction.guild, settings),
-        view=WelcomePanel(interaction.guild_id),
+        embed=home_embed(interaction.guild, settings),
+        view=HomePanel(interaction.guild_id),
         ephemeral=True,
     )
 

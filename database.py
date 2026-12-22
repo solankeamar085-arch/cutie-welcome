@@ -70,5 +70,5 @@ async def save_settings(guild_id: int, settings: dict):
         """,(guild_id,values["enabled"],values["channel_id"],values["title"],values["message"],
              values["color"],values["footer"],values["image_path"],values["goodbye_enabled"],
              values["goodbye_channel_id"],values["goodbye_title"],values["goodbye_message"],
-             values["goodbye_footer"]))
+             values["goodbye_footer"],values["goodbye_color"]))
         await db.commit()

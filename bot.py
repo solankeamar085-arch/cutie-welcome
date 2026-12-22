@@ -4,7 +4,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from config import ALLOWED_IMAGE_EXTENSIONS, IMAGE_DIR, MAX_IMAGE_BYTES, TOKEN
+from config import TOKEN
 from database import get_settings, init_db, save_settings
 from panel import HomePanel, home_embed, ColorStudioPanel
 

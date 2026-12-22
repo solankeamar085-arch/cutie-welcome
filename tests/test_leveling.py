@@ -35,6 +35,17 @@ class LevelingTests(unittest.TestCase):
             with self.subTest(level=level):
                 self.assertEqual(leveling.rank_for_level(level), rank)
 
+    def test_rank_emblems_progress_from_flower_to_birds_and_animals(self):
+        expected = {
+            "Unranked": "🌱", "Bronze": "🌼", "Silver": "🕊️",
+            "Gold": "🦋", "Platinum": "🦚", "Diamond": "🦅",
+            "Master": "🐺", "Grandmaster": "🦁",
+        }
+        for rank, emblem in expected.items():
+            with self.subTest(rank=rank):
+                self.assertEqual(leveling.rank_emblem(rank), emblem)
+        self.assertEqual(leveling.rank_emblem("unknown"), "🌿")
+
     def test_server_config_isolated_and_saved(self):
         asyncio.run(leveling.save_config(10, enabled=1, xp_min=10, xp_max=20, cooldown=30))
         asyncio.run(leveling.save_config(20, enabled=1, xp_min=5, xp_max=15, cooldown=60))

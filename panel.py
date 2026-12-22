@@ -148,11 +148,18 @@ class BasePanel(discord.ui.View):
         await i.response.edit_message(embed=loading,view=self)
         try:
             s=await get_settings(self.guild_id)
-            await i.message.edit(embed=section_embed(i.guild,s,self.section),view=self)
-            await i.followup.send("✨ Refreshed successfully! Your CUTIE panel is all fresh and ready 💗",ephemeral=True)
-        finally:
+            # Re-enable the button BEFORE sending the refreshed view to Discord.
+            # Otherwise Discord receives a view where Refresh is still disabled.
             b.disabled=False
             b.label="Refresh"
+            await i.message.edit(embed=section_embed(i.guild,s,self.section),view=self)
+            await i.followup.send("✨ Refreshed successfully! Your CUTIE panel is all fresh and ready 💗",ephemeral=True)
+        except Exception:
+            # Keep the local view usable even if refreshing settings or editing
+            # the message fails. The interaction may already have expired.
+            b.disabled=False
+            b.label="Refresh"
+            raise
 
 
 class ColorStudioPanel(discord.ui.View):
@@ -340,11 +347,18 @@ class HomePanel(discord.ui.View):
         await i.response.edit_message(embed=loading,view=self)
         try:
             s=await get_settings(self.guild_id)
-            await i.message.edit(embed=home_embed(i.guild,s),view=self)
-            await i.followup.send("✨ Refreshed successfully! Your CUTIE panel is all fresh and ready 💗",ephemeral=True)
-        finally:
+            # Re-enable the button BEFORE sending the refreshed view to Discord.
+            # Otherwise Discord receives a view where Refresh is still disabled.
             b.disabled=False
             b.label="Refresh"
+            await i.message.edit(embed=home_embed(i.guild,s),view=self)
+            await i.followup.send("✨ Refreshed successfully! Your CUTIE panel is all fresh and ready 💗",ephemeral=True)
+        except Exception:
+            # Keep the local view usable even if refreshing settings or editing
+            # the message fails. The interaction may already have expired.
+            b.disabled=False
+            b.label="Refresh"
+            raise
 
 
 class ChannelPicker(discord.ui.View):

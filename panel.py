@@ -8,68 +8,51 @@ def setup_embed(guild: discord.Guild, settings: dict) -> discord.Embed:
     """Build the private CUTIE control-panel summary for one guild."""
     welcome_channel = guild.get_channel(settings["channel_id"]) if settings["channel_id"] else None
     goodbye_channel = guild.get_channel(settings["goodbye_channel_id"]) if settings["goodbye_channel_id"] else None
-
     embed = discord.Embed(
-        title="🎀 CUTIE • Welcome Control Panel",
-        description=(
-            "Personalize your server's welcome card and goodbye messages.
-"
-            "Changes are saved automatically and apply only to this server."
-        ),
+        title="CUTIE • Welcome Control Panel 🎀",
+        description=("Personalize your server welcome card and goodbye messages.\\n"
+                    "Changes save automatically and apply only to this server."),
         color=discord.Color(settings["color"]),
     )
-    embed.add_field(name="Welcome system", value="🟢 Enabled" if settings["enabled"] else "🔴 Disabled", inline=True)
+    embed.add_field(name="Welcome system", value="Enabled" if settings["enabled"] else "Disabled", inline=True)
     embed.add_field(name="Welcome channel", value=welcome_channel.mention if welcome_channel else "Not configured", inline=True)
-    embed.add_field(name="Card image", value="🖼️ Custom upload" if settings["image_path"] else "✨ Default server/member artwork", inline=True)
-    embed.add_field(name="Goodbye messages", value="🟢 Enabled" if settings["goodbye_enabled"] else "🔴 Disabled", inline=True)
+    embed.add_field(name="Banner image", value="Custom upload" if settings["image_path"] else "No custom banner", inline=True)
+    embed.add_field(name="Goodbye messages", value="Enabled" if settings["goodbye_enabled"] else "Disabled", inline=True)
     embed.add_field(name="Goodbye channel", value=goodbye_channel.mention if goodbye_channel else "Same as welcome / not set", inline=True)
     preview = settings["message"]
     if len(preview) > 180:
         preview = preview[:177] + "..."
     embed.add_field(name="Card title", value=settings.get("title") or "No title configured", inline=False)
     embed.add_field(name="Welcome text preview", value=preview or "No message configured", inline=False)
-    embed.add_field(
-        name="Available placeholders",
-        value="`{user}` mention • `{username}` display name • `{server}` server name • `{count}` count • `{member_id}` ID • `{joined_at}` join time • `{created_at}` account creation • `{server_created}` server creation",
-        inline=False,
-    )
-    embed.add_field(name="Image tools", value="Upload with `/welcome_image` • Remove with `/welcome_image_remove`", inline=False)
-    embed.set_footer(text="Only server managers can use this private panel • CUTIE 🎀")
+    embed.add_field(name="Image commands", value="Upload: /welcome_image • Remove: /welcome_image_remove", inline=False)
+    embed.set_footer(text="Manage Server permission required • CUTIE")
     return embed
 
 
 class WelcomeMessageModal(discord.ui.Modal, title="Customize welcome card"):
-    title_text = discord.ui.TextInput(label="Card title", max_length=256, placeholder="A new star just joined! ✨")
-    message = discord.ui.TextInput(
-        label="Welcome message",
-        style=discord.TextStyle.paragraph,
-        max_length=1000,
-        placeholder="Welcome {user} to {server}! You are member #{count} 🎀",
-    )
-    footer = discord.ui.TextInput(
-        label="Card footer (optional)", max_length=200, required=False
-    )
+    title_text = discord.ui.TextInput(label="Card title", max_length=256, placeholder="A new star just joined!")
+    message = discord.ui.TextInput(label="Welcome message", style=discord.TextStyle.paragraph, max_length=1000,
+                                   placeholder="Welcome {user} to {server}! Member #{count} 🎀")
+    footer = discord.ui.TextInput(label="Card footer (optional)", max_length=200, required=False)
 
     def __init__(self, guild_id: int, current: dict):
         super().__init__()
         self.guild_id = guild_id
-        self.title_text.default = current.get("title", "A new star just joined! ✨")
+        self.title_text.default = current.get("title", "A new star just joined!")
         self.message.default = current["message"]
         self.footer.default = current["footer"] or ""
 
     async def on_submit(self, interaction: discord.Interaction):
         settings = await get_settings(self.guild_id)
-        settings["title"] = str(self.title_text.value).strip() or "A new star just joined! ✨"
+        settings["title"] = str(self.title_text.value).strip() or "A new star just joined!"
         settings["message"] = str(self.message.value).strip()
         settings["footer"] = str(self.footer.value).strip()
         await save_settings(self.guild_id, settings)
-        await interaction.response.send_message("Welcome message and footer saved 🎀", ephemeral=True)
+        await interaction.response.send_message("Title, message, and footer saved 🎀", ephemeral=True)
 
 
 class ColorModal(discord.ui.Modal, title="Customize welcome card color"):
-    hex_color = discord.ui.TextInput(
-        label="HEX color (example: #F4A7C7)", max_length=7, min_length=6
-    )
+    hex_color = discord.ui.TextInput(label="HEX color (example: #F4A7C7)", max_length=7, min_length=6)
 
     def __init__(self, guild_id: int, current: dict):
         super().__init__()
@@ -83,9 +66,7 @@ class ColorModal(discord.ui.Modal, title="Customize welcome card color"):
                 raise ValueError
             color = int(raw, 16)
         except ValueError:
-            await interaction.response.send_message(
-                "Enter a valid 6-digit HEX color, for example #F4A7C7.", ephemeral=True
-            )
+            await interaction.response.send_message("Enter a valid 6-digit HEX color, e.g. #F4A7C7.", ephemeral=True)
             return
         settings = await get_settings(self.guild_id)
         settings["color"] = color
@@ -103,9 +84,7 @@ class WelcomePanel(discord.ui.View):
             await interaction.response.send_message("This panel belongs to another server.", ephemeral=True)
             return False
         if not interaction.user.guild_permissions.manage_guild:
-            await interaction.response.send_message(
-                "Manage Server permission is required to configure CUTIE.", ephemeral=True
-            )
+            await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
             return False
         return True
 
@@ -118,12 +97,10 @@ class WelcomePanel(discord.ui.View):
 
     @discord.ui.button(label="Welcome channel", emoji="📍", style=discord.ButtonStyle.primary, row=0)
     async def channel(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_message(
-            "Select the text channel where new members should be welcomed:",
-            view=ChannelPicker(self.guild_id, "welcome"), ephemeral=True,
-        )
+        await interaction.response.send_message("Select the welcome text channel:",
+                                                view=ChannelPicker(self.guild_id, "welcome"), ephemeral=True)
 
-    @discord.ui.button(label="Edit text & footer", emoji="✏️", style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label="Edit title, message & footer", emoji="✏️", style=discord.ButtonStyle.secondary, row=1)
     async def edit_message(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_modal(WelcomeMessageModal(self.guild_id, await get_settings(self.guild_id)))
 
@@ -142,10 +119,8 @@ class WelcomePanel(discord.ui.View):
 
     @discord.ui.button(label="Goodbye channel", emoji="📨", style=discord.ButtonStyle.secondary, row=2)
     async def goodbye_channel(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_message(
-            "Select the channel for leave messages:",
-            view=ChannelPicker(self.guild_id, "goodbye"), ephemeral=True,
-        )
+        await interaction.response.send_message("Select the goodbye text channel:",
+                                                view=ChannelPicker(self.guild_id, "goodbye"), ephemeral=True)
 
     @discord.ui.button(label="Send test card", emoji="💌", style=discord.ButtonStyle.primary, row=3)
     async def test_card(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -156,15 +131,12 @@ class WelcomePanel(discord.ui.View):
         await interaction.response.defer(ephemeral=True, thinking=True)
         embed, image_file, _ = await build_welcome(interaction.user)
         try:
-            await channel.send(
-                embed=embed,
-                file=image_file,
-                allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False),
-            )
+            await channel.send(embed=embed, file=image_file,
+                               allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False))
         finally:
             if image_file:
                 image_file.close()
-        await interaction.followup.send("Test welcome card sent to your configured channel 🎀", ephemeral=True)
+        await interaction.followup.send("Test welcome card sent 🎀", ephemeral=True)
 
     @discord.ui.button(label="Refresh panel", emoji="🔄", style=discord.ButtonStyle.secondary, row=3)
     async def refresh(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -182,10 +154,7 @@ class ChannelPicker(discord.ui.View):
 
 class ChannelSelect(discord.ui.ChannelSelect):
     def __init__(self, guild_id: int, target: str):
-        super().__init__(
-            channel_types=[discord.ChannelType.text],
-            placeholder="Choose a text channel",
-        )
+        super().__init__(channel_types=[discord.ChannelType.text], placeholder="Choose a text channel")
         self.guild_id = guild_id
         self.target = target
 
@@ -194,7 +163,6 @@ class ChannelSelect(discord.ui.ChannelSelect):
             return await interaction.response.send_message("This picker belongs to another server.", ephemeral=True)
         if not interaction.user.guild_permissions.manage_guild:
             return await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
-
         settings = await get_settings(self.guild_id)
         selected_channel = self.values[0]
         if self.target == "goodbye":
@@ -206,6 +174,5 @@ class ChannelSelect(discord.ui.ChannelSelect):
                 settings["goodbye_channel_id"] = selected_channel.id
             label = "Welcome"
         await save_settings(self.guild_id, settings)
-        await interaction.response.send_message(
-            f"{label} channel set to {selected_channel.mention}. Use Refresh panel to see the updated settings.", ephemeral=True
-        )
+        await interaction.response.send_message(f"{label} channel set to {selected_channel.mention}. Refresh panel to view it.",
+                                                ephemeral=True)

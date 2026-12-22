@@ -131,7 +131,7 @@ class ColorPresetPanel(discord.ui.View):
     async def cloud(self,i,b): await self.set_preset(i,0xDCE6F2,"Cloud")
     @discord.ui.button(label="Custom HEX",emoji="🖌️",style=discord.ButtonStyle.primary,row=3)
     async def custom(self,i,b): await i.response.send_modal(ColorModal(self.guild_id,await get_settings(self.guild_id),self.section))
-    @discord.ui.button(label="Back to settings",emoji="↩️",style=discord.ButtonStyle.secondary,row=3)
+    @discord.ui.button(label="Back",emoji="↩️",style=discord.ButtonStyle.secondary,row=3)
     async def back(self,i,b):
         s=await get_settings(self.guild_id); panel=WelcomePanel(self.guild_id) if self.section=="welcome" else GoodbyePanel(self.guild_id)
         await i.response.edit_message(embed=section_embed(i.guild,s,self.section),view=panel)
@@ -139,11 +139,11 @@ class ColorPresetPanel(discord.ui.View):
 
 class WelcomePanel(BasePanel):
     def __init__(self,guild_id): super().__init__(guild_id,"welcome")
-    @discord.ui.button(label="Welcome Toggle",emoji="🌷",style=discord.ButtonStyle.success,row=0)
+    @discord.ui.button(label="Welcome",emoji="🌷",style=discord.ButtonStyle.success,row=0)
     async def toggle(self,i,b):
         s=await get_settings(self.guild_id); s["enabled"]=0 if s["enabled"] else 1; await save_settings(self.guild_id,s)
         await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"welcome"),view=self)
-    @discord.ui.button(label="Set Channel",emoji="📍",style=discord.ButtonStyle.primary,row=0)
+    @discord.ui.button(label="Channel",emoji="📍",style=discord.ButtonStyle.primary,row=0)
     async def channel(self,i,b): await i.response.send_message("Choose the channel for welcome messages 🌷",view=ChannelPicker(self.guild_id,"welcome"),ephemeral=True)
     @discord.ui.button(label="Edit Text",emoji="💌",style=discord.ButtonStyle.secondary,row=1)
     async def message(self,i,b): await i.response.send_modal(MessageModal(self.guild_id,await get_settings(self.guild_id),"welcome"))
@@ -162,16 +162,16 @@ class WelcomePanel(BasePanel):
 
 class GoodbyePanel(BasePanel):
     def __init__(self,guild_id): super().__init__(guild_id,"goodbye")
-    @discord.ui.button(label="Goodbye Toggle",emoji="👋",style=discord.ButtonStyle.success,row=0)
+    @discord.ui.button(label="Goodbye",emoji="👋",style=discord.ButtonStyle.success,row=0)
     async def toggle(self,i,b):
         s=await get_settings(self.guild_id); s["goodbye_enabled"]=0 if s["goodbye_enabled"] else 1
         if s["goodbye_enabled"] and not s["goodbye_channel_id"]: s["goodbye_channel_id"]=s["channel_id"]
         await save_settings(self.guild_id,s); await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"goodbye"),view=self)
-    @discord.ui.button(label="Choose channel",emoji="📨",style=discord.ButtonStyle.primary,row=0)
+    @discord.ui.button(label="Channel",emoji="📨",style=discord.ButtonStyle.primary,row=0)
     async def channel(self,i,b): await i.response.send_message("Choose where goodbye messages should appear 💌",view=ChannelPicker(self.guild_id,"goodbye"),ephemeral=True)
-    @discord.ui.button(label="Edit message",emoji="💌",style=discord.ButtonStyle.secondary,row=1)
+    @discord.ui.button(label="Edit Text",emoji="💌",style=discord.ButtonStyle.secondary,row=1)
     async def message(self,i,b): await i.response.send_modal(MessageModal(self.guild_id,await get_settings(self.guild_id),"goodbye"))
-    @discord.ui.button(label="Card color",emoji="🎨",style=discord.ButtonStyle.secondary,row=1)
+    @discord.ui.button(label="Color",emoji="🎨",style=discord.ButtonStyle.secondary,row=1)
     async def color(self,i,b): await i.response.send_message("🎨 Choose your Goodbye card color below 💗",view=ColorPresetPanel(self.guild_id,"goodbye"),ephemeral=True)
     @discord.ui.button(label="Test",emoji="💗",style=discord.ButtonStyle.primary,row=2)
     async def test(self,i,b):
@@ -236,10 +236,10 @@ class BannerUploadModal(discord.ui.Modal, title="🖼️ Upload your banner"):
 
 class BannerPanel(BasePanel):
     def __init__(self,guild_id): super().__init__(guild_id,"banner")
-    @discord.ui.button(label="Upload banner",emoji="📤",style=discord.ButtonStyle.primary,row=0)
+    @discord.ui.button(label="Upload",emoji="📤",style=discord.ButtonStyle.primary,row=0)
     async def upload(self,i,b):
         await i.response.send_modal(BannerUploadModal(i.guild_id, i.user.id))
-    @discord.ui.button(label="Remove banner",emoji="🧹",style=discord.ButtonStyle.secondary,row=0)
+    @discord.ui.button(label="Remove",emoji="🧹",style=discord.ButtonStyle.secondary,row=0)
     async def remove(self,i,b):
         s=await get_settings(self.guild_id); path=s.get("image_path")
         if path:
@@ -256,11 +256,11 @@ class HomePanel(discord.ui.View):
         if i.guild_id!=self.guild_id or not i.user.guild_permissions.manage_guild:
             await i.response.send_message("Manage Server permission is needed 💗",ephemeral=True); return False
         return True
-    @discord.ui.button(label="Welcome Setup",emoji="🌷",style=discord.ButtonStyle.primary,row=0)
+    @discord.ui.button(label="Welcome",emoji="🌷",style=discord.ButtonStyle.primary,row=0)
     async def welcome(self,i,b): await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"welcome"),view=WelcomePanel(self.guild_id))
-    @discord.ui.button(label="Goodbye Studio",emoji="👋",style=discord.ButtonStyle.secondary,row=0)
+    @discord.ui.button(label="Goodbye",emoji="👋",style=discord.ButtonStyle.secondary,row=0)
     async def goodbye(self,i,b): await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"goodbye"),view=GoodbyePanel(self.guild_id))
-    @discord.ui.button(label="Banner Studio",emoji="🖼️",style=discord.ButtonStyle.secondary,row=1)
+    @discord.ui.button(label="Banner",emoji="🖼️",style=discord.ButtonStyle.secondary,row=1)
     async def banner(self,i,b): await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"banner"),view=BannerPanel(self.guild_id))
     @discord.ui.button(label="Refresh",emoji="🔄",style=discord.ButtonStyle.secondary,row=1)
     async def refresh(self,i,b): await i.response.edit_message(embed=home_embed(i.guild,await get_settings(self.guild_id)),view=self)

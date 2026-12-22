@@ -100,7 +100,21 @@ class BasePanel(discord.ui.View):
         s=await get_settings(self.guild_id); await i.response.edit_message(embed=home_embed(i.guild,s),view=HomePanel(self.guild_id))
     @discord.ui.button(label="Refresh",emoji="🔄",style=discord.ButtonStyle.secondary,row=4)
     async def refresh(self,i,b):
-        s=await get_settings(self.guild_id); await i.response.edit_message(embed=section_embed(i.guild,s,self.section),view=self)
+        b.disabled=True
+        b.label="Refreshing..."
+        loading=discord.Embed(
+            title="💗 Just a little refresh...",
+            description="🔄  Loading the latest settings\n🌸  Please wait a moment!",
+            color=discord.Color(0xECA9D2),
+        )
+        await i.response.edit_message(embed=loading,view=self)
+        try:
+            s=await get_settings(self.guild_id)
+            await i.message.edit(embed=section_embed(i.guild,s,self.section),view=self)
+            await i.followup.send("✨ Refreshed successfully! Your CUTIE panel is all fresh and ready 💗",ephemeral=True)
+        finally:
+            b.disabled=False
+            b.label="Refresh"
 
 
 class ColorStudioPanel(discord.ui.View):
@@ -277,7 +291,22 @@ class HomePanel(discord.ui.View):
     @discord.ui.button(label="Banner",emoji="🖼️",style=discord.ButtonStyle.secondary,row=2)
     async def banner(self,i,b): await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"banner"),view=BannerPanel(self.guild_id))
     @discord.ui.button(label="Refresh",emoji="🔄",style=discord.ButtonStyle.secondary,row=4)
-    async def refresh(self,i,b): await i.response.edit_message(embed=home_embed(i.guild,await get_settings(self.guild_id)),view=self)
+    async def refresh(self,i,b):
+        b.disabled=True
+        b.label="Refreshing..."
+        loading=discord.Embed(
+            title="💗 Just a little refresh...",
+            description="🔄  Loading the latest settings\n🌸  Please wait a moment!",
+            color=discord.Color(0xECA9D2),
+        )
+        await i.response.edit_message(embed=loading,view=self)
+        try:
+            s=await get_settings(self.guild_id)
+            await i.message.edit(embed=home_embed(i.guild,s),view=self)
+            await i.followup.send("✨ Refreshed successfully! Your CUTIE panel is all fresh and ready 💗",ephemeral=True)
+        finally:
+            b.disabled=False
+            b.label="Refresh"
 
 
 class ChannelPicker(discord.ui.View):

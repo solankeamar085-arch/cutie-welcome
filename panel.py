@@ -155,11 +155,21 @@ class BasePanel(discord.ui.View):
             await i.message.edit(embed=section_embed(i.guild,s,self.section),view=self)
             await i.followup.send("✨ Refreshed successfully! Your CUTIE panel is all fresh and ready 💗",ephemeral=True)
         except Exception:
-            # Keep the local view usable even if refreshing settings or editing
-            # the message fails. The interaction may already have expired.
+            # Restore the button and show a clear error instead of leaving
+            # users staring at a permanent loading panel.
             b.disabled=False
             b.label="Refresh"
-            raise
+            error_embed=discord.Embed(
+                title="🌷 Refresh could not finish",
+                description="Please try Refresh again in a moment. Your saved settings were not changed by this action 💗",
+                color=discord.Color(0xF4A6A6),
+            )
+            try:
+                await i.message.edit(embed=error_embed,view=self)
+            except discord.HTTPException:
+                # The original interaction/message may have expired or become
+                # inaccessible; keep the callback from crashing noisily.
+                pass
 
 
 class ColorStudioPanel(discord.ui.View):

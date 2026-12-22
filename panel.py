@@ -25,10 +25,10 @@ def setup_embed(guild: discord.Guild, settings: dict) -> discord.Embed:
     preview = settings["message"]
     if len(preview) > 180:
         preview = preview[:177] + "..."
-    embed.add_field(name="Welcome text preview", value=preview or "No message configured", inline=False)
+    embed.add_field(name="Card title", value=settings.get("title") or "No title configured", inline=False)\n    embed.add_field(name="Welcome text preview", value=preview or "No message configured", inline=False)
     embed.add_field(
         name="Available placeholders",
-        value="`{user}` mention • `{username}` name • `{server}` server • `{count}` member count",
+        value="`{user}` mention • `{username}` display name • `{server}` server name • `{count}` count • `{member_id}` ID • `{joined_at}` join time • `{created_at}` account creation • `{server_created}` server creation",
         inline=False,
     )
     embed.add_field(name="Image tools", value="Upload with `/welcome_image` • Remove with `/welcome_image_remove`", inline=False)
@@ -55,7 +55,7 @@ class WelcomeMessageModal(discord.ui.Modal, title="Customize welcome card text")
 
     async def on_submit(self, interaction: discord.Interaction):
         settings = await get_settings(self.guild_id)
-        settings["message"] = str(self.message.value).strip()
+        settings["title"] = str(self.title_text.value).strip() or "A new star just joined! ✨"\n        settings["message"] = str(self.message.value).strip()
         settings["footer"] = str(self.footer.value).strip()
         await save_settings(self.guild_id, settings)
         await interaction.response.send_message("Welcome message and footer saved 🎀", ephemeral=True)

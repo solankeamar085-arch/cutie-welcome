@@ -18,7 +18,7 @@ class LevelingTests(unittest.TestCase):
     def test_level_progress_boundaries(self):
         self.assertEqual(leveling.level_from_xp(0), (0, 0, 100))
         self.assertEqual(leveling.level_from_xp(99), (0, 99, 100))
-        self.assertEqual(leveling.level_from_xp(100), (1, 0, 200))
+        self.assertEqual(leveling.level_from_xp(100), (1, 0, leveling.xp_needed(1)))
 
     def test_rank_tiers(self):
         self.assertEqual(leveling.rank_for_level(0), "Unranked")

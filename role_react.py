@@ -134,9 +134,11 @@ class DeletePanelView(discord.ui.View):
             return await i.response.send_message("Manage Server permission is needed 💗", ephemeral=True)
         channel = i.guild.get_channel(self.channel_id)
         try:
-            msg = await channel.fetch_message(self.message_id) if channel else None
+            msg = await channel.fetch_message(self.message_id) if isinstance(channel, discord.TextChannel) else None
             if msg:
                 await msg.delete()
+            elif channel is None:
+                log.warning("Role panel channel %s is missing; removing saved panel record %s", self.channel_id, self.panel_id)
         except discord.NotFound:
             pass
         except discord.Forbidden:
@@ -238,6 +240,7 @@ class RolePanelBuilder(discord.ui.View):
             guild.id, self.channel.id, self.panel_type, i.user.id, len(items),
         )
         await i.response.defer(ephemeral=True, thinking=True)
+        msg = None
         try:
             if self.panel_type == "button":
                 msg = await self.channel.send(embed=embed, view=ButtonRoleView(items))
@@ -250,6 +253,12 @@ class RolePanelBuilder(discord.ui.View):
                 "Discord denied role panel publish: guild=%s channel=%s type=%s",
                 guild.id, self.channel.id, self.panel_type,
             )
+            if msg is not None:
+                try:
+                    await msg.delete()
+                    log.info("Removed incomplete role panel after publish failure: message=%s", msg.id)
+                except discord.HTTPException:
+                    log.exception("Could not remove incomplete role panel message=%s", msg.id)
             return await i.followup.send(
                 "CUTIE couldn't send or add reactions in that channel. Check View Channel, Send Messages, "
                 "Embed Links, and for React Studio, Add Reactions permissions 💗",
@@ -260,6 +269,11 @@ class RolePanelBuilder(discord.ui.View):
                 "Role panel publish target not found: guild=%s channel=%s type=%s",
                 guild.id, self.channel.id, self.panel_type,
             )
+            if msg is not None:
+                try:
+                    await msg.delete()
+                except discord.HTTPException:
+                    log.exception("Could not remove incomplete role panel message=%s", msg.id)
             return await i.followup.send(
                 "That publish channel couldn't be found by Discord. Please select a valid text channel and try again 🌷",
                 ephemeral=True,
@@ -269,6 +283,12 @@ class RolePanelBuilder(discord.ui.View):
                 "Discord HTTP error while publishing role panel: guild=%s channel=%s type=%s status=%s code=%s",
                 guild.id, self.channel.id, self.panel_type, exc.status, exc.code,
             )
+            if msg is not None:
+                try:
+                    await msg.delete()
+                    log.info("Removed incomplete role panel after HTTP failure: message=%s", msg.id)
+                except discord.HTTPException:
+                    log.exception("Could not remove incomplete role panel message=%s", msg.id)
             return await i.followup.send(
                 f"Discord rejected the panel publish request (HTTP {exc.status}, code {exc.code}). "
                 "The full error is recorded in CUTIE's hosting console; please check it and try again 🌷",
@@ -343,6 +363,10 @@ class ButtonRole(discord.ui.Button):
             await i.response.send_message(text, ephemeral=True)
         except discord.Forbidden:
             await i.response.send_message("I don't have permission to manage that role. Check my Manage Roles permission and role position 💗", ephemeral=True)
+        except discord.HTTPException as exc:
+            log.exception("Button role action failed: guild=%s member=%s role=%s status=%s code=%s",
+                i.guild_id, i.user.id, self.role_id, exc.status, exc.code)
+            await i.response.send_message("Discord had a temporary issue changing that role. Please try again in a moment 🌷", ephemeral=True)
 
 
 async def restore_button_views(bot):

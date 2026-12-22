@@ -1,0 +1,431 @@
+import asyncio
+import logging
+import math
+import time
+from pathlib import Path
+
+import aiosqlite
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from config import DB_PATH
+
+log = logging.getLogger("cutie.leveling")
+ACCENT = 0xECA9D2
+DEFAULT_LEVEL_MESSAGE = "🎉 {user} reached **Level {level}**! Keep chatting and enjoy your time here 💗"
+DEFAULT_RANK_TITLE = "{user} • Ranked Profile"
+DEFAULT_RANK_MESSAGE = "Level **{level}**  •  Rank **{rank}**  •  XP **{xp}**"
+DEFAULT_RANK_FOOTER = "CUTIE • Level & Ranked"
+
+
+def xp_needed(level: int) -> int:
+    """XP needed to advance from this level to the next."""
+    return max(100, int(100 * (level + 1) ** 1.35))
+
+
+def level_from_xp(total_xp: int) -> tuple[int, int, int]:
+    level, remaining = 0, max(0, int(total_xp))
+    while remaining >= xp_needed(level):
+        remaining -= xp_needed(level)
+        level += 1
+    return level, remaining, xp_needed(level)
+
+
+def rank_for_level(level: int) -> str:
+    ranks = [(1, "Bronze"), (5, "Silver"), (10, "Gold"), (20, "Platinum"),
+             (30, "Diamond"), (40, "Master"), (50, "Grandmaster")]
+    rank = "Unranked"
+    for threshold, name in ranks:
+        if level >= threshold:
+            rank = name
+    return rank
+
+
+async def init_db():
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("""
+        CREATE TABLE IF NOT EXISTS cutie_level_config(
+            guild_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0,
+            xp_min INTEGER NOT NULL DEFAULT 15, xp_max INTEGER NOT NULL DEFAULT 25,
+            cooldown INTEGER NOT NULL DEFAULT 60, level_channel_id INTEGER,
+            level_message TEXT NOT NULL DEFAULT '🎉 {user} reached **Level {level}**! Keep chatting and enjoy your time here 💗',
+            announce_enabled INTEGER NOT NULL DEFAULT 1,
+            rank_title TEXT NOT NULL DEFAULT '{user} • Ranked Profile',
+            rank_message TEXT NOT NULL DEFAULT 'Level **{level}**  •  Rank **{rank}**  •  XP **{xp}**',
+            rank_footer TEXT NOT NULL DEFAULT 'CUTIE • Level & Ranked',
+            rank_banner_url TEXT
+        )""")
+        await db.execute("""
+        CREATE TABLE IF NOT EXISTS cutie_levels(
+            guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+            xp INTEGER NOT NULL DEFAULT 0, last_message REAL NOT NULL DEFAULT 0,
+            PRIMARY KEY(guild_id,user_id)
+        )""")
+        await db.execute("""
+        CREATE TABLE IF NOT EXISTS cutie_level_rewards(
+            guild_id INTEGER NOT NULL, level INTEGER NOT NULL, role_id INTEGER NOT NULL,
+            PRIMARY KEY(guild_id,level), UNIQUE(guild_id,role_id)
+        )""")
+        await db.commit()
+
+
+async def get_config(guild_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        row = await (await db.execute("SELECT * FROM cutie_level_config WHERE guild_id=?", (guild_id,))).fetchone()
+        if row:
+            return dict(row)
+        await db.execute("INSERT OR IGNORE INTO cutie_level_config(guild_id) VALUES(?)", (guild_id,))
+        await db.commit()
+        row = await (await db.execute("SELECT * FROM cutie_level_config WHERE guild_id=?", (guild_id,))).fetchone()
+        return dict(row)
+
+
+async def save_config(guild_id, **values):
+    allowed = {"enabled", "xp_min", "xp_max", "cooldown", "level_channel_id", "level_message",
+               "announce_enabled", "rank_title", "rank_message", "rank_footer", "rank_banner_url"}
+    values = {k: v for k, v in values.items() if k in allowed}
+    if not values:
+        return
+    await get_config(guild_id)
+    query = ", ".join(f"{k}=?" for k in values)
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(f"UPDATE cutie_level_config SET {query} WHERE guild_id=?",
+                         (*values.values(), guild_id))
+        await db.commit()
+
+
+async def get_member_xp(guild_id, user_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        row = await (await db.execute("SELECT xp FROM cutie_levels WHERE guild_id=? AND user_id=?",
+                                      (guild_id, user_id))).fetchone()
+    return int(row[0]) if row else 0
+
+
+async def get_top(guild_id, limit=10):
+    async with aiosqlite.connect(DB_PATH) as db:
+        rows = await (await db.execute(
+            "SELECT user_id,xp FROM cutie_levels WHERE guild_id=? ORDER BY xp DESC,user_id ASC LIMIT ?",
+            (guild_id, limit))).fetchall()
+    return rows
+
+
+async def add_message_xp(guild_id, user_id, amount, cooldown):
+    now = time.time()
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("INSERT OR IGNORE INTO cutie_levels(guild_id,user_id) VALUES(?,?)", (guild_id,user_id))
+        row = await (await db.execute("SELECT xp,last_message FROM cutie_levels WHERE guild_id=? AND user_id=?",
+                                      (guild_id,user_id))).fetchone()
+        if now - float(row[1]) < cooldown:
+            await db.commit()
+            return None
+        old_xp = int(row[0])
+        old_level = level_from_xp(old_xp)[0]
+        new_xp = old_xp + amount
+        new_level = level_from_xp(new_xp)[0]
+        await db.execute("UPDATE cutie_levels SET xp=?,last_message=? WHERE guild_id=? AND user_id=?",
+                         (new_xp,now,guild_id,user_id))
+        await db.commit()
+    return old_level, new_level, new_xp
+
+
+async def reward_roles(guild_id, level):
+    async with aiosqlite.connect(DB_PATH) as db:
+        rows = await (await db.execute(
+            "SELECT role_id FROM cutie_level_rewards WHERE guild_id=? AND level<=? ORDER BY level",
+            (guild_id,level))).fetchall()
+    return [int(row[0]) for row in rows]
+
+
+async def set_reward(guild_id, level, role_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("INSERT INTO cutie_level_rewards(guild_id,level,role_id) VALUES(?,?,?) "
+                         "ON CONFLICT(guild_id,level) DO UPDATE SET role_id=excluded.role_id",
+                         (guild_id,level,role_id))
+        await db.commit()
+
+
+async def remove_reward(guild_id, level):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM cutie_level_rewards WHERE guild_id=? AND level=?", (guild_id,level))
+        await db.commit()
+
+
+def format_card(template, member, level, rank, xp):
+    replacements = {"user": member.mention, "username": member.name, "display_name": member.display_name,
+                    "level": str(level), "rank": rank, "xp": str(xp), "server": member.guild.name}
+    for key, value in replacements.items():
+        template = template.replace("{" + key + "}", value)
+    return template
+
+
+def level_embed(member, xp, cfg):
+    level, progress, needed = level_from_xp(xp)
+    rank = rank_for_level(level)
+    embed = discord.Embed(title=format_card(cfg["rank_title"], member, level, rank, xp),
+                          description=format_card(cfg["rank_message"], member, rank, rank, xp),
+                          color=ACCENT)
+    embed.add_field(name="📊 Level Progress", value=f"**{progress:,} / {needed:,} XP**\n{level} → {level + 1}", inline=False)
+    embed.add_field(name="🏆 Ranked Tier", value=f"**{rank}**", inline=True)
+    embed.set_thumbnail(url=member.display_avatar.url)
+    if cfg.get("rank_banner_url"):
+        embed.set_image(url=cfg["rank_banner_url"])
+    if cfg.get("rank_footer"):
+        embed.set_footer(text=cfg["rank_footer"])
+    return embed
+
+
+def panel_embed(title, description):
+    return discord.Embed(title=f"🎀 CUTIE • {title}", description=description, color=ACCENT)
+
+
+class LevelMessageModal(discord.ui.Modal, title="💌 Edit Level-Up Message"):
+    message = discord.ui.TextInput(label="Level-up announcement • tags: {user} {level} {rank}", style=discord.TextStyle.paragraph, max_length=900, default=DEFAULT_LEVEL_MESSAGE)
+    def __init__(self, guild_id, current):
+        super().__init__()
+        self.guild_id = guild_id
+        self.message.default = current.get("level_message") or DEFAULT_LEVEL_MESSAGE
+    async def on_submit(self, interaction):
+        await save_config(self.guild_id, level_message=self.message.value.strip())
+        await interaction.response.send_message("Level-up message saved 💗", ephemeral=True)
+
+
+class RankedCardModal(discord.ui.Modal, title="🏆 Customize Ranked Card"):
+    title_text = discord.ui.TextInput(label="Card title • tags {user} {level} {rank}", max_length=256)
+    message = discord.ui.TextInput(label="Card description • tags {level} {rank} {xp}", style=discord.TextStyle.paragraph, max_length=900)
+    footer = discord.ui.TextInput(label="Card footer", max_length=200, required=False)
+    banner = discord.ui.TextInput(label="Banner image URL (https://) • blank to remove", max_length=500, required=False)
+    def __init__(self, guild_id, cfg):
+        super().__init__()
+        self.guild_id = guild_id
+        self.title_text.default = cfg.get("rank_title") or DEFAULT_RANK_TITLE
+        self.message.default = cfg.get("rank_message") or DEFAULT_RANK_MESSAGE
+        self.footer.default = cfg.get("rank_footer") or DEFAULT_RANK_FOOTER
+        self.banner.default = cfg.get("rank_banner_url") or ""
+    async def on_submit(self, interaction):
+        url = self.banner.value.strip()
+        if url and (not url.startswith(("https://", "http://")) or len(url) > 500):
+            return await interaction.response.send_message("Banner URL must begin with https:// or http:// 💗", ephemeral=True)
+        await save_config(self.guild_id, rank_title=self.title_text.value.strip(),
+                          rank_message=self.message.value.strip(), rank_footer=self.footer.value.strip(),
+                          rank_banner_url=url or None)
+        await interaction.response.send_message("Ranked card customization saved 🎨 Use /level rank to preview it.", ephemeral=True)
+
+
+class LevelStudio(discord.ui.View):
+    def __init__(self, guild_id):
+        super().__init__(timeout=600)
+        self.guild_id = guild_id
+    async def interaction_check(self, i):
+        if i.guild_id != self.guild_id or not i.user.guild_permissions.manage_guild:
+            await i.response.send_message("Manage Server permission is needed for Level Studio 💗", ephemeral=True)
+            return False
+        return True
+    @discord.ui.button(label="Enable / Disable", emoji="⚙️", style=discord.ButtonStyle.primary, row=0)
+    async def toggle(self, i, b):
+        cfg = await get_config(self.guild_id)
+        await save_config(self.guild_id, enabled=0 if cfg["enabled"] else 1)
+        cfg = await get_config(self.guild_id)
+        await i.response.edit_message(embed=panel_embed("Level Studio", f"Level system: **{'ON' if cfg['enabled'] else 'OFF'}**\nXP range: {cfg['xp_min']}–{cfg['xp_max']}\nCooldown: {cfg['cooldown']} sec\nLevel-up channel: {i.guild.get_channel(cfg['level_channel_id']).mention if cfg['level_channel_id'] and i.guild.get_channel(cfg['level_channel_id']) else 'Same channel as member'}"), view=self)
+    @discord.ui.button(label="Edit Level Message", emoji="💌", style=discord.ButtonStyle.secondary, row=0)
+    async def edit_message(self, i, b):
+        await i.response.send_modal(LevelMessageModal(self.guild_id, await get_config(self.guild_id)))
+    @discord.ui.button(label="Set Level Channel", emoji="📍", style=discord.ButtonStyle.secondary, row=1)
+    async def channel(self, i, b):
+        await i.response.send_message("Select the announcement channel:", view=LevelChannelPicker(self.guild_id), ephemeral=True)
+    @discord.ui.button(label="Level Role Rewards", emoji="🎁", style=discord.ButtonStyle.success, row=1)
+    async def rewards(self, i, b):
+        await i.response.send_message(embed=panel_embed("Level Role Rewards", "Choose a reward level and a role. CUTIE will award that role when a member reaches the level. Use the Role Reward button below."), view=RewardStudio(self.guild_id), ephemeral=True)
+    @discord.ui.button(label="Ranked Studio", emoji="🏆", style=discord.ButtonStyle.primary, row=2)
+    async def ranked(self, i, b):
+        cfg = await get_config(self.guild_id)
+        await i.response.send_message(embed=panel_embed("Ranked Studio", "Ranks are calculated from level automatically:\nBronze 1 • Silver 5 • Gold 10 • Platinum 20 • Diamond 30 • Master 40 • Grandmaster 50\nCustomize the card banner, title, description and footer below."), view=RankedStudio(self.guild_id), ephemeral=True)
+    @discord.ui.button(label="Home", emoji="🏠", style=discord.ButtonStyle.secondary, row=4)
+    async def home(self, i, b):
+        await i.response.edit_message(embed=level_home_embed(await get_config(self.guild_id)), view=LevelHome(self.guild_id))
+
+
+class LevelChannelPicker(discord.ui.View):
+    def __init__(self, guild_id):
+        super().__init__(timeout=180); self.guild_id = guild_id
+        self.add_item(discord.ui.ChannelSelect(channel_types=[discord.ChannelType.text], placeholder="Select level-up channel"))
+    async def interaction_check(self, i):
+        return i.guild_id == self.guild_id and i.user.guild_permissions.manage_guild
+    @discord.ui.channel_select(channel_types=[discord.ChannelType.text], placeholder="Select level-up channel")
+    async def pick(self, i, select):
+        channel = i.guild.get_channel(select.values[0].id)
+        await save_config(self.guild_id, level_channel_id=channel.id)
+        await i.response.send_message(f"Level announcements will go to {channel.mention} 💗", ephemeral=True)
+
+
+class RewardStudio(discord.ui.View):
+    def __init__(self, guild_id):
+        super().__init__(timeout=300); self.guild_id = guild_id
+    async def interaction_check(self, i):
+        if i.guild_id != self.guild_id or not i.user.guild_permissions.manage_guild:
+            await i.response.send_message("Manage Server permission required 💗", ephemeral=True); return False
+        return True
+    @discord.ui.button(label="Set Level Role Reward", emoji="🎁", style=discord.ButtonStyle.success, row=0)
+    async def set_role(self, i, b):
+        await i.response.send_modal(RewardLevelModal(self.guild_id))
+    @discord.ui.button(label="Remove Reward", emoji="🧹", style=discord.ButtonStyle.secondary, row=0)
+    async def remove(self, i, b):
+        await i.response.send_modal(RemoveRewardModal(self.guild_id))
+
+
+class RewardLevelModal(discord.ui.Modal, title="🎁 Configure Level Reward"):
+    level = discord.ui.TextInput(label="Required level (1–500)", max_length=3)
+    role_id = discord.ui.TextInput(label="Role ID (enable Developer Mode)", max_length=20)
+    def __init__(self, guild_id):
+        super().__init__(); self.guild_id = guild_id
+    async def on_submit(self, i):
+        try:
+            level, role_id = int(self.level.value), int(self.role_id.value)
+            role = i.guild.get_role(role_id)
+            if not 1 <= level <= 500 or role is None or role.is_default() or role.managed:
+                raise ValueError
+            me = i.guild.me
+            if me is None or not me.guild_permissions.manage_roles or role >= me.top_role:
+                return await i.response.send_message("CUTIE needs Manage Roles and its bot role must be above the reward role. Please check the role ID/level 💗", ephemeral=True)
+        except ValueError:
+            return await i.response.send_message("Enter a level from 1–500 and a valid role ID from this server 💗", ephemeral=True)
+        await set_reward(self.guild_id, level, role_id)
+        await i.response.send_message(f"Reward saved: {role.mention} at Level {level} 🎁", ephemeral=True)
+
+
+class RemoveRewardModal(discord.ui.Modal, title="🧹 Remove Level Reward"):
+    level = discord.ui.TextInput(label="Level whose reward should be removed (1–500)", max_length=3)
+    def __init__(self, guild_id): super().__init__(); self.guild_id = guild_id
+    async def on_submit(self, i):
+        try: level = int(self.level.value)
+        except ValueError: return await i.response.send_message("Enter a valid level number 💗", ephemeral=True)
+        await remove_reward(self.guild_id, level)
+        await i.response.send_message(f"Reward for Level {level} removed (if it existed) 🧹", ephemeral=True)
+
+
+class RankedStudio(discord.ui.View):
+    def __init__(self, guild_id):
+        super().__init__(timeout=300); self.guild_id = guild_id
+    async def interaction_check(self, i):
+        if i.guild_id != self.guild_id or not i.user.guild_permissions.manage_guild:
+            await i.response.send_message("Manage Server permission required 💗", ephemeral=True); return False
+        return True
+    @discord.ui.button(label="Customize Card", emoji="🎨", style=discord.ButtonStyle.primary, row=0)
+    async def customize(self, i, b):
+        await i.response.send_modal(RankedCardModal(self.guild_id, await get_config(self.guild_id)))
+    @discord.ui.button(label="Preview My Card", emoji="👀", style=discord.ButtonStyle.success, row=0)
+    async def preview(self, i, b):
+        cfg = await get_config(self.guild_id); xp = await get_member_xp(self.guild_id, i.user.id)
+        await i.response.send_message(embed=level_embed(i.user, xp, cfg), ephemeral=True)
+    @discord.ui.button(label="Home", emoji="🏠", style=discord.ButtonStyle.secondary, row=4)
+    async def home(self, i, b):
+        await i.response.edit_message(embed=level_home_embed(await get_config(self.guild_id)), view=LevelHome(self.guild_id))
+
+
+def level_home_embed(cfg):
+    return panel_embed("Level & Ranked Control Panel",
+        f"System: **{'ON' if cfg['enabled'] else 'OFF'}**\nXP per eligible message: **{cfg['xp_min']}–{cfg['xp_max']}**\nCooldown: **{cfg['cooldown']} sec**\nLevel-up announcement: **{'ON' if cfg['announce_enabled'] else 'OFF'}**\n\nChoose Level Studio or Ranked Studio below. Settings are saved separately for each server.")
+
+
+class LevelHome(discord.ui.View):
+    def __init__(self, guild_id):
+        super().__init__(timeout=600); self.guild_id = guild_id
+    async def interaction_check(self, i):
+        if i.guild_id != self.guild_id or not i.user.guild_permissions.manage_guild:
+            await i.response.send_message("Manage Server permission is needed for Level Setup 💗", ephemeral=True); return False
+        return True
+    @discord.ui.button(label="Level Studio", emoji="📈", style=discord.ButtonStyle.primary, row=0)
+    async def level(self, i, b):
+        cfg = await get_config(self.guild_id)
+        await i.response.edit_message(embed=panel_embed("Level Studio", f"System: **{'ON' if cfg['enabled'] else 'OFF'}**\nXP: {cfg['xp_min']}–{cfg['xp_max']} per message\nCooldown: {cfg['cooldown']} sec\nManage announcements, level reward roles and Ranked Studio."), view=LevelStudio(self.guild_id))
+    @discord.ui.button(label="Ranked Studio", emoji="🏆", style=discord.ButtonStyle.success, row=0)
+    async def ranked(self, i, b):
+        await i.response.edit_message(embed=panel_embed("Ranked Studio", "Customize ranked card banner, title, description and footer; preview your profile card."), view=RankedStudio(self.guild_id))
+    @discord.ui.button(label="Refresh", emoji="🔄", style=discord.ButtonStyle.secondary, row=4)
+    async def refresh(self, i, b):
+        await i.response.edit_message(embed=level_home_embed(await get_config(self.guild_id)), view=self)
+
+
+class LevelCog(commands.Cog):
+    def __init__(self, bot): self.bot = bot
+    @app_commands.command(name="setup", description="Open Level & Ranked Control Panel")
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(manage_guild=True)
+    async def level_setup(self, i):
+        await i.response.send_message(embed=level_home_embed(await get_config(i.guild_id)), view=LevelHome(i.guild_id), ephemeral=True)
+    @app_commands.command(name="studio", description="Open Level Studio")
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(manage_guild=True)
+    async def level_studio(self, i):
+        cfg = await get_config(i.guild_id)
+        await i.response.send_message(embed=panel_embed("Level Studio", f"System: **{'ON' if cfg['enabled'] else 'OFF'}**\nManage XP settings, announcements, rewards and ranked card."), view=LevelStudio(i.guild_id), ephemeral=True)
+    @app_commands.command(name="ranked", description="Open Ranked Studio")
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(manage_guild=True)
+    async def ranked_studio(self, i):
+        await i.response.send_message(embed=panel_embed("Ranked Studio", "Configure and preview ranked cards."), view=RankedStudio(i.guild_id), ephemeral=True)
+    @app_commands.command(name="rank", description="Show your or another member's CUTIE rank card")
+    @app_commands.guild_only()
+    async def rank(self, i, member: discord.Member = None):
+        member = member or i.user
+        cfg = await get_config(i.guild_id); xp = await get_member_xp(i.guild_id, member.id)
+        await i.response.send_message(embed=level_embed(member, xp, cfg))
+    @app_commands.command(name="leaderboard", description="Show the top 10 CUTIE level members")
+    @app_commands.guild_only()
+    async def leaderboard(self, i):
+        rows = await get_top(i.guild_id, 10)
+        if not rows: return await i.response.send_message("No level data yet. Enable Level Studio and start chatting 💗", ephemeral=True)
+        lines = []
+        for n, row in enumerate(rows, 1):
+            member = i.guild.get_member(int(row[0]))
+            name = member.display_name if member else f"Member {row[0]}"
+            lvl = level_from_xp(int(row[1]))[0]
+            lines.append(f"**{n}.** {name} — Level **{lvl}** · {int(row[1]):,} XP")
+        embed = panel_embed("🏆 Level Leaderboard", "\n".join(lines))
+        await i.response.send_message(embed=embed)
+
+
+async def handle_message(message):
+    if message.guild is None or message.author.bot:
+        return
+    cfg = await get_config(message.guild.id)
+    if not cfg["enabled"]:
+        return
+    import random
+    result = await add_message_xp(message.guild.id, message.author.id,
+                                  random.randint(int(cfg["xp_min"]), int(cfg["xp_max"])),
+                                  int(cfg["cooldown"]))
+    if not result:
+        return
+    old_level, new_level, total_xp = result
+    if new_level <= old_level:
+        return
+    member = message.author
+    # Award every configured reward at or below the member's new level.
+    me = message.guild.me
+    if me and me.guild_permissions.manage_roles:
+        for role_id in await reward_roles(message.guild.id, new_level):
+            role = message.guild.get_role(role_id)
+            if role and not role.is_default() and not role.managed and role < me.top_role and role not in member.roles:
+                try:
+                    await member.add_roles(role, reason=f"CUTIE level reward: reached level {new_level}")
+                except discord.Forbidden:
+                    log.warning("Could not award level role: guild=%s member=%s role=%s", message.guild.id, member.id, role.id)
+                except discord.HTTPException:
+                    log.exception("Discord API failed awarding level role")
+    if not cfg["announce_enabled"]:
+        return
+    channel = message.guild.get_channel(cfg["level_channel_id"]) if cfg["level_channel_id"] else message.channel
+    if not isinstance(channel, discord.TextChannel):
+        return
+    text = cfg["level_message"].replace("{user}", member.mention).replace("{level}", str(new_level)).replace("{rank}", rank_for_level(new_level))
+    try:
+        await channel.send(text, allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False))
+    except discord.HTTPException:
+        log.exception("Level-up announcement failed: guild=%s", message.guild.id)
+
+
+async def setup(bot):
+    await init_db()
+    await bot.add_cog(LevelCog(bot))

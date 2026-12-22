@@ -243,15 +243,23 @@ class RolePanelBuilder(discord.ui.View):
                     await msg.add_reaction(emoji)
         except discord.HTTPException:
             return await i.followup.send("Could not publish the panel. Check channel permissions and try again 🌷", ephemeral=True)
-        with db_session() as db:
-            cur = db.execute("INSERT INTO role_panels(guild_id,panel_type,channel_id,message_id,title,description,created_by) VALUES(?,?,?,?,?,?,?)",
-                (guild.id, self.panel_type, self.channel.id, msg.id, self.title, self.description, i.user.id))
-            panel_id = cur.lastrowid
-            for role_id, label, emoji in items:
-                db.execute("INSERT INTO role_panel_items(panel_id,role_id,emoji,label) VALUES(?,?,?,?)", (panel_id, role_id, emoji, label))
-                if self.panel_type == "reaction":
-                    db.execute("INSERT INTO reaction_role_map(guild_id,channel_id,message_id,emoji,role_id) VALUES(?,?,?,?,?)",
-                        (guild.id, self.channel.id, msg.id, emoji, role_id))
+        try:
+            with db_session() as db:
+                cur = db.execute("INSERT INTO role_panels(guild_id,panel_type,channel_id,message_id,title,description,created_by) VALUES(?,?,?,?,?,?,?)",
+                    (guild.id, self.panel_type, self.channel.id, msg.id, self.title, self.description, i.user.id))
+                panel_id = cur.lastrowid
+                for role_id, label, emoji in items:
+                    db.execute("INSERT INTO role_panel_items(panel_id,role_id,emoji,label) VALUES(?,?,?,?)", (panel_id, role_id, emoji, label))
+                    if self.panel_type == "reaction":
+                        db.execute("INSERT INTO reaction_role_map(guild_id,channel_id,message_id,emoji,role_id) VALUES(?,?,?,?,?)",
+                            (guild.id, self.channel.id, msg.id, emoji, role_id))
+        except sqlite3.Error:
+            try:
+                await msg.delete()
+            except discord.HTTPException:
+                log.exception("Failed to clean up orphan role panel message %s", msg.id)
+            log.exception("Failed to save role panel %s to SQLite", msg.id)
+            return await i.followup.send("The panel was sent, but CUTIE couldn't save its setup. I removed the public message; please try again 💗", ephemeral=True)
         await i.followup.send(f"🎀 Your **{self.panel_type.title()} Role Panel** is published in {self.channel.mention}!\nPanel ID: `{panel_id}`\nCUTIE will now manage role selections 💗", ephemeral=True)
 
 
@@ -324,6 +332,11 @@ async def handle_raw_reaction(bot, payload, adding):
     if guild is None:
         return
     member = payload.member if adding else guild.get_member(payload.user_id)
+    if adding and member is None:
+        try:
+            member = await guild.fetch_member(payload.user_id)
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            return
     role = guild.get_role(row["role_id"])
     me = guild.me
     if me is None or not me.guild_permissions.manage_roles:

@@ -498,7 +498,7 @@ class RoleReactCog(commands.Cog):
             return await i.response.send_message("Please choose a normal server role, not @everyone or an integration role 🌷", ephemeral=True)
         with db_session() as db:
             db.execute("INSERT INTO role_react_manager_roles(guild_id,role_id,configured_by) VALUES(?,?,?) ON CONFLICT(guild_id) DO UPDATE SET role_id=excluded.role_id, configured_by=excluded.configured_by", (i.guild_id, role.id, i.user.id))
-        await i.response.send_message(f"🎀 **Role React Manager configured!**\n{role.mention} can now use `/Role setup` and manage Button + Reaction panels: setup, publish, add/remove and delete.\\nOnly one manager role is active per server 💗", ephemeral=True)
+        await i.response.send_message(f"🎀 **Role React Manager configured!**\n{role.mention} can now use `/Role setup` and manage Button + Reaction panels: setup, publish, add/remove and delete.\nOnly one manager role is active per server 💗", ephemeral=True)
 
 
 async def setup(bot):

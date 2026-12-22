@@ -532,8 +532,8 @@ class TicketControls(discord.ui.View):
             log.exception("Ticket transcript history fetch failed")
         logch=i.guild.get_channel(cfg.get('ticket_log_channel')) if cfg.get('ticket_log_channel') else None
         transcript_sent=False
-        payload='\\n'.join(lines).encode('utf-8')
-        if len(payload)>7_500_000: payload=payload[:7_500_000]+b'\\n[Transcript truncated to fit Discord upload limit.]'
+        payload='\n'.join(lines).encode('utf-8')
+        if len(payload)>7_500_000: payload=payload[:7_500_000]+b'\n[Transcript truncated to fit Discord upload limit.]'
         # Make a private per-ticket transcript room using Help-desk-NN numbering.
         try:
             log_overwrites={i.guild.default_role:discord.PermissionOverwrite(view_channel=False)}
@@ -607,7 +607,7 @@ class ApplicationModal(discord.ui.Modal):
         if not staff_role: return await i.response.send_message('Application review staff role is not configured. Please contact a server admin 🌷',ephemeral=True)
         if not i.guild.me or not i.guild.me.guild_permissions.manage_channels:
             return await i.response.send_message('CUTIE needs Manage Channels permission to create private application channels 💗',ephemeral=True)
-        application_embed=embed('📝 New Team Application',f'Applicant: {i.user.mention} (ID {i.user.id})\\nSubmitted {datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}',color=PURPLE)
+        application_embed=embed('📝 New Team Application',f'Applicant: {i.user.mention} (ID {i.user.id})\nSubmitted {datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}',color=PURPLE)
         for n,field in enumerate(self.fields,1):
             question=(cfg.get(f'question_{n}') or QUESTIONS[n-1])[:256]
             answer=field.value.strip() or '(No answer provided)'
@@ -642,7 +642,7 @@ class ApplicationModal(discord.ui.Modal):
                     await i.followup.send('CUTIE could not finish naming your application channel; cleanup was attempted. Please try again 🌷',ephemeral=True)
                     return
                 try:
-                    await ch.send(embed=embed('📝 New Application Received',f'Applicant: {i.user.mention}\\nPrivate review channel: {application_channel.mention}',color=PURPLE),allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
+                    await ch.send(embed=embed('📝 New Application Received',f'Applicant: {i.user.mention}\nPrivate review channel: {application_channel.mention}',color=PURPLE),allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
                 except discord.HTTPException:
                     log.exception('Application submitted but staff review-channel notification failed')
             except sqlite3.IntegrityError:

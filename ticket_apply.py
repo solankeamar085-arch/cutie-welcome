@@ -210,7 +210,7 @@ class HomePanel(discord.ui.View):
     @discord.ui.button(label="Ticket Studio", emoji="🎫", style=discord.ButtonStyle.primary, row=0)
     async def ticket(self, i, b):
         await i.response.edit_message(embed=embed("🎫 CUTIE • Ticket Studio",
-            "Panel layout: wide banner at the top, description beneath it, and the Create Ticket button at the bottom.\n\nSelect the public panel channel, optional ticket category and transcript archive channel. Set the staff role in Ticket Role Studio, then publish. Use /ticket thumbnail to upload or replace the banner."),
+            "Panel layout: thumbnail beside the title/description, with the Create Ticket button below.\n\nSelect the public panel channel, optional ticket category and transcript archive channel. Set the staff role in Ticket Role Studio, then publish. Use /ticket thumbnail to upload or replace the banner."),
             view=TicketStudio(self.gid))
     @discord.ui.button(label="Apply Studio", emoji="📝", style=discord.ButtonStyle.primary, row=0)
     async def apply(self, i, b):

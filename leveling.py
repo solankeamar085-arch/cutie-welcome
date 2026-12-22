@@ -153,14 +153,14 @@ async def remove_reward(guild_id, level):
 
 
 async def handle_message(message):
-    \"\"\"Award XP and apply configured rewards only for eligible guild messages.\"\"\"
+    """Award XP and apply configured rewards only for eligible guild messages."""
     if message.guild is None or message.author.bot or not isinstance(message.author, discord.Member):
         return
     cfg = await get_config(message.guild.id)
-    if not cfg[\"enabled\"]:
+    if not cfg["enabled"]:
         return
-    amount = random.randint(int(cfg[\"xp_min\"]), int(cfg[\"xp_max\"]))
-    result = await add_message_xp(message.guild.id, message.author.id, amount, int(cfg[\"cooldown\"]))
+    amount = random.randint(int(cfg["xp_min"]), int(cfg["xp_max"]))
+    result = await add_message_xp(message.guild.id, message.author.id, amount, int(cfg["cooldown"]))
     if result is None:
         return
     old_level, new_level, total_xp = result
@@ -170,28 +170,28 @@ async def handle_message(message):
     for role_id in await reward_roles(message.guild.id, new_level):
         role = message.guild.get_role(role_id)
         if role is None or role.is_default() or role.managed:
-            log.warning(\"Configured level reward role %s is missing/invalid in guild %s\", role_id, message.guild.id)
+            log.warning("Configured level reward role %s is missing/invalid in guild %s", role_id, message.guild.id)
             continue
         if role >= message.guild.me.top_role:
-            log.warning(\"Cannot grant level reward %s: it is above/equal to CUTIE role in guild %s\", role_id, message.guild.id)
+            log.warning("Cannot grant level reward %s: it is above/equal to CUTIE role in guild %s", role_id, message.guild.id)
             continue
         try:
             if role not in message.author.roles:
-                await message.author.add_roles(role, reason=f\"CUTIE level reward at level {new_level}\")
+                await message.author.add_roles(role, reason=f"CUTIE level reward at level {new_level}")
         except discord.HTTPException:
-            log.exception(\"Failed to grant level reward %s to member %s\", role_id, message.author.id)
-    if not cfg.get(\"announce_enabled\", 1):
+            log.exception("Failed to grant level reward %s to member %s", role_id, message.author.id)
+    if not cfg.get("announce_enabled", 1):
         return
-    target = message.guild.get_channel(cfg.get(\"level_channel_id\") or message.channel.id)
+    target = message.guild.get_channel(cfg.get("level_channel_id") or message.channel.id)
     if not isinstance(target, discord.TextChannel):
         target = message.channel
-    template = cfg.get(\"level_message\") or DEFAULT_LEVEL_MESSAGE
+    template = cfg.get("level_message") or DEFAULT_LEVEL_MESSAGE
     rank = rank_for_level(new_level)
     text = format_card(template, message.author, new_level, rank, total_xp)
     try:
         await target.send(text, allowed_mentions=discord.AllowedMentions(users=[message.author]))
     except discord.HTTPException:
-        log.exception(\"Failed to send level-up announcement in guild %s\", message.guild.id)
+        log.exception("Failed to send level-up announcement in guild %s", message.guild.id)
 
 
 def format_card(template, member, level, rank, xp):
@@ -435,12 +435,12 @@ class LevelCog(commands.Cog):
     @app_commands.checks.has_permissions(manage_guild=True)
     async def level_setup(self, i, banner: discord.Attachment = None):
         if banner is not None:
-            if banner.content_type not in {\"image/png\", \"image/jpeg\", \"image/webp\", \"image/gif\"} or banner.size > 8 * 1024 * 1024:
-                return await i.response.send_message(\"Banner upload must be PNG, JPG, WEBP or GIF and max 8 MB 💗\", ephemeral=True)
+            if banner.content_type not in {"image/png", "image/jpeg", "image/webp", "image/gif"} or banner.size > 8 * 1024 * 1024:
+                return await i.response.send_message("Banner upload must be PNG, JPG, WEBP or GIF and max 8 MB 💗", ephemeral=True)
             await save_config(i.guild_id, rank_banner_url=banner.url)
         cfg = await get_config(i.guild_id)
-        note = \"\\n\\nBanner uploaded and saved 🎨\" if banner else \"\\n\\nTo upload/change the card banner, run `/level setup` again and attach an image.\"
-        await i.response.send_message(embed=level_home_embed(cfg).add_field(name=\"Card Banner\", value=\"Uploaded\" if cfg.get(\"rank_banner_url\") else \"Not set\", inline=True), view=LevelHome(i.guild_id), ephemeral=True)
+        note = "\\n\\nBanner uploaded and saved 🎨" if banner else "\\n\\nTo upload/change the card banner, run `/level setup` again and attach an image."
+        await i.response.send_message(embed=level_home_embed(cfg).add_field(name="Card Banner", value="Uploaded" if cfg.get("rank_banner_url") else "Not set", inline=True), view=LevelHome(i.guild_id), ephemeral=True)
     @level_group.command(name="studio", description="Open Level Studio")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)

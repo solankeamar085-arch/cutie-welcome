@@ -19,6 +19,17 @@ DEFAULT_RANK_TITLE = "{user} • Ranked Profile"
 DEFAULT_RANK_MESSAGE = "Level **{level}**  •  Rank **{rank}**  •  XP **{xp}**"
 DEFAULT_RANK_FOOTER = "CUTIE • Level & Ranked"
 
+RANK_EMBLEMS = {
+    "Unranked": "🌱", "Bronze": "🌼", "Silver": "🕊️",
+    "Gold": "🦋", "Platinum": "🦚", "Diamond": "🦅",
+    "Master": "🐺", "Grandmaster": "🦁",
+}
+
+
+def rank_emblem(rank: str) -> str:
+    """Return the decorative nature emblem for a ranked tier."""
+    return RANK_EMBLEMS.get(rank, "🌿")
+
 
 def xp_needed(level: int) -> int:
     """XP needed to advance from this level to the next."""
@@ -226,7 +237,7 @@ def level_embed(member, xp, cfg):
                           description=format_card(cfg["rank_message"], member, level, rank, xp),
                           color=ACCENT)
     embed.add_field(name="📊 Level Progress", value=f"**{progress:,} / {needed:,} XP**\n{level} → {level + 1}", inline=False)
-    embed.add_field(name="🏆 Ranked Tier", value=f"**{rank}**", inline=True)
+    embed.add_field(name="🌸 Ranked Tier", value=f"**{rank_emblem(rank)} {rank}**", inline=True)
     embed.set_thumbnail(url=member.display_avatar.url)
     if cfg.get("rank_banner_url"):
         embed.set_image(url=cfg["rank_banner_url"])
@@ -461,7 +472,7 @@ async def leaderboard_embed(guild, cfg):
         member = guild.get_member(int(row[0]))
         name = member.display_name if member else f"Member {row[0]}"
         lvl = level_from_xp(int(row[1]))[0]
-        lines.append(f"**{n}.** {name} — Level **{lvl}** · {int(row[1]):,} XP")
+        lines.append(f"**{n}.** {name} — {rank_emblem(rank_for_level(lvl))} **{rank_for_level(lvl)}** · Level **{lvl}** · {int(row[1]):,} XP")
     embed = discord.Embed(title=cfg.get("leaderboard_title") or "🏆 Level Leaderboard",
                           description=(cfg.get("leaderboard_description") or "Top members by total XP") +
                           ("\n\n" + "\n".join(lines) if lines else "\n\nNo level data yet."),

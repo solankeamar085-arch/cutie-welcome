@@ -119,6 +119,24 @@ class TicketApplyTests(unittest.TestCase):
         self.assertEqual(ticket_apply.config(202)["ticket_title"], "Guild B ticket")
         self.assertEqual(ticket_apply.config(202)["ticket_staff_role"], 777)
 
+    def test_ticket_footer_config_is_saved_and_migrated(self):
+        ticket_apply.save(303, ticket_footer="Support team • Open daily")
+        self.assertEqual(ticket_apply.config(303)["ticket_footer"], "Support team • Open daily")
+        with ticket_apply.connect() as con:
+            columns = {row["name"] for row in con.execute("PRAGMA table_info(cutie_ta_config)")}
+        self.assertIn("ticket_footer", columns)
+
+    def test_ticket_studio_contains_setup_controls(self):
+        studio = ticket_apply.TicketStudio(303)
+        labels = {item.label for item in studio.children if hasattr(item, "label")}
+        self.assertIn("Ticket Staff Role", labels)
+        self.assertIn("Report Staff Roles", labels)
+        self.assertIn("Edit Panel Text", labels)
+        self.assertIn("Ticket Logs", labels)
+        self.assertIn("Publish Ticket Panel", labels)
+        self.assertIn("Ticket public panel channel", labels)
+        self.assertIn("Transcript log channel", labels)
+
     def test_ticket_close_state_is_recovered_after_restart(self):
         with ticket_apply.connect() as con:
             con.execute(

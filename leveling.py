@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import random
+import sqlite3
 import time
 from pathlib import Path
 
@@ -384,7 +385,14 @@ class RewardLevelModal(discord.ui.Modal, title="🎁 Configure Level Reward"):
                 return await i.response.send_message("CUTIE needs Manage Roles and its bot role must be above the reward role. Please check the role ID/level 💗", ephemeral=True)
         except ValueError:
             return await i.response.send_message("Enter a level from 1–500 and a valid role ID from this server 💗", ephemeral=True)
-        await set_reward(self.guild_id, level, role_id)
+        try:
+            await set_reward(self.guild_id, level, role_id)
+        except sqlite3.IntegrityError:
+            return await i.response.send_message(
+                f"{role.mention} is already assigned as a reward at another level. "
+                "Each reward role can be configured for only one level; remove or change the existing reward first 💗",
+                ephemeral=True,
+            )
         await i.response.send_message(f"Reward saved: {role.mention} at Level {level} 🎁", ephemeral=True)
 
 

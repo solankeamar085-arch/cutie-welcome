@@ -21,7 +21,7 @@ QUESTIONS = ["Why would you like to join our team?", "What experience do you hav
 def valid_image_bytes(extension, data):
     """Check real image signatures, not only the user-supplied filename."""
     if extension in {".jpg", ".jpeg"}:
-        return data.startswith(b"\xff\xd8\\xff")
+        return data.startswith(b"\xff\xd8\xff")
     if extension == ".png":
         return data.startswith(b"\x89PNG\r\n\x1a\n")
     if extension == ".gif":

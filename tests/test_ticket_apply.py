@@ -1,4 +1,5 @@
 import asyncio
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -42,7 +43,7 @@ class TicketApplyTests(unittest.TestCase):
             con.execute(
                 "INSERT INTO cutie_tickets(guild_id,channel_id,opener_id,created_at) VALUES(1,10,20,'now')"
             )
-            with self.assertRaises(Exception):
+            with self.assertRaises(sqlite3.IntegrityError):
                 con.execute(
                     "INSERT INTO cutie_tickets(guild_id,channel_id,opener_id,created_at) VALUES(1,11,20,'now')"
                 )
@@ -59,7 +60,7 @@ class TicketApplyTests(unittest.TestCase):
             con.execute(
                 "INSERT INTO cutie_applications(guild_id,applicant_id,review_channel_id,review_message_id,created_at) VALUES(1,20,30,40,'now')"
             )
-            with self.assertRaises(Exception):
+            with self.assertRaises(sqlite3.IntegrityError):
                 con.execute(
                     "INSERT INTO cutie_applications(guild_id,applicant_id,review_channel_id,review_message_id,created_at) VALUES(1,20,30,41,'now')"
                 )

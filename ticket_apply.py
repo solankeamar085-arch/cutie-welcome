@@ -306,10 +306,18 @@ class TicketOpenView(discord.ui.View):
     @discord.ui.button(label="Create Ticket",emoji="🎫",style=discord.ButtonStyle.success,custom_id="cutie:ticket:create")
     async def create_ticket(self,i,b):
         cfg=config(i.guild_id)
-        if not cfg.get("ticket_staff_role"):
+        staff_role=i.guild.get_role(cfg.get("ticket_staff_role")) if cfg.get("ticket_staff_role") else None
+        if not staff_role:
             return await i.response.send_message("Ticket support staff role isn't configured yet. Please contact a server admin 🌷", ephemeral=True)
         if not i.guild.me or not i.guild.me.guild_permissions.manage_channels:
             return await i.response.send_message("CUTIE needs Manage Channels permission to create private tickets 💗", ephemeral=True)
+        cat=i.guild.get_channel(cfg.get("ticket_category")) if cfg.get("ticket_category") else None
+        if cfg.get("ticket_category") and not isinstance(cat,discord.CategoryChannel):
+            return await i.response.send_message("The saved ticket category no longer exists. Ask an admin to select it again in Ticket Studio 🌷",ephemeral=True)
+        if isinstance(cat,discord.CategoryChannel):
+            cat_perms=cat.permissions_for(i.guild.me)
+            if not cat_perms.view_channel or not cat_perms.manage_channels:
+                return await i.response.send_message("CUTIE needs View Channel and Manage Channels access in the selected ticket category 💗",ephemeral=True)
         with connect() as con:
             row=con.execute("SELECT channel_id FROM cutie_tickets WHERE guild_id=? AND opener_id=? AND status='open'",(i.guild_id,i.user.id)).fetchone()
         if row:
@@ -318,7 +326,6 @@ class TicketOpenView(discord.ui.View):
             with connect() as con:
                 con.execute("UPDATE cutie_tickets SET status='closed' WHERE guild_id=? AND channel_id=?",(i.guild_id,row["channel_id"]))
                 con.commit()
-        cat=i.guild.get_channel(cfg.get("ticket_category")) if cfg.get("ticket_category") else None
         overwrites={i.guild.default_role:discord.PermissionOverwrite(view_channel=False),
                     i.user:discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)}
         if i.guild.me: overwrites[i.guild.me]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True,manage_channels=True)

@@ -36,7 +36,8 @@ def setup_embed(guild: discord.Guild, settings: dict) -> discord.Embed:
     return embed
 
 
-class WelcomeMessageModal(discord.ui.Modal, title="Customize welcome card text"):
+class WelcomeMessageModal(discord.ui.Modal, title="Customize welcome card"):
+    title_text = discord.ui.TextInput(label="Card title", max_length=256, placeholder="A new star just joined! ✨")
     message = discord.ui.TextInput(
         label="Welcome message",
         style=discord.TextStyle.paragraph,
@@ -50,6 +51,7 @@ class WelcomeMessageModal(discord.ui.Modal, title="Customize welcome card text")
     def __init__(self, guild_id: int, current: dict):
         super().__init__()
         self.guild_id = guild_id
+        self.title_text.default = current.get("title", "A new star just joined! ✨")
         self.message.default = current["message"]
         self.footer.default = current["footer"] or ""
 

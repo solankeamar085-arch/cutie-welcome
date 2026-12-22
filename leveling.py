@@ -347,31 +347,34 @@ class LevelHome(discord.ui.View):
         await i.response.edit_message(embed=level_home_embed(await get_config(self.guild_id)), view=self)
 
 
+level_group = app_commands.Group(name="level", description="CUTIE Level & Ranked commands")
+
+
 class LevelCog(commands.Cog):
     def __init__(self, bot): self.bot = bot
-    @app_commands.command(name="setup", description="Open Level & Ranked Control Panel")
+    @level_group.command(name="setup", description="Open Level & Ranked Control Panel")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)
     async def level_setup(self, i):
         await i.response.send_message(embed=level_home_embed(await get_config(i.guild_id)), view=LevelHome(i.guild_id), ephemeral=True)
-    @app_commands.command(name="studio", description="Open Level Studio")
+    @level_group.command(name="studio", description="Open Level Studio")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)
     async def level_studio(self, i):
         cfg = await get_config(i.guild_id)
-        await i.response.send_message(embed=panel_embed("Level Studio", f"System: **{'ON' if cfg['enabled'] else 'OFF'}**\nManage XP settings, announcements, rewards and ranked card."), view=LevelStudio(i.guild_id), ephemeral=True)
-    @app_commands.command(name="ranked", description="Open Ranked Studio")
+        await i.response.send_message(embed=panel_embed("Level Studio", f"System: **{'ON' if cfg['enabled'] else 'OFF'}**\\nManage XP settings, announcements, rewards and ranked card."), view=LevelStudio(i.guild_id), ephemeral=True)
+    @level_group.command(name="ranked", description="Open Ranked Studio")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)
     async def ranked_studio(self, i):
         await i.response.send_message(embed=panel_embed("Ranked Studio", "Configure and preview ranked cards."), view=RankedStudio(i.guild_id), ephemeral=True)
-    @app_commands.command(name="rank", description="Show your or another member's CUTIE rank card")
+    @level_group.command(name="rank", description="Show your or another member's CUTIE rank card")
     @app_commands.guild_only()
     async def rank(self, i, member: discord.Member = None):
         member = member or i.user
         cfg = await get_config(i.guild_id); xp = await get_member_xp(i.guild_id, member.id)
         await i.response.send_message(embed=level_embed(member, xp, cfg))
-    @app_commands.command(name="leaderboard", description="Show the top 10 CUTIE level members")
+    @level_group.command(name="leaderboard", description="Show the top 10 CUTIE level members")
     @app_commands.guild_only()
     async def leaderboard(self, i):
         rows = await get_top(i.guild_id, 10)
@@ -382,50 +385,10 @@ class LevelCog(commands.Cog):
             name = member.display_name if member else f"Member {row[0]}"
             lvl = level_from_xp(int(row[1]))[0]
             lines.append(f"**{n}.** {name} — Level **{lvl}** · {int(row[1]):,} XP")
-        embed = panel_embed("🏆 Level Leaderboard", "\n".join(lines))
-        await i.response.send_message(embed=embed)
-
-
-async def handle_message(message):
-    if message.guild is None or message.author.bot:
-        return
-    cfg = await get_config(message.guild.id)
-    if not cfg["enabled"]:
-        return
-    import random
-    result = await add_message_xp(message.guild.id, message.author.id,
-                                  random.randint(int(cfg["xp_min"]), int(cfg["xp_max"])),
-                                  int(cfg["cooldown"]))
-    if not result:
-        return
-    old_level, new_level, total_xp = result
-    if new_level <= old_level:
-        return
-    member = message.author
-    # Award every configured reward at or below the member's new level.
-    me = message.guild.me
-    if me and me.guild_permissions.manage_roles:
-        for role_id in await reward_roles(message.guild.id, new_level):
-            role = message.guild.get_role(role_id)
-            if role and not role.is_default() and not role.managed and role < me.top_role and role not in member.roles:
-                try:
-                    await member.add_roles(role, reason=f"CUTIE level reward: reached level {new_level}")
-                except discord.Forbidden:
-                    log.warning("Could not award level role: guild=%s member=%s role=%s", message.guild.id, member.id, role.id)
-                except discord.HTTPException:
-                    log.exception("Discord API failed awarding level role")
-    if not cfg["announce_enabled"]:
-        return
-    channel = message.guild.get_channel(cfg["level_channel_id"]) if cfg["level_channel_id"] else message.channel
-    if not isinstance(channel, discord.TextChannel):
-        return
-    text = cfg["level_message"].replace("{user}", member.mention).replace("{level}", str(new_level)).replace("{rank}", rank_for_level(new_level))
-    try:
-        await channel.send(text, allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False))
-    except discord.HTTPException:
-        log.exception("Level-up announcement failed: guild=%s", message.guild.id)
+        await i.response.send_message(embed=panel_embed("🏆 Level Leaderboard", "\\n".join(lines)))
 
 
 async def setup(bot):
     await init_db()
     await bot.add_cog(LevelCog(bot))
+    bot.tree.add_command(level_group)

@@ -322,8 +322,21 @@ class TicketOpenView(discord.ui.View):
         try:
             ch=await i.guild.create_text_channel("ticket-"+i.user.name.lower().replace(" ","-")[:18],
                 category=cat if isinstance(cat,discord.CategoryChannel) else None,overwrites=overwrites,reason="CUTIE support ticket")
-            with connect() as con:
-                con.execute("INSERT INTO cutie_tickets(guild_id,channel_id,opener_id,created_at) VALUES(?,?,?,?)",(i.guild_id,ch.id,i.user.id,datetime.now(timezone.utc).isoformat())); con.commit()
+            try:
+                with connect() as con:
+                    con.execute("INSERT INTO cutie_tickets(guild_id,channel_id,opener_id,created_at) VALUES(?,?,?,?)",(i.guild_id,ch.id,i.user.id,datetime.now(timezone.utc).isoformat()))
+                    con.commit()
+            except sqlite3.IntegrityError:
+                # Another click may have created a ticket after our initial lookup.
+                try:
+                    await ch.delete(reason="CUTIE duplicate ticket cleanup")
+                except discord.HTTPException:
+                    log.exception("Could not clean up duplicate ticket channel")
+                with connect() as con:
+                    row=con.execute("SELECT channel_id FROM cutie_tickets WHERE guild_id=? AND opener_id=? AND status='open'",(i.guild_id,i.user.id)).fetchone()
+                existing=i.guild.get_channel(row["channel_id"]) if row else None
+                await i.followup.send(f"You already have an open ticket: {existing.mention} 💗" if existing else "A ticket was already created. Please check your ticket list 💗",ephemeral=True)
+                return
             await ch.send(embed=embed("🎫 Support Ticket",f"Hi {i.user.mention}! Describe your issue here and our staff will help.\n\n"
                 f"Support role: {sr.mention if sr else 'Not configured'}\nUse Claim or Close & Transcript below.",color=PURPLE),
                 view=TicketControls(),allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
@@ -427,7 +440,10 @@ class ReviewView(discord.ui.View):
         with connect() as con:
             row=con.execute("SELECT * FROM cutie_applications WHERE guild_id=? AND review_message_id=?",(i.guild_id,i.message.id)).fetchone()
             if not row or row["status"]!="pending":return await i.response.send_message("Already reviewed 🌷",ephemeral=True)
-            con.execute("UPDATE cutie_applications SET status=? WHERE application_id=?",(status,row["application_id"])); con.commit()
+            changed=con.execute("UPDATE cutie_applications SET status=? WHERE application_id=? AND status='pending'",(status,row["application_id"])).rowcount
+            con.commit()
+        if not changed:
+            return await i.response.send_message("This application was already reviewed 🌷",ephemeral=True)
         e=i.message.embeds[0] if i.message.embeds else embed("Application","Reviewed")
         e.color=discord.Color(0xA8DDB8 if status=="accepted" else 0xF0A4A4); e.add_field(name="Status",value=f"{status.title()} by {i.user.mention}",inline=False)
         await i.response.edit_message(embed=e,view=None)

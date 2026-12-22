@@ -327,7 +327,7 @@ class ApplyStudio(Studio):
             return await i.response.send_message("CUTIE also needs Attach Files to publish the saved thumbnail 💗",ephemeral=True)
         panel_embed, panel_file = panel_embed_and_file(cfg["apply_title"], cfg["apply_description"], None if env_banner else cfg.get("apply_thumbnail"), PURPLE)
         if env_banner:
-            panel_embed.set_thumbnail(url=env_banner)
+            panel_embed.set_image(url=env_banner)
         panel_embed.set_footer(text="CUTIE Team Applications • Staff will review your submission")
         try:
             # Publish one compact embed: thumbnail beside the panel text, with button below.

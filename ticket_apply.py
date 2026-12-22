@@ -475,7 +475,13 @@ class RoleSaveSelect(discord.ui.RoleSelect):
         if role.id == i.guild.default_role.id:
             return await i.response.send_message("The @everyone role can't be used here because it would make private tickets visible to all members. Choose a staff or manager role 💗",ephemeral=True)
         save(self.view.gid,**{self.key:role.id})
-        await i.response.send_message(f"Saved role: {role.mention} 💗",ephemeral=True)
+        # Verify the value was persisted for the exact guild this studio belongs to.
+        saved=config(self.view.gid).get(self.key)
+        if saved != role.id:
+            log.error("Role selection persistence mismatch: guild_id=%s setting=%s selected_role=%s saved=%s",
+                      self.view.gid,self.key,role.id,saved)
+            return await i.response.send_message("Role selection couldn't be verified in this server's settings. Please retry; if it happens again, check the bot's database path and logs 💗",ephemeral=True)
+        await i.response.send_message(f"Saved role: {role.mention} for this server 💗",ephemeral=True)
 
 
 class ChannelSaveSelect(discord.ui.ChannelSelect):
@@ -625,8 +631,13 @@ class TicketOpenView(discord.ui.View):
         if not i.guild or not i.guild.me or not i.guild.me.guild_permissions.manage_channels:
             return await i.response.send_message("CUTIE needs Manage Channels permission to create a private report channel 💗",ephemeral=True)
         cfg=config(i.guild_id)
-        if not cfg.get("report_staff_role"):
-            return await i.response.send_message("Report Staff role isn't configured yet. Please contact a server admin 🌷",ephemeral=True)
+        staff_role_id=cfg.get("report_staff_role")
+        if not staff_role_id:
+            log.warning("Report Member clicked with no Report Staff role saved: guild_id=%s",i.guild_id)
+            return await i.response.send_message("Report Staff role is missing from this server's saved settings. Admin: open /ticket setup → Ticket Studio → Report Staff Roles, select the role again, wait for the 'saved for this server' confirmation, then press Refresh. If it still fails, restart/redeploy CUTIE so it uses the same persistent database 💗",ephemeral=True)
+        if not i.guild.get_role(staff_role_id):
+            log.warning("Saved Report Staff role no longer exists in guild: guild_id=%s role_id=%s",i.guild_id,staff_role_id)
+            return await i.response.send_message("The saved Report Staff role ID isn't present in this server anymore (the role may have been deleted or changed servers). Admin: select the current staff role again in /ticket setup → Ticket Studio → Report Staff Roles 💗",ephemeral=True)
         await i.response.send_message("Select the member you want to report. They will not be given access to the report channel.",view=ReportTargetView(),ephemeral=True)
 
 

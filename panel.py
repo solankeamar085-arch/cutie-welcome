@@ -35,10 +35,12 @@ async def send_success(interaction, title, description, color=0xECA9D2, theme="�
         embed=cute_loading("Saving your cute changes…",color,theme),
         ephemeral=True,
     )
-    await asyncio.sleep(0.45)
+    await asyncio.sleep(0.35)
     await interaction.edit_original_response(
-        embed=cute_success(title,description,color,theme)
+        embed=cute_loading("✨ Almost ready…",color,"🌸  →  💫  →  🎀")
     )
+    await asyncio.sleep(0.35)
+    await interaction.edit_original_response(embed=cute_success(title,description,color,theme))
 
 
 async def send_followup_success(interaction, title, description, color=0xECA9D2, theme="✨  ♡  ✦  ♡  ✨"):
@@ -47,7 +49,9 @@ async def send_followup_success(interaction, title, description, color=0xECA9D2,
         ephemeral=True,
         wait=True,
     )
-    await asyncio.sleep(0.45)
+    await asyncio.sleep(0.35)
+    await msg.edit(embed=cute_loading("✨ Almost ready…",color,"🌸  →  💫  →  🎀"))
+    await asyncio.sleep(0.35)
     await msg.edit(embed=cute_success(title,description,color,theme))
 
 

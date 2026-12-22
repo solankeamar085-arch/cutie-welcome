@@ -44,6 +44,21 @@ class TicketApplyTests(unittest.TestCase):
         self.assertFalse(ticket_apply.valid_image_bytes(".png", b"GIF89a fake png"))
         self.assertFalse(ticket_apply.valid_image_bytes(".exe", b"MZ"))
 
+    def test_database_migrates_sequential_numbers_per_guild(self):
+        with ticket_apply.connect() as con:
+            con.execute("INSERT INTO cutie_tickets(guild_id,channel_id,opener_id,created_at) VALUES(10,100,1,'old')")
+            con.execute("INSERT INTO cutie_tickets(guild_id,channel_id,opener_id,created_at) VALUES(10,101,2,'old')")
+            con.execute("INSERT INTO cutie_tickets(guild_id,channel_id,opener_id,created_at) VALUES(20,200,1,'old')")
+            con.execute("INSERT INTO cutie_applications(guild_id,applicant_id,review_channel_id,review_message_id,created_at) VALUES(10,1,30,40,'old')")
+            con.execute("INSERT INTO cutie_applications(guild_id,applicant_id,review_channel_id,review_message_id,created_at) VALUES(10,2,30,41,'old')")
+            con.execute("INSERT INTO cutie_applications(guild_id,applicant_id,review_channel_id,review_message_id,created_at) VALUES(20,1,30,42,'old')")
+        asyncio.run(ticket_apply.init_db())
+        with ticket_apply.connect() as con:
+            tickets = con.execute("SELECT guild_id,ticket_number FROM cutie_tickets ORDER BY guild_id,channel_id").fetchall()
+            applications = con.execute("SELECT guild_id,application_number FROM cutie_applications ORDER BY guild_id,review_message_id").fetchall()
+        self.assertEqual([(r["guild_id"],r["ticket_number"]) for r in tickets], [(10,1),(10,2),(20,1)])
+        self.assertEqual([(r["guild_id"],r["application_number"]) for r in applications], [(10,1),(10,2),(20,1)])
+
     def test_database_enforces_one_open_ticket_per_member_and_guild(self):
         with ticket_apply.connect() as con:
             con.execute(

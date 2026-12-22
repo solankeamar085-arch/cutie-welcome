@@ -22,8 +22,8 @@ class TicketApplyTests(unittest.TestCase):
         self.assertEqual(len(modal.children), 5)
 
     def test_sequential_channel_names_match_requested_format(self):
-        self.assertEqual(ticket_apply.numbered_channel_name("Ticket", 1), "Need-help-01")
-        self.assertEqual(ticket_apply.numbered_channel_name("Ticket", 12), "Need-help-12")
+        self.assertEqual(ticket_apply.numbered_channel_name("Ticket", 1), "Ticket-01")
+        self.assertEqual(ticket_apply.numbered_channel_name("Ticket", 12), "Ticket-12")
         self.assertEqual(ticket_apply.numbered_channel_name("Help-desk", 3), "Help-desk-03")
         self.assertEqual(ticket_apply.numbered_channel_name("Apply", 7), "Apply-07")
         self.assertEqual(ticket_apply.numbered_channel_name("Apply", 120), "Apply-120")

@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# CUTIE local settings and uploaded images
+data/
+*.sqlite3

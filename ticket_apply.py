@@ -159,7 +159,7 @@ def staff(i, role_id):
 def embed(title, description, image=None, color=PINK):
     e = discord.Embed(title=title[:256], description=description[:4000], color=discord.Color(color))
     if image:
-        e.set_thumbnail(url=image)
+        e.set_image(url=image)
     e.set_footer(text="CUTIE • Cozy community tools ♡")
     return e
 
@@ -288,7 +288,7 @@ class TicketStudio(Studio):
             return await i.response.send_message("CUTIE also needs Attach Files to publish the saved thumbnail 💗",ephemeral=True)
         panel_embed, panel_file = panel_embed_and_file(cfg["ticket_title"], cfg["ticket_description"], None if env_banner else cfg.get("ticket_thumbnail"))
         if env_banner:
-            panel_embed.set_thumbnail(url=env_banner)
+            panel_embed.set_image(url=env_banner)
         panel_embed.set_footer(text="CUTIE Support • Private tickets • Staff will assist you")
         try:
             # Publish one compact embed: thumbnail beside the panel text, with button below.
@@ -558,7 +558,7 @@ class ReportReasonModal(discord.ui.Modal):
         if not i.guild.me or not i.guild.me.guild_permissions.manage_channels:
             return await i.response.send_message("CUTIE needs Manage Channels permission 💗",ephemeral=True)
         await i.response.defer(ephemeral=True,thinking=True)
-        overwrites={i.guild.default_role:discord.PermissionOverwrite(view_channel=False),i.user:discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True),i.guild.me:discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True,manage_channels=True),staff_role:discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)}
+        overwrites={i.guild.default_role:discord.PermissionOverwrite(view_channel=False),i.guild.me:discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True,manage_channels=True),staff_role:discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)}
         if manager_role: overwrites[manager_role]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
         ch=None
         try:
@@ -572,7 +572,7 @@ class ReportReasonModal(discord.ui.Modal):
             target=i.guild.get_member(self.target_id)
             e=embed("🚨 Member Report",f"**Report #{number:02d}**\nReporter: {i.user.mention} (`{i.user.id}`)\nReported member: {target.mention if target else f'<@{self.target_id}>'} (`{self.target_id}`)\n\n**Reason / details**\n{self.reason.value.strip()}",color=0xF08A8A)
             await ch.send(embed=e,allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
-            await i.followup.send(f"Report submitted privately. Staff will review it in {ch.mention} 🚨",ephemeral=True)
+            await i.followup.send("Report submitted privately. The report channel is visible only to report staff, report managers, and server admins. Staff will review it 🚨",ephemeral=True)
         except (discord.HTTPException,sqlite3.Error):
             log.exception("Member report creation failed")
             if ch:

@@ -223,7 +223,12 @@ class TicketStudio(Studio):
             return await i.response.send_message("CUTIE also needs Attach Files to publish the saved thumbnail 💗",ephemeral=True)
         panel_embed, panel_file = panel_embed_and_file(cfg["ticket_title"], cfg["ticket_description"], cfg.get("ticket_thumbnail"))
         panel_embed.set_footer(text="CUTIE Support • Private tickets • Staff will assist you")
-        try: await ch.send(embed=panel_embed, file=panel_file, view=TicketOpenView())
+        try:
+            # Discord embeds place images after descriptions; send the banner first, then the text panel.
+            if panel_file:
+                panel_embed.set_image(url=None)
+                await ch.send(file=panel_file)
+            await ch.send(embed=panel_embed, view=TicketOpenView())
         except discord.HTTPException:
             log.exception("Ticket panel publish failed"); return await i.response.send_message("Publish failed. Check bot channel permissions and host logs 💗",ephemeral=True)
         await i.response.send_message(f"Ticket panel published in {ch.mention} 🎫",ephemeral=True)

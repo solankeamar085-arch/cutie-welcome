@@ -37,7 +37,12 @@ async def init_role_db():
         db.execute("""CREATE TABLE IF NOT EXISTS role_panels (
             panel_id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL,
             panel_type TEXT NOT NULL, channel_id INTEGER NOT NULL, message_id INTEGER NOT NULL,
-            title TEXT NOT NULL, description TEXT NOT NULL, created_by INTEGER NOT NULL)""")
+            title TEXT NOT NULL, description TEXT NOT NULL, created_by INTEGER NOT NULL,
+            exclusive_roles INTEGER NOT NULL DEFAULT 1)""")
+        # Safe migration for existing CUTIE databases created before this setting.
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(role_panels)").fetchall()}
+        if "exclusive_roles" not in columns:
+            db.execute("ALTER TABLE role_panels ADD COLUMN exclusive_roles INTEGER NOT NULL DEFAULT 1")
         db.execute("""CREATE TABLE IF NOT EXISTS role_panel_items (
             item_id INTEGER PRIMARY KEY AUTOINCREMENT, panel_id INTEGER NOT NULL,
             role_id INTEGER NOT NULL, emoji TEXT NOT NULL DEFAULT '🎀', label TEXT NOT NULL,
@@ -133,13 +138,28 @@ class PanelManagerSelect(discord.ui.Select):
         if row is None:
             return await i.response.send_message("That panel was not found. Refresh the manager and try again 🌷", ephemeral=True)
         desc = f"**Type:** {row['panel_type'].title()}\n**Channel:** <#{row['channel_id']}>\n**Message ID:** `{row['message_id']}`\n**Roles:** " + (", ".join(f"{x['emoji']} <@&{x['role_id']}>" for x in items) or "None")
-        await i.response.send_message(embed=role_embed(f"🗂️ Panel #{panel_id}", desc), view=DeletePanelView(panel_id, i.guild_id, row["channel_id"], row["message_id"]), ephemeral=True)
+        desc += f"\n**Exclusive roles:** {'ON — one role per panel' if row['exclusive_roles'] else 'OFF — multiple roles allowed'}"
+        await i.response.send_message(embed=role_embed(f"🗂️ Panel #{panel_id}", desc),
+            view=DeletePanelView(panel_id, i.guild_id, row["channel_id"], row["message_id"], bool(row["exclusive_roles"])), ephemeral=True)
 
 
 class DeletePanelView(discord.ui.View):
-    def __init__(self, panel_id, guild_id, channel_id, message_id):
+    def __init__(self, panel_id, guild_id, channel_id, message_id, exclusive_roles=True):
         super().__init__(timeout=180)
         self.panel_id, self.guild_id, self.channel_id, self.message_id = panel_id, guild_id, channel_id, message_id
+        self.exclusive_roles = bool(exclusive_roles)
+
+    @discord.ui.button(label="Toggle Exclusive Roles", emoji="🔀", style=discord.ButtonStyle.primary, row=0)
+    async def toggle_exclusive(self, i, b):
+        if i.guild_id != self.guild_id or not has_role_react_access(i):
+            return await i.response.send_message("Role React Manager role or Manage Server permission is needed 💗", ephemeral=True)
+        self.exclusive_roles = not self.exclusive_roles
+        with db_session() as db:
+            db.execute("UPDATE role_panels SET exclusive_roles=? WHERE panel_id=? AND guild_id=?",
+                (int(self.exclusive_roles), self.panel_id, self.guild_id))
+        state = "ON — members can hold only one role from this panel" if self.exclusive_roles else "OFF — members can hold multiple roles from this panel"
+        embed = role_embed(f"🗂️ Panel #{self.panel_id}", f"**Exclusive roles:** {state}\n\nSetting saved automatically 💗")
+        await i.response.edit_message(embed=embed, view=self)
     @discord.ui.button(label="Delete Panel", emoji="🗑️", style=discord.ButtonStyle.danger)
     async def delete(self, i, b):
         if i.guild_id != self.guild_id or not has_role_react_access(i):
@@ -385,12 +405,16 @@ class ButtonRole(discord.ui.Button):
                 await i.user.remove_roles(role, reason="CUTIE button role toggle")
                 text = f"Role removed: {role.mention} 🌷"
             else:
-                old_roles = [i.guild.get_role(rid) for rid in self.panel_role_ids]
+                with db_session() as db:
+                    panel = db.execute("SELECT exclusive_roles FROM role_panels WHERE guild_id=? AND message_id=?",
+                        (i.guild_id, i.message.id if i.message else 0)).fetchone()
+                exclusive = bool(panel["exclusive_roles"]) if panel else True
+                old_roles = [i.guild.get_role(rid) for rid in self.panel_role_ids] if exclusive else []
                 old_roles = [r for r in old_roles if r and r in i.user.roles and not r.managed and r < me.top_role]
                 if old_roles:
                     await i.user.remove_roles(*old_roles, reason="CUTIE exclusive role panel: replace previous choice")
                 await i.user.add_roles(role, reason="CUTIE button role toggle")
-                text = f"Role added: {role.mention} 🎀\\nPrevious role from this panel removed automatically." if old_roles else f"Role added: {role.mention} 🎀"
+                text = f"Role added: {role.mention} 🎀\nPrevious role from this panel removed automatically." if old_roles else f"Role added: {role.mention} 🎀"
             await i.response.send_message(text, ephemeral=True)
         except discord.Forbidden:
             await i.response.send_message("I don't have permission to manage that role. Check my Manage Roles permission and role position 💗", ephemeral=True)
@@ -418,6 +442,9 @@ async def handle_raw_reaction(bot, payload, adding):
             (payload.guild_id, payload.channel_id, payload.message_id, emoji)).fetchone()
         panel_roles = db.execute("SELECT role_id FROM reaction_role_map WHERE guild_id=? AND channel_id=? AND message_id=?",
             (payload.guild_id, payload.channel_id, payload.message_id)).fetchall()
+        panel = db.execute("SELECT exclusive_roles FROM role_panels WHERE guild_id=? AND channel_id=? AND message_id=?",
+            (payload.guild_id, payload.channel_id, payload.message_id)).fetchone()
+        exclusive = bool(panel["exclusive_roles"]) if panel else True
     if not row:
         return
     guild = bot.get_guild(payload.guild_id)
@@ -437,8 +464,8 @@ async def handle_raw_reaction(bot, payload, adding):
         return
     try:
         if adding:
-            # Single-choice within this reaction panel: clear previous selection first.
-            other_roles = [guild.get_role(x["role_id"]) for x in panel_roles if x["role_id"] != role.id]
+            # Clear previous choices only when this panel's saved setting is enabled.
+            other_roles = [guild.get_role(x["role_id"]) for x in panel_roles if x["role_id"] != role.id] if exclusive else []
             other_roles = [r for r in other_roles if r and r in member.roles and not r.managed and r < me.top_role]
             if other_roles:
                 await member.remove_roles(*other_roles, reason="CUTIE exclusive reaction panel: replace previous choice")

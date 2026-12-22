@@ -11,6 +11,7 @@ from config import DB_PATH
 log = logging.getLogger("cutie.roles")
 ACCENT = 0xECA9D2
 ROLE_DB = Path(DB_PATH)
+ROLE_EMOJIS = ["🌷", "🌸", "🎀", "💗", "✨", "🦋", "🌈", "🍓", "🍒", "🌻", "🐰", "💜", "🩵", "🩷", "⭐", "🍀", "🐬", "☁️", "🧸", "🪻", "🌙", "🫧", "🍑", "💎", "🪽"]
 
 
 def connect():
@@ -22,52 +23,30 @@ def connect():
 
 async def init_role_db():
     with connect() as db:
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS role_panels (
-                panel_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                guild_id INTEGER NOT NULL,
-                panel_type TEXT NOT NULL,
-                channel_id INTEGER NOT NULL,
-                message_id INTEGER NOT NULL,
-                title TEXT NOT NULL,
-                description TEXT NOT NULL,
-                created_by INTEGER NOT NULL
-            )
-        """)
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS role_panel_items (
-                item_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                panel_id INTEGER NOT NULL,
-                role_id INTEGER NOT NULL,
-                emoji TEXT NOT NULL DEFAULT '🎀',
-                label TEXT NOT NULL,
-                UNIQUE(panel_id, role_id)
-            )
-        """)
-        db.execute("""
-            CREATE TABLE IF NOT EXISTS reaction_role_map (
-                guild_id INTEGER NOT NULL,
-                channel_id INTEGER NOT NULL,
-                message_id INTEGER NOT NULL,
-                emoji TEXT NOT NULL,
-                role_id INTEGER NOT NULL,
-                PRIMARY KEY(channel_id, message_id, emoji)
-            )
-        """)
+        db.execute("""CREATE TABLE IF NOT EXISTS role_panels (
+            panel_id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL,
+            panel_type TEXT NOT NULL, channel_id INTEGER NOT NULL, message_id INTEGER NOT NULL,
+            title TEXT NOT NULL, description TEXT NOT NULL, created_by INTEGER NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS role_panel_items (
+            item_id INTEGER PRIMARY KEY AUTOINCREMENT, panel_id INTEGER NOT NULL,
+            role_id INTEGER NOT NULL, emoji TEXT NOT NULL DEFAULT '🎀', label TEXT NOT NULL,
+            UNIQUE(panel_id, role_id))""")
+        db.execute("""CREATE TABLE IF NOT EXISTS reaction_role_map (
+            guild_id INTEGER NOT NULL, channel_id INTEGER NOT NULL, message_id INTEGER NOT NULL,
+            emoji TEXT NOT NULL, role_id INTEGER NOT NULL,
+            PRIMARY KEY(channel_id, message_id, emoji))""")
 
 
 def role_embed(title="🎀 CUTIE • Role React Studio", description=None):
-    e = discord.Embed(
-        title=title,
-        description=description or "A sweet little space to create and manage server roles 🌸\nChoose a studio below and customize your role panels 💗",
-        color=discord.Color(ACCENT),
-    )
+    e = discord.Embed(title=title, description=description or
+        "A sweet little space to create and manage server roles 🌸\nChoose a studio below and customize your role panels 💗",
+        color=discord.Color(ACCENT))
     e.set_footer(text="Private admin controls • CUTIE ♡")
     return e
 
 
-def admin_check(interaction):
-    return interaction.guild_id is not None and interaction.user.guild_permissions.manage_guild
+def admin_check(i):
+    return i.guild_id is not None and i.user.guild_permissions.manage_guild
 
 
 class RoleReactHome(discord.ui.View):
@@ -83,17 +62,15 @@ class RoleReactHome(discord.ui.View):
 
     @discord.ui.button(label="Button Studio", emoji="🔘", style=discord.ButtonStyle.primary, row=0)
     async def button_studio(self, i, b):
-        await i.response.edit_message(
-            embed=role_embed("🎀 CUTIE • Button Studio", "Create role panels with clickable buttons, then publish them in a server channel 🌷"),
-            view=StudioPanel(self.guild_id, "button"),
-        )
+        await i.response.edit_message(embed=role_embed("🎀 CUTIE • Button Studio",
+            "Create role panels with clickable buttons, then publish them in a server channel 🌷"),
+            view=StudioPanel(self.guild_id, "button"))
 
     @discord.ui.button(label="React Studio", emoji="🌸", style=discord.ButtonStyle.secondary, row=0)
     async def react_studio(self, i, b):
-        await i.response.edit_message(
-            embed=role_embed("🌸 CUTIE • React Studio", "Create emoji reaction role panels. Members react to receive a role and remove their reaction to give it back 💗"),
-            view=StudioPanel(self.guild_id, "reaction"),
-        )
+        await i.response.edit_message(embed=role_embed("🌸 CUTIE • React Studio",
+            "Create emoji reaction role panels. Members react to receive a role and remove their reaction to give it back 💗"),
+            view=StudioPanel(self.guild_id, "reaction"))
 
     @discord.ui.button(label="Role Panel Manager", emoji="🗂️", style=discord.ButtonStyle.secondary, row=1)
     async def manager(self, i, b):
@@ -101,7 +78,7 @@ class RoleReactHome(discord.ui.View):
             rows = db.execute("SELECT panel_id,panel_type,title,channel_id,message_id FROM role_panels WHERE guild_id=? ORDER BY panel_id DESC LIMIT 20", (self.guild_id,)).fetchall()
         if not rows:
             return await i.response.send_message("No role panels yet 🌷 Create one in Button Studio or React Studio first.", ephemeral=True)
-        text = "\n".join(f"**#{r['panel_id']} • {r['title']}** — {r['panel_type'].title()} • <#{r['channel_id']}> • message `{r['message_id']}`" for r in rows)
+        text = "\n".join(f"**#{r['panel_id']} • {discord.utils.escape_markdown(r['title'])}** — {r['panel_type'].title()} • <#{r['channel_id']}> • message `{r['message_id']}`" for r in rows)
         await i.response.send_message(embed=role_embed("🗂️ CUTIE • Role Panel Manager", text), ephemeral=True)
 
     @discord.ui.button(label="Home", emoji="🏠", style=discord.ButtonStyle.secondary, row=4)
@@ -114,7 +91,6 @@ class StudioPanel(discord.ui.View):
         super().__init__(timeout=600)
         self.guild_id = guild_id
         self.panel_type = panel_type
-        self.add_item(RoleChannelSelect())
 
     async def interaction_check(self, i):
         if i.guild_id != self.guild_id or not admin_check(i):
@@ -122,7 +98,7 @@ class StudioPanel(discord.ui.View):
             return False
         return True
 
-    @discord.ui.button(label="Create Panel", emoji="✨", style=discord.ButtonStyle.success, row=1)
+    @discord.ui.button(label="Create Panel", emoji="✨", style=discord.ButtonStyle.success, row=0)
     async def create(self, i, b):
         await i.response.send_modal(RolePanelModal(self.guild_id, self.panel_type, i.user.id))
 
@@ -132,20 +108,8 @@ class StudioPanel(discord.ui.View):
 
     @discord.ui.button(label="Refresh", emoji="🔄", style=discord.ButtonStyle.secondary, row=4)
     async def refresh(self, i, b):
-        await i.response.edit_message(embed=role_embed(
-            "🎀 CUTIE • Button Studio" if self.panel_type == "button" else "🌸 CUTIE • React Studio",
-            "Panel refreshed. Choose Create Panel to make a new role panel 💗"
-        ), view=self)
-
-
-class RoleChannelSelect(discord.ui.ChannelSelect):
-    def __init__(self):
-        super().__init__(channel_types=[discord.ChannelType.text], placeholder="📍 Select publish channel", min_values=1, max_values=1)
-    async def callback(self, i):
-        if not admin_check(i):
-            return await i.response.send_message("Manage Server permission is needed 💗", ephemeral=True)
-        self.view.publish_channel_id = self.values[0].id
-        await i.response.send_message(f"Publish channel set to {self.values[0].mention} 🌷", ephemeral=True)
+        title = "🎀 CUTIE • Button Studio" if self.panel_type == "button" else "🌸 CUTIE • React Studio"
+        await i.response.edit_message(embed=role_embed(title, "Panel refreshed. Choose Create Panel to make a new role panel 💗"), view=self)
 
 
 class RolePanelModal(discord.ui.Modal):
@@ -153,7 +117,8 @@ class RolePanelModal(discord.ui.Modal):
         super().__init__(title="🎀 Create Button Role Panel" if panel_type == "button" else "🌸 Create Reaction Role Panel")
         self.guild_id, self.panel_type, self.user_id = guild_id, panel_type, user_id
         self.panel_title = discord.ui.TextInput(label="Panel title", max_length=100, default="Choose your roles 🎀")
-        self.description = discord.ui.TextInput(label="Panel description", style=discord.TextStyle.paragraph, max_length=900, required=False, default="Tap a button or react below to pick your roles 💗")
+        self.description = discord.ui.TextInput(label="Panel description", style=discord.TextStyle.paragraph,
+            max_length=900, required=False, default="Tap a button or react below to pick your roles 💗")
         self.add_item(self.panel_title)
         self.add_item(self.description)
 
@@ -161,9 +126,85 @@ class RolePanelModal(discord.ui.Modal):
         if i.guild_id != self.guild_id or i.user.id != self.user_id or not admin_check(i):
             return await i.response.send_message("This setup belongs to its creator and server. Manage Server permission is required 💗", ephemeral=True)
         await i.response.send_message(
-            embed=role_embed("🌷 Panel Draft Created", f"**{discord.utils.escape_markdown(self.panel_title.value)}**\n{discord.utils.escape_markdown(self.description.value)}\n\nNext: add role mappings and publish from the studio. This draft is not public yet 💗"),
-            ephemeral=True,
-        )
+            embed=role_embed("🌷 Panel Draft • Step 2",
+                f"**{discord.utils.escape_markdown(self.panel_title.value)}**\n{discord.utils.escape_markdown(self.description.value)}\n\n1. Select up to 25 roles below.\n2. Choose the channel to publish in.\n3. Press **Publish Panel** when ready.\n\nThis draft is private until published 💗"),
+            view=RolePanelBuilder(self.guild_id, self.panel_type, self.user_id, self.panel_title.value, self.description.value),
+            ephemeral=True)
+
+
+class RolePanelBuilder(discord.ui.View):
+    def __init__(self, guild_id, panel_type, user_id, title, description):
+        super().__init__(timeout=300)
+        self.guild_id, self.panel_type, self.user_id = guild_id, panel_type, user_id
+        self.title, self.description = title, description
+        self.roles = []
+        self.channel = None
+        self.add_item(RoleMultiSelect())
+        self.add_item(PublishChannelSelect())
+
+    async def interaction_check(self, i):
+        if i.guild_id != self.guild_id or i.user.id != self.user_id or not admin_check(i):
+            await i.response.send_message("This private draft belongs to its creator and server 💗", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Publish Panel", emoji="📣", style=discord.ButtonStyle.success, row=2)
+    async def publish(self, i, b):
+        if not self.roles:
+            return await i.response.send_message("Please select at least one role first 🌷", ephemeral=True)
+        if self.channel is None:
+            return await i.response.send_message("Please choose a publish channel first 📍", ephemeral=True)
+        guild = i.guild
+        if not isinstance(self.channel, discord.TextChannel):
+            return await i.response.send_message("Choose a text channel for the role panel 💗", ephemeral=True)
+        me = guild.me
+        valid = []
+        for role in self.roles:
+            if role.is_default() or role.managed or role >= me.top_role:
+                continue
+            valid.append(role)
+        if not valid:
+            return await i.response.send_message("None of the selected roles can be managed by CUTIE. Move CUTIE's bot role above them and try again 💗", ephemeral=True)
+        if not self.channel.permissions_for(me).send_messages or not self.channel.permissions_for(me).embed_links:
+            return await i.response.send_message("CUTIE needs Send Messages and Embed Links in the selected channel 💗", ephemeral=True)
+        items = [(r.id, r.name[:80], ROLE_EMOJIS[n]) for n, r in enumerate(valid)]
+        embed = discord.Embed(title=self.title, description=self.description or "Choose your roles below 💗", color=discord.Color(ACCENT))
+        embed.set_footer(text="Choose what feels like you • CUTIE 🎀")
+        try:
+            if self.panel_type == "button":
+                msg = await self.channel.send(embed=embed, view=ButtonRoleView(items))
+            else:
+                msg = await self.channel.send(embed=embed)
+                for _, _, emoji in items:
+                    await msg.add_reaction(emoji)
+        except discord.HTTPException:
+            return await i.response.send_message("Could not publish the panel. Check channel permissions and try again 🌷", ephemeral=True)
+        with connect() as db:
+            cur = db.execute("INSERT INTO role_panels(guild_id,panel_type,channel_id,message_id,title,description,created_by) VALUES(?,?,?,?,?,?,?)",
+                (guild.id, self.panel_type, self.channel.id, msg.id, self.title, self.description, i.user.id))
+            panel_id = cur.lastrowid
+            for role_id, label, emoji in items:
+                db.execute("INSERT INTO role_panel_items(panel_id,role_id,emoji,label) VALUES(?,?,?,?)", (panel_id, role_id, emoji, label))
+                if self.panel_type == "reaction":
+                    db.execute("INSERT INTO reaction_role_map(guild_id,channel_id,message_id,emoji,role_id) VALUES(?,?,?,?,?)",
+                        (guild.id, self.channel.id, msg.id, emoji, role_id))
+        await i.response.send_message(f"🎀 Your **{self.panel_type.title()} Role Panel** is published in {self.channel.mention}!\nPanel ID: `{panel_id}`\nCUTIE will now manage role selections 💗", ephemeral=True)
+
+
+class RoleMultiSelect(discord.ui.RoleSelect):
+    def __init__(self):
+        super().__init__(placeholder="🎭 Select roles (up to 25)", min_values=1, max_values=25, row=0)
+    async def callback(self, i):
+        self.view.roles = list(self.values)
+        await i.response.send_message(f"Selected **{len(self.values)} role(s)** for this panel 🌷", ephemeral=True)
+
+
+class PublishChannelSelect(discord.ui.ChannelSelect):
+    def __init__(self):
+        super().__init__(channel_types=[discord.ChannelType.text], placeholder="📍 Select publish channel", min_values=1, max_values=1, row=1)
+    async def callback(self, i):
+        self.view.channel = self.values[0]
+        await i.response.send_message(f"Publish channel set to {self.values[0].mention} 🌸", ephemeral=True)
 
 
 class ButtonRoleView(discord.ui.View):
@@ -172,12 +213,10 @@ class ButtonRoleView(discord.ui.View):
         for role_id, label, emoji in items[:25]:
             self.add_item(ButtonRole(role_id, label[:80], emoji))
 
-
 class ButtonRole(discord.ui.Button):
     def __init__(self, role_id, label, emoji):
         super().__init__(label=label, emoji=emoji or "🎀", style=discord.ButtonStyle.secondary, custom_id=f"cutie:role:{role_id}")
         self.role_id = int(role_id)
-
     async def callback(self, i):
         role = i.guild.get_role(self.role_id) if i.guild else None
         if role is None:
@@ -205,24 +244,26 @@ async def restore_button_views(bot):
                 bot.add_view(ButtonRoleView([(r["role_id"], r["label"], r["emoji"]) for r in items]), message_id=panel["message_id"])
 
 
-async def on_raw_reaction_role(payload, add):
-    if payload.guild_id is None or payload.member and payload.member.bot:
+async def handle_raw_reaction(bot, payload, adding):
+    if payload.guild_id is None:
+        return
+    if adding and payload.member and payload.member.bot:
         return
     emoji = str(payload.emoji)
     with connect() as db:
         row = db.execute("SELECT role_id FROM reaction_role_map WHERE guild_id=? AND channel_id=? AND message_id=? AND emoji=?",
-                         (payload.guild_id, payload.channel_id, payload.message_id, emoji)).fetchone()
+            (payload.guild_id, payload.channel_id, payload.message_id, emoji)).fetchone()
     if not row:
         return
-    guild = bot_guild = payload.member.guild if payload.member else None
+    guild = bot.get_guild(payload.guild_id)
     if guild is None:
         return
-    member = guild.get_member(payload.user_id)
+    member = payload.member if adding else guild.get_member(payload.user_id)
     role = guild.get_role(row["role_id"])
-    if member is None or role is None or member.bot or role.is_default() or role.managed or role >= guild.me.top_role:
+    if member is None or member.bot or role is None or role.is_default() or role.managed or role >= guild.me.top_role:
         return
     try:
-        if add:
+        if adding:
             await member.add_roles(role, reason="CUTIE reaction role")
         else:
             await member.remove_roles(role, reason="CUTIE reaction role removed")
@@ -233,7 +274,6 @@ async def on_raw_reaction_role(payload, add):
 class RoleReactCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
-
     @app_commands.command(name="role-react", description="Open CUTIE Button Studio and React Studio")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)

@@ -6,7 +6,8 @@ from discord.ext import commands
 
 from config import ALLOWED_IMAGE_EXTENSIONS, IMAGE_DIR, MAX_IMAGE_BYTES, TOKEN
 from database import get_settings, init_db, save_settings
-from panel import HomePanel, home_embed
+from panel import HomePanel, home_embed, ColorStudioPanel
+
 from welcome import build_welcome, format_message
 from uploads import consume_banner_upload, upload_is_pending
 
@@ -110,6 +111,21 @@ async def on_member_remove(member: discord.Member):
         await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
     except Exception:
         log.exception("Failed to send goodbye message in guild %s", member.guild.id)
+
+hex_group = app_commands.Group(name="hex", description="CUTIE welcome and goodbye card color controls")
+
+@hex_group.command(name="set", description="Open the private color palette for welcome/goodbye cards")
+@app_commands.guild_only()
+@app_commands.checks.has_permissions(manage_guild=True)
+async def hex_set(interaction: discord.Interaction):
+    embed = discord.Embed(
+        title="🎨 CUTIE • Color Studio",
+        description="Choose Welcome or Goodbye card from the menu, then pick a preset or Custom HEX. Changes save automatically 💗",
+        color=discord.Color(0xECA9D2),
+    )
+    await interaction.response.send_message(embed=embed, view=ColorStudioPanel(interaction.guild_id), ephemeral=True)
+
+bot.tree.add_command(hex_group)
 
 @bot.tree.command(name="setup", description="Open CUTIE server setup control panel")
 @app_commands.guild_only()

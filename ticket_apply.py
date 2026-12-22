@@ -172,7 +172,7 @@ async def animated_success(i, title, description):
     frames = [
         embed("✨ CUTIE • Processing", "🔄 Preparing your private request...", color=PURPLE),
         embed("✨ CUTIE • Almost there", "🗂️ Saving details and finishing setup...", color=PURPLE),
-        embed(title, f"✅ **SUCCESS**\\n\\n{description}\\n\\n🎉 Done • CUTIE", color=0xA8DDB8),
+        embed(title, f"✅ **SUCCESS**\n\n{description}\n\n🎉 Done • CUTIE", color=0xA8DDB8),
     ]
     message = await i.followup.send(embed=frames[0], ephemeral=True, wait=True)
     await asyncio.sleep(0.45)

@@ -503,8 +503,11 @@ class TicketControls(discord.ui.View):
             return await i.followup.send("Ticket close status changed unexpectedly. Please ask an admin to check host logs 🌷",ephemeral=True)
         channel_locked=False; final_message_sent=False
         try:
-            opener=i.guild.get_member(row["opener_id"])
-            if opener: await i.channel.set_permissions(opener,view_channel=False,reason="CUTIE ticket closed")
+            # Use the saved user ID even if Discord's member cache is cold.
+            # Permission overwrites can target a Snowflake/Object by ID, so a
+            # restart or cache miss must not leave the ticket opener unlocked.
+            opener = i.guild.get_member(row["opener_id"]) or discord.Object(id=row["opener_id"])
+            await i.channel.set_permissions(opener, view_channel=False, reason="CUTIE ticket closed")
             channel_locked=True
         except discord.HTTPException: log.exception("Ticket closed in database but channel permission lock failed")
         transcript_status='sent to log channel' if transcript_sent else 'not delivered; check the log channel and bot permissions'

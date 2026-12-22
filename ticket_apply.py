@@ -481,16 +481,29 @@ class TicketControls(discord.ui.View):
         except discord.HTTPException:
             lines.append("Transcript incomplete: Discord history fetch failed.")
             log.exception("Ticket transcript history fetch failed")
-        logch=i.guild.get_channel(cfg.get("ticket_log_channel")) if cfg.get("ticket_log_channel") else None
+        logch=i.guild.get_channel(cfg.get('ticket_log_channel')) if cfg.get('ticket_log_channel') else None
         transcript_sent=False
+        payload='\\n'.join(lines).encode('utf-8')
+        if len(payload)>7_500_000: payload=payload[:7_500_000]+b'\\n[Transcript truncated to fit Discord upload limit.]'
+        # Make a private per-ticket transcript room using Help-desk-NN numbering.
+        try:
+            log_overwrites={i.guild.default_role:discord.PermissionOverwrite(view_channel=False)}
+            if i.guild.me: log_overwrites[i.guild.me]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True,manage_channels=True)
+            staff_role=i.guild.get_role(cfg.get('ticket_staff_role')) if cfg.get('ticket_staff_role') else None
+            manager_role=i.guild.get_role(cfg.get('ticket_manager_role')) if cfg.get('ticket_manager_role') else None
+            if staff_role: log_overwrites[staff_role]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
+            if manager_role: log_overwrites[manager_role]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
+            category=i.guild.get_channel(cfg.get('ticket_category')) if cfg.get('ticket_category') else None
+            log_channel=await i.guild.create_text_channel(numbered_channel_name('Help-desk',row['ticket_id']),category=category if isinstance(category,discord.CategoryChannel) else None,overwrites=log_overwrites,reason='CUTIE ticket transcript log')
+            await log_channel.send(embed=embed('📜 Ticket Transcript',f"Ticket #{row['ticket_id']} • Closed by {i.user.mention}"),file=discord.File(io.BytesIO(payload),filename=f"ticket-{row['ticket_id']}.txt"))
+            transcript_sent=True
+        except discord.HTTPException: log.exception('Help-desk transcript channel creation/delivery failed')
+        # Keep the configured shared transcript channel as an additional archive destination.
         if isinstance(logch,discord.TextChannel):
             try:
-                payload="\n".join(lines).encode("utf-8")
-                if len(payload)>7_500_000: payload=payload[:7_500_000]+b"\n[Transcript truncated to fit Discord upload limit.]"
-                await logch.send(embed=embed("📜 Ticket Transcript",f"Ticket #{row['ticket_id']} • Closed by {i.user.mention}"),
-                    file=discord.File(io.BytesIO(payload),filename=f"ticket-{row['ticket_id']}.txt"))
+                await logch.send(embed=embed('📜 Ticket Transcript',f"Ticket #{row['ticket_id']} • Closed by {i.user.mention}"),file=discord.File(io.BytesIO(payload),filename=f"ticket-{row['ticket_id']}.txt"))
                 transcript_sent=True
-            except discord.HTTPException: log.exception("Transcript delivery failed")
+            except discord.HTTPException: log.exception('Shared transcript delivery failed')
         try:
             with connect() as con:
                 changed=con.execute("UPDATE cutie_tickets SET status='closed' WHERE ticket_id=? AND status='closing'",(row["ticket_id"],)).rowcount

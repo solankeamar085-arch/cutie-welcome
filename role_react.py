@@ -437,7 +437,7 @@ class RoleMultiSelect(discord.ui.RoleSelect):
         super().__init__(placeholder=f"🎭 Select roles (up to {limit})", min_values=1, max_values=limit, row=0)
     async def callback(self, i):
         self.view.roles = list(self.values)
-        await i.response.send_message(f"Selected **{len(self.values)} role(s)** for this panel 🌷", ephemeral=True)
+        await animate_role_success(i, "Roles Selected", f"**{len(self.values)} role(s)** are ready for this panel 🌷")
 
 
 class PublishChannelSelect(discord.ui.ChannelSelect):
@@ -445,7 +445,7 @@ class PublishChannelSelect(discord.ui.ChannelSelect):
         super().__init__(channel_types=[discord.ChannelType.text], placeholder="📍 Select publish channel", min_values=1, max_values=1, row=1)
     async def callback(self, i):
         self.view.channel = self.values[0]
-        await i.response.send_message(f"Publish channel set to {self.values[0].mention} 🌸", ephemeral=True)
+        await animate_role_success(i, "Publish Channel Set", f"Your role panel will be published in {self.values[0].mention} 🌸")
 
 
 class ButtonRoleView(discord.ui.View):
@@ -484,7 +484,7 @@ class ButtonRole(discord.ui.Button):
                     await i.user.remove_roles(*old_roles, reason="CUTIE exclusive role panel: replace previous choice")
                 await i.user.add_roles(role, reason="CUTIE button role toggle")
                 text = f"Role added: {role.mention} 🎀\nPrevious role from this panel removed automatically." if old_roles else f"Role added: {role.mention} 🎀"
-            await i.response.send_message(text, ephemeral=True)
+            await animate_role_success(i, "Role Updated", text)
         except discord.Forbidden:
             await i.response.send_message("I don't have permission to manage that role. Check my Manage Roles permission and role position 💗", ephemeral=True)
         except discord.HTTPException as exc:

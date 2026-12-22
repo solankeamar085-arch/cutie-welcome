@@ -1,8 +1,11 @@
 import asyncio
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+import aiosqlite
 import leveling
 
 
@@ -15,22 +18,29 @@ class LevelingTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def test_level_progress_boundaries(self):
+    def test_level_progress_boundaries_and_multiple_levels(self):
         self.assertEqual(leveling.level_from_xp(0), (0, 0, 100))
         self.assertEqual(leveling.level_from_xp(99), (0, 99, 100))
         self.assertEqual(leveling.level_from_xp(100), (1, 0, leveling.xp_needed(1)))
+        total_for_level_3 = sum(leveling.xp_needed(n) for n in range(3))
+        self.assertEqual(leveling.level_from_xp(total_for_level_3), (3, 0, leveling.xp_needed(3)))
+        self.assertEqual(leveling.level_from_xp(-10), (0, 0, 100))
 
-    def test_rank_tiers(self):
-        self.assertEqual(leveling.rank_for_level(0), "Unranked")
-        self.assertEqual(leveling.rank_for_level(1), "Bronze")
-        self.assertEqual(leveling.rank_for_level(10), "Gold")
-        self.assertEqual(leveling.rank_for_level(50), "Grandmaster")
+    def test_rank_tiers_at_thresholds_and_just_below(self):
+        cases = [(0, "Unranked"), (1, "Bronze"), (4, "Bronze"), (5, "Silver"),
+                 (9, "Silver"), (10, "Gold"), (19, "Gold"), (20, "Platinum"),
+                 (29, "Platinum"), (30, "Diamond"), (39, "Diamond"),
+                 (40, "Master"), (49, "Master"), (50, "Grandmaster")]
+        for level, rank in cases:
+            with self.subTest(level=level):
+                self.assertEqual(leveling.rank_for_level(level), rank)
 
     def test_server_config_isolated_and_saved(self):
         asyncio.run(leveling.save_config(10, enabled=1, xp_min=10, xp_max=20, cooldown=30))
         asyncio.run(leveling.save_config(20, enabled=1, xp_min=5, xp_max=15, cooldown=60))
         self.assertEqual(asyncio.run(leveling.get_config(10))["xp_min"], 10)
         self.assertEqual(asyncio.run(leveling.get_config(20))["xp_min"], 5)
+        self.assertEqual(asyncio.run(leveling.get_config(10))["cooldown"], 30)
 
     def test_xp_cooldown_and_level_up(self):
         first = asyncio.run(leveling.add_message_xp(1, 2, 100, 60))
@@ -39,11 +49,73 @@ class LevelingTests(unittest.TestCase):
         self.assertIsNone(second)
         self.assertEqual(asyncio.run(leveling.get_member_xp(1, 2)), 100)
 
-    def test_reward_role_can_be_saved_and_removed(self):
-        asyncio.run(leveling.set_reward(1, 5, 1234))
-        self.assertEqual(asyncio.run(leveling.reward_roles(1, 5)), [1234])
-        asyncio.run(leveling.remove_reward(1, 5))
-        self.assertEqual(asyncio.run(leveling.reward_roles(1, 5)), [])
+    def test_xp_can_be_awarded_after_cooldown_expires(self):
+        async def run():
+            with patch("leveling.time.time", return_value=1000):
+                first = await leveling.add_message_xp(1, 2, 10, 60)
+            with patch("leveling.time.time", return_value=1059):
+                blocked = await leveling.add_message_xp(1, 2, 10, 60)
+            with patch("leveling.time.time", return_value=1061):
+                allowed = await leveling.add_message_xp(1, 2, 10, 60)
+            self.assertEqual(first, (0, 0, 10))
+            self.assertIsNone(blocked)
+            self.assertEqual(allowed, (0, 0, 20))
+        asyncio.run(run())
+
+    def test_reward_roles_are_sorted_by_level_and_server_scoped(self):
+        async def run():
+            await leveling.set_reward(1, 10, 101)
+            await leveling.set_reward(1, 5, 100)
+            await leveling.set_reward(2, 5, 100)
+            self.assertEqual(await leveling.reward_roles(1, 4), [])
+            self.assertEqual(await leveling.reward_roles(1, 5), [100])
+            self.assertEqual(await leveling.reward_roles(1, 10), [100, 101])
+            self.assertEqual(await leveling.reward_roles(2, 5), [100])
+        asyncio.run(run())
+
+    def test_reward_role_cannot_be_assigned_twice_in_one_server(self):
+        async def run():
+            await leveling.set_reward(1, 5, 1234)
+            with self.assertRaises(sqlite3.IntegrityError):
+                await leveling.set_reward(1, 10, 1234)
+            # Same role ID in a different guild is allowed.
+            await leveling.set_reward(2, 10, 1234)
+        asyncio.run(run())
+
+    def test_reward_can_be_removed(self):
+        async def run():
+            await leveling.set_reward(1, 5, 1234)
+            self.assertEqual(await leveling.reward_roles(1, 5), [1234])
+            await leveling.remove_reward(1, 5)
+            self.assertEqual(await leveling.reward_roles(1, 5), [])
+        asyncio.run(run())
+
+    def test_existing_config_schema_migrates_leaderboard_fields(self):
+        async def run():
+            async with aiosqlite.connect(leveling.DB_PATH) as db:
+                await db.execute("DROP TABLE cutie_level_config")
+                await db.execute("""
+                    CREATE TABLE cutie_level_config(
+                        guild_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0,
+                        xp_min INTEGER NOT NULL DEFAULT 15, xp_max INTEGER NOT NULL DEFAULT 25,
+                        cooldown INTEGER NOT NULL DEFAULT 60, level_channel_id INTEGER,
+                        level_message TEXT NOT NULL DEFAULT 'level',
+                        announce_enabled INTEGER NOT NULL DEFAULT 1,
+                        rank_title TEXT NOT NULL DEFAULT 'title',
+                        rank_message TEXT NOT NULL DEFAULT 'message',
+                        rank_footer TEXT NOT NULL DEFAULT 'footer',
+                        rank_banner_url TEXT
+                    )
+                """)
+                await db.execute("INSERT INTO cutie_level_config(guild_id) VALUES(123)")
+                await db.commit()
+            await leveling.init_db()
+            cfg = await leveling.get_config(123)
+            self.assertEqual(cfg["leaderboard_title"], "🏆 Level Leaderboard")
+            self.assertEqual(cfg["leaderboard_description"], "Top members by total XP")
+            self.assertEqual(cfg["leaderboard_footer"], "CUTIE • Level & Ranked")
+            self.assertIsNone(cfg["leaderboard_banner_url"])
+        asyncio.run(run())
 
 
 if __name__ == "__main__":

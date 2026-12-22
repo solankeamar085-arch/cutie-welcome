@@ -13,7 +13,8 @@ CUTIE is a lightweight, cute, clean, and customizable Discord welcome bot. Serve
 - Select a welcome text channel using Discord's channel picker
 - Edit welcome card title, message, and footer in a modal
 - Customize card accent color using a 6-digit HEX code
-- Custom card layout: server name + server icon in header, joining member avatar in the upper-right thumbnail, custom title/message, upload-only banner image, and custom footer\n- Optional member/server details and account/join timestamps via message placeholders
+- Custom card layout: server name + server icon in header, joining member avatar in the upper-right thumbnail, custom title/message, upload-only banner image, and custom footer
+- Optional member/server details and account/join timestamps via message placeholders
 - `/welcome_image` — upload a custom image attachment for the card
 - **Image customization is upload-only; image URLs/links are not accepted**
 - Upload accepts PNG, JPG, JPEG, WEBP, and GIF, up to 8 MB
@@ -28,18 +29,15 @@ CUTIE is a lightweight, cute, clean, and customizable Discord welcome bot. Serve
 
 | Placeholder | What it inserts |
 |---|---|
-| `{user}` | Mention of the joining member |
-| `{username}` | Member's display name (escaped for Discord Markdown) |
-| `{member}` | Same as `{username}` |
-| `{server}` | Server name (escaped for Discord Markdown) |
-| `{count}` | Current server member count |
+| `{user}` / `{mention}` | Joining member mention |
+| `{username}` / `{display_name}` / `{member}` | Member's display name |
+| `{server}` / `{server_name}` | Server name |
+| `{count}` / `{member_count}` | Current member count |
+| `{member_id}` | Discord member ID |
+| `{joined_at}` | Server join date/time (UTC) |
+| `{created_at}` / `{account_created}` | Account creation date/time (UTC) |
+| `{server_created}` | Server creation date/time (UTC) |
 
-Example:
-
-```
-Welcome {user} to **{server}**!
-You're our member #{count}. Make yourself at home! 🎀
-```
 
 ## Commands
 

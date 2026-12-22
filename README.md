@@ -16,10 +16,10 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 - Persistent button/reaction role panels, manager-role permission checks, role hierarchy validation and exclusive-role setting
 - `/ticket setup` — private Ticket & Apply Control Center with Ticket Studio, Apply Studio, Permission Studio, Ticket Role and Apply Role Studio
 - Ticket Studio: choose public panel channel, optional ticket category and transcript log channel; publish a Create Ticket panel
-- Tickets create private channels with opener, bot and configured support-role access; one open ticket per member/server; staff Claim; Close & Transcript action; text transcript sent to configured log channel
-- Apply Studio: public Apply Now panel, private five-question application modal, configurable questions, staff review channel, Accept/Reject actions and applicant DM result
+- Tickets create private channels with opener, bot, configured Ticket Support staff and Ticket Manager role access; one open ticket per member/server; staff Claim; Close & Transcript action; text transcript sent to configured log channel
+- Apply Studio: public Apply Now panel, private five-question application modal, configurable questions, staff review channel, answers displayed in separate embed fields, Accept/Reject actions and applicant DM result; database index prevents duplicate pending applications
 - Separate Ticket Manager and Apply Manager roles; separate Ticket Support and Apply Review staff roles; Manage Server permission is the admin override
-- `/ticket thumbnail panel:image` — upload a ticket or apply panel image attachment (PNG/JPG/WEBP/GIF, up to 8 MB); republish the panel to show the updated thumbnail
+- `/ticket thumbnail panel:image` — upload a ticket or apply panel image attachment (PNG/JPG/JPEG/WEBP/GIF, up to 8 MB); image is saved to host data storage, not a temporary Discord attachment URL; republish the panel to show the updated thumbnail
 - SQLite settings, ticket records and application statuses persist across bot restarts
 - Safe mention defaults; token is loaded from a private environment variable or local `.env`
 
@@ -39,7 +39,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 2. In **Ticket Role Studio**, select the support staff role.
 3. In **Permission Studio**, set the Ticket Manager and Apply Manager roles separately.
 4. Open **Ticket Studio** and select the public ticket panel channel, optional category, and transcript log channel.
-5. Press **Publish Ticket Panel**. Members use Create Ticket; CUTIE needs Manage Channels, View Channels, Send Messages, Embed Links and Read Message History permissions, plus access to the chosen category.
+5. Press **Publish Ticket Panel**. Members use Create Ticket; CUTIE needs Manage Channels, View Channels, Send Messages, Embed Links and Read Message History permissions, plus access to the chosen category. Ticket Manager role is also granted private channel visibility automatically.
 6. Open **Apply Role Studio** and select the application review staff role.
 7. Open **Apply Studio**, select public panel and review channels, use **Edit Questions**, then **Publish Apply Panel**.
 8. Upload an image with `/ticket thumbnail`, choose Ticket or Apply and attach the image. Republish the corresponding panel to apply it.
@@ -85,7 +85,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 - **Slash commands don't appear:** check startup logs, bot invite scopes and command sync; allow Discord a short time to refresh command suggestions.
 - **Ticket creation fails:** CUTIE needs Manage Channels and permission to view the selected category. Check the bot's role and category overwrites.
 - **Transcript isn't delivered:** set a Ticket Studio transcript log channel and grant View Channel, Send Messages and Attach Files there.
-- **Applications can't be submitted:** set the Apply Studio review channel and grant CUTIE Send Messages and Embed Links there.
+- **Applications can't be submitted:** set the Apply Studio review channel and grant CUTIE Send Messages and Embed Links there. For a private review channel, make sure the Apply Review staff and manager roles can view it.
 - **Bot doesn't welcome new members:** confirm Server Members Intent is enabled and CUTIE is online.
 - **Bot doesn't start:** verify token environment variable and dependency installation, then inspect host console logs.
 

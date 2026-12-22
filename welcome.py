@@ -64,6 +64,6 @@ async def build_welcome(member: discord.Member):
             log.warning("Saved welcome banner is missing: %s", path)
 
     if settings["footer"]:
-        embed.set_footer(text=settings["footer"][:2048])
+        embed.set_footer(text=format_message(settings["footer"], member)[:2048])
     embed.timestamp = discord.utils.utcnow()
     return embed, image_file, settings

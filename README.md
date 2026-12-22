@@ -8,19 +8,19 @@ CUTIE is a lightweight, cute, clean, and customizable Discord welcome bot. Serve
 
 ## Features
 
-- `/welcome` — private setup dashboard with a live settings summary
+- `/setup` — private main control panel with Welcome Setup, Goodbye Studio, and Banner Studio
 - Welcome ON/OFF toggle
 - Select a welcome text channel using Discord's channel picker
 - Edit welcome card title, message, and footer in a modal
 - Customize card accent color using a 6-digit HEX code
 - Custom card layout: server name + server icon in header, joining member avatar in the upper-right thumbnail, custom title/message, upload-only banner image, and custom footer
 - Optional member/server details and account/join timestamps via message placeholders
-- `/welcome_image` — upload a custom image attachment for the card
+- Banner Studio — request upload, then send an image attachment in the server channel
 - **Image customization is upload-only; image URLs/links are not accepted**
 - Upload accepts PNG, JPG, JPEG, WEBP, and GIF, up to 8 MB
-- `/welcome_image_remove` — remove the uploaded card image
-- `/welcome_test` — test a card in the configured welcome channel
-- Goodbye messages can be enabled/disabled and sent to a separately selected channel
+- Banner Studio — remove the uploaded card image
+- Welcome Setup — send a test card to the configured welcome channel
+- Goodbye Studio — enable/disable messages, choose a separate channel, edit title/message/footer, and set an independent card color
 - SQLite stores settings separately per Discord server
 - Safe mention policy prevents accidental @everyone/@here and role pings in bot messages
 - Token is loaded from an environment variable or private local `.env`
@@ -43,11 +43,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord welcome bot. Serve
 
 | Command | Purpose | Permission |
 |---|---|---|
-| `/welcome` | Open the private setup panel | Manage Server |
-| `/welcome_image` | Upload/replace the card image | Manage Server |
-| `/welcome_image_remove` | Remove the custom image | Manage Server |
-| `/welcome_test` | Send a sample card | Manage Server |
-| `/goodbye` | Toggle goodbye messages | Manage Server |
+| `/setup` | Open CUTIE's private main control panel | Manage Server |
 
 ## Repository structure
 
@@ -67,8 +63,8 @@ CUTIE is a lightweight, cute, clean, and customizable Discord welcome bot. Serve
 3. Under Bot settings, enable **Server Members Intent** so join/leave events can arrive.
 4. Invite CUTIE using OAuth2 scopes `bot` and `applications.commands`.
 5. Grant the bot View Channels, Send Messages, Embed Links, Attach Files, and Read Message History permissions in the channels it will use.
-6. In your server, run `/welcome`, select the channel, and customize the text, footer, and color.
-7. Use `/welcome_image` to upload artwork (attachment only), then `/welcome_test` to preview.
+6. In your server, run `/setup`, open Welcome Setup or Goodbye Studio, select channels, and customize card text, footer, and colors.
+7. In Banner Studio, tap **Upload banner**, send the actual image attachment in the channel within five minutes, then refresh the panel. Use Welcome Setup → **Test welcome** to preview.
 
 ## Bot-Hosting.net setup
 
@@ -79,7 +75,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord welcome bot. Serve
 5. Set the startup file to `bot.py`.
 6. Ensure the host provides writable persistent storage. By default CUTIE saves data under `data/`; if supported, set `CUTIE_DATA_DIR` to the host's persistent data path.
 7. Start the bot and check logs for the message `CUTIE is online`.
-8. Run `/welcome` in Discord to finish server setup.
+8. Run `/setup` in Discord to finish server setup.
 
 For local testing, copy `.env.example` to `.env`, add the token there, install requirements, and run `python bot.py`. Keep `.env` private and out of GitHub.
 

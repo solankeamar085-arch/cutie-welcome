@@ -3,6 +3,7 @@ from pathlib import Path
 
 from database import get_settings, save_settings
 from welcome import build_welcome, format_message
+from uploads import request_banner_upload
 
 
 def status(value):
@@ -38,7 +39,7 @@ def section_embed(guild, settings, section):
         e.add_field(name="🏷️ Goodbye tags",value="`{user}` `{mention}` `{username}` `{display_name}` `{member}` `{member_id}`\n`{server}` `{server_name}` `{count}` `{member_count}`\n`{joined_at}` `{created_at}` `{account_created}` `{server_created}`",inline=False)
     else:
         e.add_field(name="🖼️ Card image",value="🩷 Custom banner uploaded" if settings.get("image_path") else "🤍 No banner yet — member avatar is shown",inline=False)
-        e.add_field(name="📤 Upload",value="Run **/welcome_image** and attach a PNG, JPG, JPEG, WEBP or GIF file (up to 8 MB).\nImage URLs aren't accepted; upload the image itself.",inline=False)
+        e.add_field(name="📤 Upload",value="Tap **Upload banner** below, then send the actual PNG, JPG, JPEG, WEBP or GIF image in this channel (max 8 MB). No URL needed.",inline=False)
         e.add_field(name="🧹 Remove",value="Tap **Remove banner** to return to the avatar-only card.",inline=False)
     e.set_footer(text="Cute, clean & easy • CUTIE ♡")
     return e
@@ -134,9 +135,10 @@ class GoodbyePanel(BasePanel):
 
 class BannerPanel(BasePanel):
     def __init__(self,guild_id): super().__init__(guild_id,"banner")
-    @discord.ui.button(label="Upload guide",emoji="📤",style=discord.ButtonStyle.primary,row=0)
+    @discord.ui.button(label="Upload banner",emoji="📤",style=discord.ButtonStyle.primary,row=0)
     async def upload(self,i,b):
-        await i.response.send_message("Run **/welcome_image** and attach your PNG, JPG, JPEG, WEBP or GIF (max 8 MB). Upload the actual image file—URLs aren't supported 🖼️",ephemeral=True)
+        request_banner_upload(i.guild_id,i.user.id)
+        await i.response.send_message("Upload mode ready for 5 minutes 💗 Send the actual image file as an attachment in this channel (PNG, JPG, JPEG, WEBP or GIF; max 8 MB). I will save it automatically 🖼️",ephemeral=True)
     @discord.ui.button(label="Remove banner",emoji="🧹",style=discord.ButtonStyle.secondary,row=0)
     async def remove(self,i,b):
         s=await get_settings(self.guild_id); path=s.get("image_path")

@@ -169,7 +169,7 @@ class StudioPanel(discord.ui.View):
         self.panel_type = panel_type
 
     async def interaction_check(self, i):
-        if i.guild_id != self.guild_id or not admin_check(i):
+        if i.guild_id != self.guild_id or not has_role_react_access(i):
             await i.response.send_message("Manage Server permission is needed for these controls 💗", ephemeral=True)
             return False
         return True
@@ -439,30 +439,26 @@ async def handle_raw_reaction(bot, payload, adding):
 class RoleReactCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
-    @app_commands.command(name="role-react", description="Open CUTIE Button Studio and React Studio")
+    @app_commands.command(name="role-setup", description="Open CUTIE Role Setup control panel")
     @app_commands.guild_only()
     async def role_react(self, i: discord.Interaction):
         if not has_role_react_access(i):
             return await i.response.send_message("You need Manage Server permission or the configured CUTIE Role React Manager role 💗", ephemeral=True)
         await i.response.send_message(embed=role_embed(), view=RoleReactHome(i.guild_id), ephemeral=True)
 
-    @app_commands.command(name="role-react-access-set", description="Set the single role that can manage all role panels")
+    @app_commands.command(name="perm-role", description="Set or clear the single role that manages all role panels")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)
-    async def set_role_react_access(self, i: discord.Interaction, role: discord.Role):
+    async def set_role_react_access(self, i: discord.Interaction, role: discord.Role = None):
+        if role is None:
+            with db_session() as db:
+                db.execute("DELETE FROM role_react_manager_roles WHERE guild_id=?", (i.guild_id,))
+            return await i.response.send_message("Configured Role React Manager role removed. Manage Server admins can still access `/Role setup` 💗", ephemeral=True)
         if role.is_default() or role.managed:
             return await i.response.send_message("Please choose a normal server role, not @everyone or an integration role 🌷", ephemeral=True)
         with db_session() as db:
             db.execute("INSERT INTO role_react_manager_roles(guild_id,role_id,configured_by) VALUES(?,?,?) ON CONFLICT(guild_id) DO UPDATE SET role_id=excluded.role_id, configured_by=excluded.configured_by", (i.guild_id, role.id, i.user.id))
-        await i.response.send_message(f"🎀 **Role React Manager configured!**\n{role.mention} can now use `/role-react` and manage Button + Reaction panels: setup, publish, add/remove and delete.\nOnly one manager role is active per server 💗", ephemeral=True)
-
-    @app_commands.command(name="role-react-access-clear", description="Remove the configured Role React Manager role")
-    @app_commands.guild_only()
-    @app_commands.checks.has_permissions(manage_guild=True)
-    async def clear_role_react_access(self, i: discord.Interaction):
-        with db_session() as db:
-            db.execute("DELETE FROM role_react_manager_roles WHERE guild_id=?", (i.guild_id,))
-        await i.response.send_message("Configured Role React Manager role removed. Manage Server admins can still access `/role-react` 💗", ephemeral=True)
+        await i.response.send_message(f"🎀 **Role React Manager configured!**\\n{role.mention} can now use `/Role setup` and manage Button + Reaction panels: setup, publish, add/remove and delete.\\nOnly one manager role is active per server 💗", ephemeral=True)
 
 
 async def setup(bot):

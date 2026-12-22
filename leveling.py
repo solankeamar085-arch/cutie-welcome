@@ -425,12 +425,12 @@ class LevelHome(discord.ui.View):
         await i.response.edit_message(embed=level_home_embed(await get_config(self.guild_id)), view=self)
 
 
-level_group = app_commands.Group(name="level", description="CUTIE Level & Ranked commands")
+level_group = app_commands.Group(name="levelranked", description="CUTIE Level, Ranked & Leaderboard Control Center")
 
 
 class LevelCog(commands.Cog):
     def __init__(self, bot): self.bot = bot
-    @level_group.command(name="setup", description="Open Level & Ranked Control Panel")
+    @level_group.command(name="setup", description="Open the all-in-one Level, Ranked & Leaderboard Control Center")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)
     async def level_setup(self, i, banner: discord.Attachment = None):

@@ -441,17 +441,6 @@ class LevelCog(commands.Cog):
         cfg = await get_config(i.guild_id)
         note = "\\n\\nBanner uploaded and saved 🎨" if banner else "\\n\\nTo upload/change the card banner, run `/level setup` again and attach an image."
         await i.response.send_message(embed=level_home_embed(cfg).add_field(name="Card Banner", value="Uploaded" if cfg.get("rank_banner_url") else "Not set", inline=True), view=LevelHome(i.guild_id), ephemeral=True)
-    @level_group.command(name="studio", description="Open Level Studio")
-    @app_commands.guild_only()
-    @app_commands.checks.has_permissions(manage_guild=True)
-    async def level_studio(self, i):
-        cfg = await get_config(i.guild_id)
-        await i.response.send_message(embed=panel_embed("Level Studio", f"System: **{'ON' if cfg['enabled'] else 'OFF'}**\\nManage XP settings, announcements, rewards and ranked card."), view=LevelStudio(i.guild_id), ephemeral=True)
-    @level_group.command(name="ranked", description="Open Ranked Studio")
-    @app_commands.guild_only()
-    @app_commands.checks.has_permissions(manage_guild=True)
-    async def ranked_studio(self, i):
-        await i.response.send_message(embed=panel_embed("Ranked Studio", "Configure and preview ranked cards."), view=RankedStudio(i.guild_id), ephemeral=True)
     @level_group.command(name="rank", description="Show your or another member's CUTIE rank card")
     @app_commands.guild_only()
     async def rank(self, i, member: discord.Member = None):

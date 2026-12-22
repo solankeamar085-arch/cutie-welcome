@@ -55,6 +55,7 @@ async def init_db():
           report_staff_role INTEGER, report_manager_role INTEGER,
           ticket_title TEXT NOT NULL DEFAULT 'Need a little help? 🎀',
           ticket_description TEXT NOT NULL DEFAULT 'Press below to open a private support ticket.',
+          ticket_footer TEXT NOT NULL DEFAULT 'CUTIE Support • Private tickets • Staff will assist you',
           ticket_thumbnail TEXT, apply_panel_channel INTEGER, apply_review_channel INTEGER,
           apply_staff_role INTEGER, apply_manager_role INTEGER,
           apply_title TEXT NOT NULL DEFAULT 'Join our team ✨',
@@ -89,9 +90,10 @@ async def init_db():
         """)
         # Upgrade existing CUTIE databases without deleting existing records.
         config_columns = {row['name'] for row in con.execute('PRAGMA table_info(cutie_ta_config)')}
-        for name in ('report_staff_role', 'report_manager_role'):
+        for name in ('report_staff_role', 'report_manager_role', 'ticket_footer'):
             if name not in config_columns:
-                con.execute(f'ALTER TABLE cutie_ta_config ADD COLUMN {name} INTEGER')
+                column_type = "TEXT NOT NULL DEFAULT 'CUTIE Support • Private tickets • Staff will assist you'" if name == 'ticket_footer' else 'INTEGER'
+                con.execute(f'ALTER TABLE cutie_ta_config ADD COLUMN {name} {column_type}')
         for table, number_column, primary_column in (
             ("cutie_tickets", "ticket_number", "ticket_id"),
             ("cutie_applications", "application_number", "application_id"),
@@ -271,9 +273,39 @@ class Studio(discord.ui.View):
         await i.response.send_message("Settings are saved automatically. Reopen this studio to refresh 💗", ephemeral=True)
 
 
+class TicketPanelTextModal(discord.ui.Modal, title="🎫 Edit Ticket Panel Text"):
+    title_input = discord.ui.TextInput(label="Panel title", max_length=256)
+    description_input = discord.ui.TextInput(label="Panel description", style=discord.TextStyle.paragraph, max_length=4000)
+    footer_input = discord.ui.TextInput(label="Panel footer", max_length=2048)
+    def __init__(self,gid):
+        super().__init__(); self.gid=gid; cfg=config(gid)
+        self.title_input.default=cfg.get("ticket_title") or "Need a little help? 🎀"
+        self.description_input.default=cfg.get("ticket_description") or "Press below to open a private support ticket."
+        self.footer_input.default=cfg.get("ticket_footer") or "CUTIE Support • Private tickets • Staff will assist you"
+    async def on_submit(self,i):
+        title=self.title_input.value.strip(); description=self.description_input.value.strip(); footer=self.footer_input.value.strip()
+        if not title or not description or not footer:
+            return await i.response.send_message("Title, description and footer can't be blank. Please edit and try again 💗",ephemeral=True)
+        save(self.gid,ticket_title=title,ticket_description=description,ticket_footer=footer)
+        await i.response.send_message("Ticket panel title, description and footer saved. Press Publish Ticket Panel to apply changes 💗",ephemeral=True)
+
+
 class TicketStudio(Studio):
     def __init__(self,gid):
         super().__init__(gid); self.add_item(TicketPanelChannel()); self.add_item(TicketCategory()); self.add_item(TicketLogChannel())
+    @discord.ui.button(label="Edit Panel Text", emoji="✏️", style=discord.ButtonStyle.primary, row=3)
+    async def edit_text(self,i,b):
+        await i.response.send_modal(TicketPanelTextModal(self.gid))
+    @discord.ui.button(label="Ticket Logs", emoji="📜", style=discord.ButtonStyle.secondary, row=3)
+    async def show_logs(self,i,b):
+        with connect() as con:
+            rows=con.execute("SELECT ticket_number,channel_id,opener_id,status,created_at FROM cutie_tickets WHERE guild_id=? ORDER BY ticket_id DESC LIMIT 10",(self.gid,)).fetchall()
+            reports=con.execute("SELECT report_number,channel_id,reporter_id,reported_user_id,status,created_at FROM cutie_reports WHERE guild_id=? ORDER BY report_id DESC LIMIT 10",(self.gid,)).fetchall()
+        lines=["**Recent Tickets**"]
+        lines += [f"Ticket-{r['ticket_number']:02d} • <#{r['channel_id']}> • <@{r['opener_id']}> • {r['status']} • {r['created_at']}" for r in rows] or ["No tickets recorded yet."]
+        lines += ["", "**Recent Reports**"]
+        lines += [f"Report-{r['report_number']:02d} • <#{r['channel_id']}> • Reporter <@{r['reporter_id']}> → <@{r['reported_user_id']}> • {r['status']}" for r in reports] or ["No reports recorded yet."]
+        await i.response.send_message(embed=embed("📜 CUTIE • Ticket & Report Logs","\\n".join(lines)[:4000]),ephemeral=True)
     @discord.ui.button(label="Publish Ticket Panel", emoji="📣", style=discord.ButtonStyle.success, row=3)
     async def publish(self,i,b):
         cfg=config(self.gid); ch=i.guild.get_channel(cfg.get("ticket_panel_channel")) if cfg.get("ticket_panel_channel") else None
@@ -289,7 +321,7 @@ class TicketStudio(Studio):
         panel_embed, panel_file = panel_embed_and_file(cfg["ticket_title"], cfg["ticket_description"], None if env_banner else cfg.get("ticket_thumbnail"))
         if env_banner:
             panel_embed.set_image(url=env_banner)
-        panel_embed.set_footer(text="CUTIE Support • Private tickets • Staff will assist you")
+        panel_embed.set_footer(text=cfg.get("ticket_footer") or "CUTIE Support • Private tickets • Staff will assist you")
         try:
             # Publish one panel embed with description, wide banner image, and Need Help / Report Member buttons.
             await ch.send(embed=panel_embed, file=panel_file, view=TicketOpenView())

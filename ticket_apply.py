@@ -64,12 +64,12 @@ async def init_db():
         );
         CREATE TABLE IF NOT EXISTS cutie_tickets (
           ticket_id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL,
-          channel_id INTEGER NOT NULL UNIQUE, opener_id INTEGER NOT NULL,
+          ticket_number INTEGER, channel_id INTEGER NOT NULL UNIQUE, opener_id INTEGER NOT NULL,
           claimed_by INTEGER, status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL
         );
         CREATE TABLE IF NOT EXISTS cutie_applications (
           application_id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL,
-          applicant_id INTEGER NOT NULL, review_channel_id INTEGER NOT NULL,
+          application_number INTEGER, applicant_id INTEGER NOT NULL, review_channel_id INTEGER NOT NULL,
           review_message_id INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
           created_at TEXT NOT NULL
         );
@@ -78,6 +78,29 @@ async def init_db():
         CREATE UNIQUE INDEX IF NOT EXISTS cutie_one_open_ticket
           ON cutie_tickets(guild_id, opener_id) WHERE status='open';
         """)
+        # Upgrade existing CUTIE databases without deleting any ticket/application records.
+        for table, number_column, primary_column in (
+            ("cutie_tickets", "ticket_number", "ticket_id"),
+            ("cutie_applications", "application_number", "application_id"),
+        ):
+            columns = {row["name"] for row in con.execute(f"PRAGMA table_info({table})")}
+            if number_column not in columns:
+                con.execute(f"ALTER TABLE {table} ADD COLUMN {number_column} INTEGER")
+            existing = con.execute(
+                f"SELECT guild_id, MAX({number_column}) AS max_num FROM {table} GROUP BY guild_id"
+            ).fetchall()
+            counters = {row["guild_id"]: row["max_num"] or 0 for row in existing}
+            missing = con.execute(
+                f"SELECT {primary_column}, guild_id FROM {table} WHERE {number_column} IS NULL ORDER BY guild_id, {primary_column}"
+            ).fetchall()
+            for row in missing:
+                counters[row["guild_id"]] = counters.get(row["guild_id"], 0) + 1
+                con.execute(
+                    f"UPDATE {table} SET {number_column}=? WHERE {primary_column}=?",
+                    (counters[row["guild_id"]], row[primary_column]),
+                )
+            con.execute(f"CREATE UNIQUE INDEX IF NOT EXISTS cutie_{number_column}_per_guild ON {table}(guild_id, {number_column})")
+        con.commit()
         # Recover tickets interrupted while closing (for example, a host restart).
         # They become closable again; staff can rerun transcript/close actions.
         recovered = con.execute("UPDATE cutie_tickets SET status='open' WHERE status='closing'").rowcount

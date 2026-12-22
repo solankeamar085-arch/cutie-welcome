@@ -164,7 +164,7 @@ def level_embed(member, xp, cfg):
     level, progress, needed = level_from_xp(xp)
     rank = rank_for_level(level)
     embed = discord.Embed(title=format_card(cfg["rank_title"], member, level, rank, xp),
-                          description=format_card(cfg["rank_message"], member, rank, rank, xp),
+                          description=format_card(cfg["rank_message"], member, level, rank, xp),
                           color=ACCENT)
     embed.add_field(name="📊 Level Progress", value=f"**{progress:,} / {needed:,} XP**\n{level} → {level + 1}", inline=False)
     embed.add_field(name="🏆 Ranked Tier", value=f"**{rank}**", inline=True)
@@ -213,6 +213,27 @@ class RankedCardModal(discord.ui.Modal, title="🏆 Customize Ranked Card"):
         await interaction.response.send_message("Ranked card customization saved 🎨 Use /level rank to preview it.", ephemeral=True)
 
 
+class XPSettingsModal(discord.ui.Modal, title="⚙️ Level XP Settings"):
+    xp_min = discord.ui.TextInput(label="Minimum XP per message (1–100)", max_length=3)
+    xp_max = discord.ui.TextInput(label="Maximum XP per message (1–150)", max_length=3)
+    cooldown = discord.ui.TextInput(label="Message XP cooldown in seconds (10–600)", max_length=3)
+    def __init__(self, guild_id, cfg):
+        super().__init__()
+        self.guild_id = guild_id
+        self.xp_min.default = str(cfg["xp_min"])
+        self.xp_max.default = str(cfg["xp_max"])
+        self.cooldown.default = str(cfg["cooldown"])
+    async def on_submit(self, interaction):
+        try:
+            low, high, cooldown = int(self.xp_min.value), int(self.xp_max.value), int(self.cooldown.value)
+            if not (1 <= low <= 100 and low <= high <= 150 and 10 <= cooldown <= 600):
+                raise ValueError
+        except ValueError:
+            return await interaction.response.send_message("Valid settings: XP min 1–100, max min–150, cooldown 10–600 seconds 💗", ephemeral=True)
+        await save_config(self.guild_id, xp_min=low, xp_max=high, cooldown=cooldown)
+        await interaction.response.send_message(f"XP settings saved: **{low}–{high} XP**, **{cooldown}s cooldown** ⚙️", ephemeral=True)
+
+
 class LevelStudio(discord.ui.View):
     def __init__(self, guild_id):
         super().__init__(timeout=600)
@@ -237,6 +258,15 @@ class LevelStudio(discord.ui.View):
     @discord.ui.button(label="Level Role Rewards", emoji="🎁", style=discord.ButtonStyle.success, row=1)
     async def rewards(self, i, b):
         await i.response.send_message(embed=panel_embed("Level Role Rewards", "Choose a reward level and a role. CUTIE will award that role when a member reaches the level. Use the Role Reward button below."), view=RewardStudio(self.guild_id), ephemeral=True)
+    @discord.ui.button(label="XP Settings", emoji="⚙️", style=discord.ButtonStyle.secondary, row=2)
+    async def xp_settings(self, i, b):
+        await i.response.send_modal(XPSettingsModal(self.guild_id, await get_config(self.guild_id)))
+    @discord.ui.button(label="Level Announcements", emoji="📣", style=discord.ButtonStyle.secondary, row=3)
+    async def announcements(self, i, b):
+        cfg = await get_config(self.guild_id)
+        await save_config(self.guild_id, announce_enabled=0 if cfg["announce_enabled"] else 1)
+        cfg = await get_config(self.guild_id)
+        await i.response.send_message(f"Level-up announcements: **{'ON' if cfg['announce_enabled'] else 'OFF'}** 📣", ephemeral=True)
     @discord.ui.button(label="Ranked Studio", emoji="🏆", style=discord.ButtonStyle.primary, row=2)
     async def ranked(self, i, b):
         cfg = await get_config(self.guild_id)

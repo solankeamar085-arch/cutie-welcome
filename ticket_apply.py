@@ -238,18 +238,6 @@ class HomePanel(discord.ui.View):
         await i.response.edit_message(embed=embed("🛡️ CUTIE • Permission Studio",
             "Ticket Manager and Apply Manager are separate roles. Manage Server permission is the admin override."),
             view=PermissionStudio(self.gid))
-    @discord.ui.button(label="Ticket Role", emoji="🎭", style=discord.ButtonStyle.secondary, row=1)
-    async def ticket_role(self, i, b):
-        await i.response.edit_message(embed=embed("🎭 CUTIE • Ticket Role Studio",
-            "Select the support staff role that can view and help inside private ticket channels."), view=TicketRoles(self.gid))
-    @discord.ui.button(label="Apply Role", emoji="🌸", style=discord.ButtonStyle.secondary, row=1)
-    async def apply_role(self, i, b):
-        await i.response.edit_message(embed=embed("🌸 CUTIE • Apply Role Studio",
-            "Select the application review staff role. Only this role, Apply Manager and admins can review submissions."), view=ApplyRoles(self.gid))
-    @discord.ui.button(label="Report Role", emoji="🚨", style=discord.ButtonStyle.secondary, row=2)
-    async def report_role(self, i, b):
-        await i.response.edit_message(embed=embed("🚨 CUTIE • Report Role Studio",
-            "Choose separate Report Staff and Report Manager roles. Only these roles and server admins can view private report channels."), view=ReportRoles(self.gid))
     @discord.ui.button(label="Refresh", emoji="🔄", style=discord.ButtonStyle.secondary, row=4)
     async def refresh(self, i, b):
         await i.response.edit_message(embed=home(config(self.gid)), view=self)

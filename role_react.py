@@ -314,7 +314,10 @@ async def handle_raw_reaction(bot, payload, adding):
         return
     member = payload.member if adding else guild.get_member(payload.user_id)
     role = guild.get_role(row["role_id"])
-    if member is None or member.bot or role is None or role.is_default() or role.managed or role >= guild.me.top_role:
+    me = guild.me
+    if me is None or not me.guild_permissions.manage_roles:
+        return
+    if member is None or member.bot or role is None or role.is_default() or role.managed or role >= me.top_role:
         return
     try:
         if adding:

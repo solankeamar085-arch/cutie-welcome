@@ -130,6 +130,24 @@ class GoodbyePanel(BasePanel):
     async def message(self,i,b): await i.response.send_modal(MessageModal(self.guild_id,await get_settings(self.guild_id),"goodbye"))
     @discord.ui.button(label="Card color",emoji="🎨",style=discord.ButtonStyle.secondary,row=1)
     async def color(self,i,b): await i.response.send_modal(ColorModal(self.guild_id,await get_settings(self.guild_id),"goodbye"))
+    @discord.ui.button(label="Test goodbye",emoji="💗",style=discord.ButtonStyle.primary,row=2)
+    async def test(self,i,b):
+        s=await get_settings(self.guild_id)
+        channel_id=s.get("goodbye_channel_id") or s.get("channel_id")
+        ch=i.guild.get_channel(channel_id) if channel_id else None
+        if not isinstance(ch,discord.TextChannel):
+            return await i.response.send_message("Choose a goodbye channel first 💌",ephemeral=True)
+        e=discord.Embed(
+            title=s.get("goodbye_title") or "A member said goodbye 👋",
+            description=format_message(s.get("goodbye_message") or "We will miss you, {user}! Take care 💗",i.user),
+            color=discord.Color(s.get("goodbye_color",s["color"])),
+        )
+        e.set_thumbnail(url=i.user.display_avatar.url)
+        if s.get("goodbye_footer"):
+            e.set_footer(text=format_message(s["goodbye_footer"],i.user))
+        await i.response.defer(ephemeral=True,thinking=True)
+        await ch.send(embed=e,allowed_mentions=discord.AllowedMentions.none())
+        await i.followup.send("Test goodbye card sent with love 💗",ephemeral=True)
 
 
 class BannerUploadModal(discord.ui.Modal, title="🖼️ Upload your banner"):

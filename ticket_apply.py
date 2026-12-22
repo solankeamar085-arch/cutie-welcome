@@ -166,6 +166,17 @@ def embed(title, description, image=None, color=PINK):
     return e
 
 
+def report_embed(number, reporter_mention, reporter_id, reported_mention, reported_id, reason):
+    """Build a readable, safely mention-limited report summary for staff."""
+    description = (
+        f"**Report #{number:02d}**\n"
+        f"Reporter: {reporter_mention} (`{reporter_id}`)\n"
+        f"Reported member: {reported_mention} (`{reported_id}`)\n\n"
+        f"**Reason / details**\n{reason.strip()}"
+    )
+    return embed("🚨 Member Report", description, color=0xF08A8A)
+
+
 
 async def animated_success(i, title, description):
     """Show a short, polished ephemeral progress animation ending in success."""
@@ -702,7 +713,7 @@ class ReportReasonModal(discord.ui.Modal):
                 report_saved=True
             await ch.edit(name=numbered_channel_name("Report",number),reason="Set sequential CUTIE report channel name")
             target=i.guild.get_member(self.target_id)
-            e=embed("🚨 Member Report",f"**Report #{number:02d}**\\nReporter: {i.user.mention} (`{i.user.id}`)\\nReported member: {target.mention if target else f'<@{self.target_id}>'} (`{self.target_id}`)\\n\\n**Reason / details**\\n{self.reason.value.strip()}",color=0xF08A8A)
+            e=report_embed(number, i.user.mention, i.user.id, target.mention if target else f"<@{self.target_id}>", self.target_id, self.reason.value)
             await ch.send(embed=e,allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
             await animated_success(i, "🚨 Report Submitted Successfully", f"Your private report channel is {ch.mention}. Only report staff, report managers, and server admins can view it. Staff will review your report.")
         except (discord.HTTPException,sqlite3.Error):

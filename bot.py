@@ -53,11 +53,11 @@ async def on_message(message: discord.Message):
         settings = await get_settings(message.guild.id)
         settings["image_path"] = str(path)
         await save_settings(message.guild.id, settings)
-        await message.reply("Banner uploaded and saved beautifully 🎀 Open /welcome → Banner Studio → Refresh to see it.", mention_author=False)
+        await message.reply("Banner uploaded and saved beautifully 🎀 Open /setup → Banner Studio → Refresh to see it.", mention_author=False)
         await consume_banner_upload(message.guild.id, message.author.id)
     except Exception:
         log.exception("Panel banner upload failed for guild %s", message.guild.id)
-        await message.reply("Could not save banner. Check host storage/logs or use /welcome_image as backup.", mention_author=False)
+        await message.reply("Could not save banner. Check host storage/logs or Open /setup → Banner Studio and try again.", mention_author=False)
 
 @bot.event
 async def on_ready():
@@ -119,93 +119,6 @@ async def setup_panel(interaction: discord.Interaction):
     await interaction.response.send_message(
         embed=home_embed(interaction.guild, settings),
         view=HomePanel(interaction.guild_id),
-        ephemeral=True,
-    )
-
-@bot.tree.command(name="welcome_image", description="Upload or replace the welcome card image")
-@app_commands.guild_only()
-@app_commands.checks.has_permissions(manage_guild=True)
-@app_commands.describe(image="Attach an image file here. Image links/URLs are not accepted.")
-async def welcome_image(interaction: discord.Interaction, image: discord.Attachment):
-    extension = "." + image.filename.rsplit(".", 1)[-1].lower() if "." in image.filename else ""
-    if extension not in ALLOWED_IMAGE_EXTENSIONS or not (image.content_type or "").startswith("image/"):
-        return await interaction.response.send_message(
-            "Please attach a PNG, JPG, JPEG, WEBP, or GIF image file. URLs are not accepted.",
-            ephemeral=True,
-        )
-    if image.size > MAX_IMAGE_BYTES:
-        return await interaction.response.send_message(
-            "Image must be 8 MB or smaller.", ephemeral=True
-        )
-    await interaction.response.defer(ephemeral=True, thinking=True)
-    try:
-        IMAGE_DIR.mkdir(parents=True, exist_ok=True)
-        path = IMAGE_DIR / f"{interaction.guild_id}{extension}"
-        await image.save(path)
-        settings = await get_settings(interaction.guild_id)
-        settings["image_path"] = str(path)
-        await save_settings(interaction.guild_id, settings)
-        await interaction.followup.send(
-            "Welcome card image uploaded and saved 🎀", ephemeral=True
-        )
-    except Exception:
-        log.exception("Image upload failed for guild %s", interaction.guild_id)
-        await interaction.followup.send(
-            "Image upload failed. Check the host's writable storage and logs.", ephemeral=True
-        )
-
-@bot.tree.command(name="welcome_image_remove", description="Remove the uploaded welcome card image")
-@app_commands.guild_only()
-@app_commands.checks.has_permissions(manage_guild=True)
-async def welcome_image_remove(interaction: discord.Interaction):
-    settings = await get_settings(interaction.guild_id)
-    saved_path = settings.get("image_path")
-    if saved_path:
-        try:
-            from pathlib import Path
-            Path(saved_path).unlink(missing_ok=True)
-        except OSError:
-            log.warning("Could not delete welcome image file for guild %s", interaction.guild_id)
-    settings["image_path"] = None
-    await save_settings(interaction.guild_id, settings)
-    await interaction.response.send_message(
-        "Uploaded image removed. The card will use the member avatar instead.", ephemeral=True
-    )
-
-@bot.tree.command(name="welcome_test", description="Send a sample welcome card to your configured channel")
-@app_commands.guild_only()
-@app_commands.checks.has_permissions(manage_guild=True)
-async def welcome_test(interaction: discord.Interaction):
-    settings = await get_settings(interaction.guild_id)
-    channel = interaction.guild.get_channel(settings["channel_id"]) if settings["channel_id"] else None
-    if not isinstance(channel, discord.TextChannel):
-        return await interaction.response.send_message(
-            "First choose a welcome channel in /welcome.", ephemeral=True
-        )
-    await interaction.response.defer(ephemeral=True, thinking=True)
-    embed, image_file, _ = await build_welcome(interaction.user)
-    try:
-        await channel.send(
-            embed=embed,
-            file=image_file,
-            allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False),
-        )
-    finally:
-        if image_file:
-            image_file.close()
-    await interaction.followup.send("Test welcome card sent 🎀", ephemeral=True)
-
-@bot.tree.command(name="goodbye", description="Turn goodbye messages on or off")
-@app_commands.guild_only()
-@app_commands.checks.has_permissions(manage_guild=True)
-async def goodbye(interaction: discord.Interaction):
-    settings = await get_settings(interaction.guild_id)
-    settings["goodbye_enabled"] = 0 if settings["goodbye_enabled"] else 1
-    if settings["goodbye_enabled"] and not settings["goodbye_channel_id"]:
-        settings["goodbye_channel_id"] = settings["channel_id"]
-    await save_settings(interaction.guild_id, settings)
-    await interaction.response.send_message(
-        f"Goodbye messages are now {'ON' if settings['goodbye_enabled'] else 'OFF'}.",
         ephemeral=True,
     )
 

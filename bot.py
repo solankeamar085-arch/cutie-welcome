@@ -111,10 +111,10 @@ async def on_member_remove(member: discord.Member):
     except Exception:
         log.exception("Failed to send goodbye message in guild %s", member.guild.id)
 
-@bot.tree.command(name="welcome", description="Open CUTIE welcome configuration panel")
+@bot.tree.command(name="setup", description="Open CUTIE server setup control panel")
 @app_commands.guild_only()
 @app_commands.checks.has_permissions(manage_guild=True)
-async def welcome_panel(interaction: discord.Interaction):
+async def setup_panel(interaction: discord.Interaction):
     settings = await get_settings(interaction.guild_id)
     await interaction.response.send_message(
         embed=home_embed(interaction.guild, settings),

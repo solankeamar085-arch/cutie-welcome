@@ -587,6 +587,7 @@ class ReportReasonModal(discord.ui.Modal):
         overwrites={i.guild.default_role:discord.PermissionOverwrite(view_channel=False),i.guild.me:discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True,manage_channels=True),staff_role:discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)}
         if manager_role: overwrites[manager_role]=discord.PermissionOverwrite(view_channel=True,send_messages=True,read_message_history=True)
         ch=None
+        report_saved=False
         try:
             ch=await i.guild.create_text_channel("report-pending",overwrites=overwrites,reason="CUTIE private member report")
             with connect() as con:
@@ -594,17 +595,25 @@ class ReportReasonModal(discord.ui.Modal):
                 number=con.execute("SELECT COALESCE(MAX(report_number),0)+1 FROM cutie_reports WHERE guild_id=?",(i.guild_id,)).fetchone()[0]
                 con.execute("INSERT INTO cutie_reports(guild_id,report_number,channel_id,reporter_id,reported_user_id,reason,created_at) VALUES(?,?,?,?,?,?,?)",(i.guild_id,number,ch.id,i.user.id,self.target_id,self.reason.value.strip(),datetime.now(timezone.utc).isoformat()))
                 con.commit()
+                report_saved=True
             await ch.edit(name=numbered_channel_name("Report",number),reason="Set sequential CUTIE report channel name")
             target=i.guild.get_member(self.target_id)
-            e=embed("🚨 Member Report",f"**Report #{number:02d}**\nReporter: {i.user.mention} (`{i.user.id}`)\nReported member: {target.mention if target else f'<@{self.target_id}>'} (`{self.target_id}`)\n\n**Reason / details**\n{self.reason.value.strip()}",color=0xF08A8A)
+            e=embed("🚨 Member Report",f"**Report #{number:02d}**\\nReporter: {i.user.mention} (`{i.user.id}`)\\nReported member: {target.mention if target else f'<@{self.target_id}>'} (`{self.target_id}`)\\n\\n**Reason / details**\\n{self.reason.value.strip()}",color=0xF08A8A)
             await ch.send(embed=e,allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
             await i.followup.send("Report submitted privately. The report channel is visible only to report staff, report managers, and server admins. Staff will review it 🚨",ephemeral=True)
         except (discord.HTTPException,sqlite3.Error):
             log.exception("Member report creation failed")
+            if report_saved and ch:
+                try:
+                    with connect() as con:
+                        con.execute("DELETE FROM cutie_reports WHERE guild_id=? AND channel_id=?",(i.guild_id,ch.id))
+                        con.commit()
+                except sqlite3.Error:
+                    log.exception("Could not roll back report DB record after channel setup failure")
             if ch:
                 try: await ch.delete(reason="CUTIE report creation failed cleanup")
                 except discord.HTTPException: log.exception("Could not clean up failed report channel")
-            await i.followup.send("Couldn't complete the report. Please contact server staff and check CUTIE host logs 🌷",ephemeral=True)
+            await i.followup.send("Couldn't complete the report. Cleanup was attempted; please contact server staff and check CUTIE host logs 🌷",ephemeral=True)
 
 
 class TicketControls(discord.ui.View):

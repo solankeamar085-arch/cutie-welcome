@@ -148,6 +148,7 @@ async def welcome_test(interaction: discord.Interaction):
         return await interaction.response.send_message(
             "First choose a welcome channel in /welcome.", ephemeral=True
         )
+    await interaction.response.defer(ephemeral=True, thinking=True)
     embed, image_file, _ = await build_welcome(interaction.user)
     try:
         await channel.send(
@@ -158,7 +159,7 @@ async def welcome_test(interaction: discord.Interaction):
     finally:
         if image_file:
             image_file.close()
-    await interaction.response.send_message("Test welcome card sent 🎀", ephemeral=True)
+    await interaction.followup.send("Test welcome card sent 🎀", ephemeral=True)
 
 @bot.tree.command(name="goodbye", description="Turn goodbye messages on or off")
 @app_commands.guild_only()

@@ -40,14 +40,15 @@ async def handle_message(message: discord.Message):
     text = message.content or ""
     now = time.monotonic()
     key = (guild.id, member.id)
-    _record_message(key, now, text)
-    # Fetch rule configs in one DB session instead of opening seven connections
-    # for every message. A DB failure skips enforcement safely for this message.
+    # Load config before recording detector history. If storage is unavailable,
+    # the message is skipped entirely rather than contributing to a later
+    # spam threshold and triggering delayed enforcement after DB recovery.
     try:
         configs = await get_all_automod_configs(guild.id)
     except Exception:
         log.exception("Automod config batch load failed guild=%s; message skipped fail-closed", guild.id)
         return
+    _record_message(key, now, text)
     for rule in RULES:
         cfg = configs.get(rule)
         if not cfg or not cfg["enabled"]:

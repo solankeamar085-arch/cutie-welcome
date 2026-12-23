@@ -139,8 +139,26 @@ async def on_member_ban(guild: discord.Guild, user: discord.User):
 async def on_member_join(member: discord.Member):
     if member.bot:
         await handle_detected_event(member.guild, "bot_add", member.id)
+async DANGEROUS_ROLE_PERMISSIONS = (
+    "administrator", "manage_guild", "manage_roles", "manage_channels",
+    "ban_members", "kick_members", "manage_webhooks", "manage_messages",
+)
+
+
+def has_dangerous_added_role(before: discord.Member, after: discord.Member) -> bool:
+    """Only flag newly assigned roles with meaningful server/moderation powers."""
+    old_role_ids = {role.id for role in before.roles}
+    for role in after.roles:
+        if role.id in old_role_ids:
+            continue
+        if any(getattr(role.permissions, permission, False)
+               for permission in DANGEROUS_ROLE_PERMISSIONS):
+            return True
+    return False
+
+
 async def on_member_update(before: discord.Member, after: discord.Member):
-    if {r.id for r in after.roles} - {r.id for r in before.roles}:
+    if has_dangerous_added_role(before, after):
         await handle_detected_event(after.guild, "dangerous_role", after.id)
 async def on_guild_update(before: discord.Guild, after: discord.Guild):
     if before.name != after.name or before.verification_level != after.verification_level:

@@ -506,20 +506,15 @@ async def moderate_member(interaction: discord.Interaction, target: discord.Memb
             return await interaction.followup.send(
                 "⚠️ **The Discord action was applied, but CUTIE could not save its moderation case.** Do not retry automatically; notify the server owner and check host/database logs. 💗",
                 ephemeral=True)
-        log.exception("Unexpected moderation action error in guild %s", interaction.guild.id)
-        return await interaction.followup.send(
-            "Unexpected moderation error. Check host logs before retrying to avoid duplicate action. 💗",
-            ephemeral=True)
-    except discord.Forbidden:
-        return await interaction.followup.send(
-            "Discord rejected this action. Check CUTIE's permissions and role hierarchy; no success was reported. 💗",
-            ephemeral=True)
-    except discord.HTTPException:
-        log.exception("Discord moderation action failed in guild %s", interaction.guild.id)
-        return await interaction.followup.send(
-            "Discord returned an error while applying the moderation action. Check server logs and the target's current state. 💗",
-            ephemeral=True)
-    except Exception:
+        if isinstance(exc, discord.Forbidden):
+            return await interaction.followup.send(
+                "Discord rejected this action. Check CUTIE's permissions and role hierarchy; no success was reported. 💗",
+                ephemeral=True)
+        if isinstance(exc, discord.HTTPException):
+            log.exception("Discord moderation action failed in guild %s", interaction.guild.id)
+            return await interaction.followup.send(
+                "Discord returned an error while applying the moderation action. Check server logs and the target's current state. 💗",
+                ephemeral=True)
         log.exception("Unexpected moderation action error in guild %s", interaction.guild.id)
         return await interaction.followup.send(
             "Unexpected moderation error. Check host logs before retrying to avoid duplicate action. 💗",

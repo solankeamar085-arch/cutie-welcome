@@ -19,6 +19,11 @@ SECURITY_ROLE_NAMES = (
     PRIME_SECURITY_ROLE_NAME,
     UNBYPASSABLE_SECURITY_ROLE_NAME,
 )
+ROLE_SETTING_KEYS = {
+    "quarantine": "quarantine_role_id",
+    "prime": "prime_security_role_id",
+    "unbypassable": "unbypassable_security_role_id",
+}
 
 
 async def init_db():
@@ -185,13 +190,8 @@ async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextC
     )
     role_ids = {}
     created_roles = []
-    saved_role_setting_keys = {
-        "quarantine": "quarantine_role_id",
-        "prime": "prime_security_role_id",
-        "unbypassable": "unbypassable_security_role_id",
-    }
     for key, role_name, role_color in role_specs:
-        saved_id = settings.get(saved_role_setting_keys[key])
+        saved_id = settings.get(ROLE_SETTING_KEYS[key])
         role = guild.get_role(int(saved_id)) if saved_id else None
         if role is None:
             role = discord.utils.get(guild.roles, name=role_name)

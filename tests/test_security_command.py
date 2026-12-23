@@ -712,6 +712,40 @@ class ModerateCommandFailureTests(unittest.TestCase):
         asyncio.run(run())
 
 
+    def test_case_history_filter_permission_denial_keeps_filter_page_and_button(self):
+        async def run():
+            from security import ModerationCaseHistoryView
+            interaction = MagicMock()
+            interaction.guild_id = 123
+            interaction.user.id = 55
+            interaction.response.send_message = AsyncMock()
+            interaction.response.edit_message = AsyncMock()
+            view = ModerationCaseHistoryView(guild_id=123, user_id=55, page=2)
+            view.status_filter = None
+            button = MagicMock()
+            button.label = "Open Cases Only"
+            previous_disabled = view.previous.disabled
+            next_disabled = view.next.disabled
+
+            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \\
+                 patch("security_moderation.list_cases", AsyncMock()) as list_cases:
+                allowed = await view.interaction_check(interaction)
+                if allowed:
+                    await view.open_only.callback(view, interaction, button)
+
+            self.assertFalse(allowed)
+            permission.assert_awaited_once_with(interaction)
+            list_cases.assert_not_awaited()
+            interaction.response.edit_message.assert_not_awaited()
+            self.assertEqual(view.page, 2)
+            self.assertIsNone(view.status_filter)
+            self.assertEqual(button.label, "Open Cases Only")
+            self.assertEqual(view.previous.disabled, previous_disabled)
+            self.assertEqual(view.next.disabled, next_disabled)
+
+        asyncio.run(run())
+
+
     def test_case_history_staff_permission_denial_blocks_before_page_database_query(self):
         async def run():
             from security import ModerationCaseHistoryView

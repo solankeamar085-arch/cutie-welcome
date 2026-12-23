@@ -345,6 +345,23 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_case_add_permission_denial_stops_before_database_write(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.user.id = 55
+            interaction.response.send_message = AsyncMock()
+
+            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \\
+                 patch("security_moderation.create_case", AsyncMock()) as create_case:
+                await security.case_add(interaction, MagicMock(), "warn", "Test reason")
+
+            permission.assert_awaited_once()
+            create_case.assert_not_awaited()
+            interaction.response.send_message.assert_not_awaited()
+
+        asyncio.run(run())
+
 
 if __name__ == "__main__":
     unittest.main()

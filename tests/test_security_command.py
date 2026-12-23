@@ -402,5 +402,32 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
         asyncio.run(run())
 
+
+    def test_case_list_member_filter_is_forwarded_to_guild_scoped_database_query(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.response.send_message = AsyncMock()
+            target = MagicMock()
+            target.id = 77
+            cases = [{
+                "case_id": 3, "target_id": 77, "moderator_id": 55,
+                "case_type": "warn", "status": "open", "reason": "Filtered record",
+            }]
+
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+                 patch("security_moderation.list_cases", AsyncMock(return_value=cases)) as list_cases:
+                await security.case_list(interaction, target)
+
+            list_cases.assert_awaited_once_with(123, 77, limit=10)
+            interaction.response.send_message.assert_awaited_once()
+            response = interaction.response.send_message.await_args
+            self.assertTrue(response.kwargs["ephemeral"])
+            self.assertEqual(response.kwargs["allowed_mentions"], __import__("discord").AllowedMentions.none())
+            self.assertIn("Filtered record", response.args[0])
+            self.assertNotIn("@everyone", response.args[0])
+
+        asyncio.run(run())
+
 if __name__ == "__main__":
     unittest.main()

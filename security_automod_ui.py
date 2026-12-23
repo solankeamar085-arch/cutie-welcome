@@ -38,8 +38,6 @@ class AutomodConfigModal(discord.ui.Modal):
             return await interaction.response.send_message("This Automod panel belongs to another server.", ephemeral=True)
         if interaction.user.id != self.panel.user_id:
             return await interaction.response.send_message("Only the staff member who opened this Automod panel can submit its settings.", ephemeral=True)
-        if not interaction.user.guild_permissions.manage_guild:
-            return await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
         allowed = await staff_permission_allowed(
             guild.id, interaction.user.id, guild.owner_id,
             {role.id for role in getattr(interaction.user, "roles", [])},
@@ -97,9 +95,6 @@ class AutomodConfigPanel(discord.ui.View):
             return False
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("Only the staff member who opened this Automod panel can use it.", ephemeral=True)
-            return False
-        if not interaction.user.guild_permissions.manage_guild:
-            await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
             return False
         allowed = await staff_permission_allowed(
             self.guild_id, interaction.user.id, interaction.guild.owner_id,

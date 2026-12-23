@@ -225,7 +225,9 @@ async def handle_message(message):
 
 
 def format_card(template, member, level, rank, xp):
-    replacements = {"user": discord.utils.escape_markdown(member.display_name),\n                    "mention": discord.utils.escape_markdown(member.display_name),\n                    "member": discord.utils.escape_markdown(member.display_name),
+    replacements = {"user": discord.utils.escape_markdown(member.display_name),
+                    "mention": discord.utils.escape_markdown(member.display_name),
+                    "member": discord.utils.escape_markdown(member.display_name),
                     "username": discord.utils.escape_markdown(member.name),
                     "display_name": discord.utils.escape_markdown(member.display_name),
                     "level": str(level), "rank": rank, "xp": str(xp),
@@ -241,7 +243,8 @@ def level_embed(member, xp, cfg):
     embed = discord.Embed(title=format_card(cfg["rank_title"], member, level, rank, xp),
                           description=format_card(cfg["rank_message"], member, level, rank, xp),
                           color=ACCENT)
-    embed.add_field(name="📊 Level Progress", value=f"**{progress:,} / {needed:,} XP**\n{level} → {level + 1}", inline=False)
+    embed.add_field(name="📊 Level Progress", value=f"**{progress:,} / {needed:,} XP**
+{level} → {level + 1}", inline=False)
     embed.add_field(name="🌸 Ranked Tier", value=f"**{rank_emblem(rank)} {rank}**", inline=True)
     embed.set_thumbnail(url=member.display_avatar.url)
     if cfg.get("rank_banner_url"):
@@ -317,7 +320,10 @@ class LevelStudio(discord.ui.View):
         cfg = await get_config(self.guild_id)
         await save_config(self.guild_id, enabled=0 if cfg["enabled"] else 1)
         cfg = await get_config(self.guild_id)
-        await i.response.edit_message(embed=panel_embed("Level Studio", f"Level system: **{'ON' if cfg['enabled'] else 'OFF'}**\nXP range: {cfg['xp_min']}–{cfg['xp_max']}\nCooldown: {cfg['cooldown']} sec\nLevel-up channel: {i.guild.get_channel(cfg['level_channel_id']).mention if cfg['level_channel_id'] and i.guild.get_channel(cfg['level_channel_id']) else 'Same channel as member'}"), view=self)
+        await i.response.edit_message(embed=panel_embed("Level Studio", f"Level system: **{'ON' if cfg['enabled'] else 'OFF'}**
+XP range: {cfg['xp_min']}–{cfg['xp_max']}
+Cooldown: {cfg['cooldown']} sec
+Level-up channel: {i.guild.get_channel(cfg['level_channel_id']).mention if cfg['level_channel_id'] and i.guild.get_channel(cfg['level_channel_id']) else 'Same channel as member'}"), view=self)
     @discord.ui.button(label="Edit Level Message", emoji="💌", style=discord.ButtonStyle.secondary, row=0)
     async def edit_message(self, i, b):
         await i.response.send_modal(LevelMessageModal(self.guild_id, await get_config(self.guild_id)))
@@ -339,7 +345,9 @@ class LevelStudio(discord.ui.View):
     @discord.ui.button(label="Ranked Studio", emoji="🏆", style=discord.ButtonStyle.primary, row=2)
     async def ranked(self, i, b):
         cfg = await get_config(self.guild_id)
-        await i.response.send_message(embed=panel_embed("Ranked Studio", "Ranks are calculated from level automatically:\n🌼 Bronze 1 • 🕊️ Silver 5 • 🦋 Gold 10 • 🦚 Platinum 20 • 🦅 Diamond 30 • 🐺 Master 40 • 🦁 Grandmaster 50\nNature-themed emblems upgrade with your rank. Customize the card banner, title, description and footer below."), view=RankedStudio(self.guild_id), ephemeral=True)
+        await i.response.send_message(embed=panel_embed("Ranked Studio", "Ranks are calculated from level automatically:
+🌼 Bronze 1 • 🕊️ Silver 5 • 🦋 Gold 10 • 🦚 Platinum 20 • 🦅 Diamond 30 • 🐺 Master 40 • 🦁 Grandmaster 50
+Nature-themed emblems upgrade with your rank. Customize the card banner, title, description and footer below."), view=RankedStudio(self.guild_id), ephemeral=True)
     @discord.ui.button(label="Home", emoji="🏠", style=discord.ButtonStyle.secondary, row=4)
     async def home(self, i, b):
         await i.response.edit_message(embed=level_home_embed(await get_config(self.guild_id)), view=LevelHome(self.guild_id))
@@ -434,7 +442,8 @@ class RewardRoleSelect(discord.ui.RoleSelect):
                 ephemeral=True
             )
         await i.response.send_message(
-            f"Reward saved: {role.mention} at **Level {self.view.level}** 🎁\n"
+            f"Reward saved: {role.mention} at **Level {self.view.level}** 🎁
+"
             "Use **Add Another Role** below to configure the next level.",
             view=RewardStudio(self.view.guild_id), ephemeral=True
         )
@@ -508,7 +517,12 @@ async def leaderboard_embed(guild, cfg):
         lines.append(f"**{n}.** {name} — {rank_emblem(rank_for_level(lvl))} **{rank_for_level(lvl)}** · Level **{lvl}** · {int(row[1]):,} XP")
     embed = discord.Embed(title=cfg.get("leaderboard_title") or "🏆 Level Leaderboard",
                           description=(cfg.get("leaderboard_description") or "Top members by total XP") +
-                          ("\n\n" + "\n".join(lines) if lines else "\n\nNo level data yet."),
+                          ("
+
+" + "
+".join(lines) if lines else "
+
+No level data yet."),
                           color=ACCENT)
     if cfg.get("leaderboard_banner_url"):
         embed.set_image(url=cfg["leaderboard_banner_url"])
@@ -575,7 +589,12 @@ class RankedStudio(discord.ui.View):
 
 def level_home_embed(cfg):
     return panel_embed("Level & Ranked Control Panel",
-        f"System: **{'ON' if cfg['enabled'] else 'OFF'}**\nXP per eligible message: **{cfg['xp_min']}–{cfg['xp_max']}**\nCooldown: **{cfg['cooldown']} sec**\nLevel-up announcement: **{'ON' if cfg['announce_enabled'] else 'OFF'}**\n\nChoose Level Studio, Ranked Studio or Leaderboard Studio below. Customize XP, level-up messages, reward roles, ranked cards and leaderboard design. Settings are saved separately for each server.")
+        f"System: **{'ON' if cfg['enabled'] else 'OFF'}**
+XP per eligible message: **{cfg['xp_min']}–{cfg['xp_max']}**
+Cooldown: **{cfg['cooldown']} sec**
+Level-up announcement: **{'ON' if cfg['announce_enabled'] else 'OFF'}**
+
+Choose Level Studio, Ranked Studio or Leaderboard Studio below. Customize XP, level-up messages, reward roles, ranked cards and leaderboard design. Settings are saved separately for each server.")
 
 
 class LevelHome(discord.ui.View):
@@ -588,7 +607,10 @@ class LevelHome(discord.ui.View):
     @discord.ui.button(label="Level Studio", emoji="📈", style=discord.ButtonStyle.primary, row=0)
     async def level(self, i, b):
         cfg = await get_config(self.guild_id)
-        await i.response.edit_message(embed=panel_embed("Level Studio", f"System: **{'ON' if cfg['enabled'] else 'OFF'}**\nXP: {cfg['xp_min']}–{cfg['xp_max']} per message\nCooldown: {cfg['cooldown']} sec\nManage announcements, level reward roles and Ranked Studio."), view=LevelStudio(self.guild_id))
+        await i.response.edit_message(embed=panel_embed("Level Studio", f"System: **{'ON' if cfg['enabled'] else 'OFF'}**
+XP: {cfg['xp_min']}–{cfg['xp_max']} per message
+Cooldown: {cfg['cooldown']} sec
+Manage announcements, level reward roles and Ranked Studio."), view=LevelStudio(self.guild_id))
     @discord.ui.button(label="Ranked Studio", emoji="🏆", style=discord.ButtonStyle.success, row=0)
     async def ranked(self, i, b):
         await i.response.edit_message(embed=panel_embed("Ranked Studio", "Customize ranked card banner, title, description and footer; preview your profile card."), view=RankedStudio(self.guild_id))

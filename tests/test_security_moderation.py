@@ -1,4 +1,5 @@
 import asyncio, tempfile, unittest
+from types import SimpleNamespace
 from pathlib import Path
 from unittest.mock import patch
 import security_moderation as moderation
@@ -35,6 +36,30 @@ class ModerationCaseTests(unittest.TestCase):
         with self.assertRaises(ValueError): moderation.validate_action("timeout","x",20)
         with self.assertRaises(ValueError): moderation.validate_action("ban","x",600)
         with self.assertRaises(ValueError): moderation.validate_action("unknown","x")
+    def test_warn_case_does_not_require_role_hierarchy(self):
+        async def run():
+            guild = SimpleNamespace(id=77, owner_id=1)
+            guild.me = SimpleNamespace(id=9, top_role=1, guild_permissions=SimpleNamespace())
+            target = SimpleNamespace(id=22, guild=guild, top_role=10)
+            moderator = SimpleNamespace(id=33, guild=guild, top_role=2)
+            case_id = await moderation.execute_member_action(
+                guild, target, moderator, "warn", "Document incident")
+            case = await moderation.get_case(77, case_id)
+            self.assertEqual(case["case_type"], "warn")
+            self.assertEqual(case["target_id"], 22)
+        asyncio.run(run())
+
+    def test_punitive_action_requires_role_hierarchy(self):
+        async def run():
+            guild = SimpleNamespace(id=78, owner_id=1)
+            guild.me = SimpleNamespace(id=9, top_role=1, guild_permissions=SimpleNamespace(kick_members=True))
+            target = SimpleNamespace(id=22, guild=guild, top_role=10)
+            moderator = SimpleNamespace(id=33, guild=guild, top_role=2)
+            with self.assertRaises(PermissionError):
+                await moderation.execute_member_action(
+                    guild, target, moderator, "kick", "Test kick")
+        asyncio.run(run())
+
     def test_list_filters_and_limit(self):
         asyncio.run(moderation.create_case(1,2,3,"warn","a"))
         asyncio.run(moderation.create_case(1,5,3,"note","b"))

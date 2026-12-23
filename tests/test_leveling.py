@@ -96,7 +96,8 @@ class LevelingTests(unittest.TestCase):
         rendered = leveling.format_card(
             "{user} | {username} | {display_name} | {server}", FakeMember(), 1, "Bronze", 100
         )
-        self.assertIn("<@123>", rendered)
+        self.assertNotIn("<@123>", rendered)
+        self.assertIn(r"display\\_\\*\\_name", rendered)
         self.assertIn(r"user\_\*\_name", rendered)
         self.assertIn(r"display\_\*\_name", rendered)
         self.assertIn(r"Server\_\*\_Name", rendered)

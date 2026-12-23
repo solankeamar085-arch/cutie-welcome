@@ -568,6 +568,15 @@ class LeaderboardStudio(discord.ui.View):
     async def preview(self, i, b):
         await i.response.send_message(embed=await leaderboard_embed(i.guild, await get_config(self.guild_id)), ephemeral=True)
 
+    @discord.ui.button(label="Weekly Auto-Post", emoji="🗓️", style=discord.ButtonStyle.primary, row=2)
+    async def weekly_toggle(self, i, b):
+        cfg = await get_config(self.guild_id)
+        if not cfg.get("weekly_leaderboard_channel_id"):
+            return await i.response.send_message("Choose a leaderboard channel first using the channel selector 💗", ephemeral=True)
+        enabled = 0 if cfg.get("weekly_leaderboard_enabled") else 1
+        await save_config(self.guild_id, weekly_leaderboard_enabled=enabled)
+        await i.response.send_message(f"Sunday leaderboard auto-post: **{'ON' if enabled else 'OFF'}** • Every Sunday at 9:00 AM India time 🇮🇳", ephemeral=True)
+
     @discord.ui.button(label="Home", emoji="🏠", style=discord.ButtonStyle.secondary, row=4)
     async def home(self, i, b):
         await i.response.edit_message(embed=level_home_embed(await get_config(self.guild_id)), view=LevelHome(self.guild_id))
@@ -704,6 +713,31 @@ async def leaderboard(interaction: discord.Interaction):
     await interaction.response.send_message(
         embed=await leaderboard_embed(interaction.guild, await get_config(interaction.guild_id))
     )
+
+
+async def weekly_leaderboard_scheduler(bot):
+    """Post the configured leaderboard once each Sunday at 09:00 Asia/Kolkata."""
+    tz = ZoneInfo("Asia/Kolkata")
+    await bot.wait_until_ready()
+    while not bot.is_closed():
+        now = datetime.now(tz)
+        if now.weekday() == 6 and now.hour == 9:
+            today = now.date().isoformat()
+            for guild in bot.guilds:
+                try:
+                    cfg = await get_config(guild.id)
+                    channel_id = cfg.get("weekly_leaderboard_channel_id")
+                    if not cfg.get("weekly_leaderboard_enabled") or not channel_id or cfg.get("weekly_leaderboard_last_post") == today:
+                        continue
+                    channel = guild.get_channel(int(channel_id))
+                    if not isinstance(channel, discord.TextChannel):
+                        log.warning("Weekly leaderboard channel missing for guild %s", guild.id)
+                        continue
+                    await channel.send(embed=await leaderboard_embed(guild, cfg), allowed_mentions=discord.AllowedMentions.none())
+                    await save_config(guild.id, weekly_leaderboard_last_post=today)
+                except Exception:
+                    log.exception("Weekly leaderboard auto-post failed for guild %s", guild.id)
+        await asyncio.sleep(60)
 
 
 async def setup(bot):

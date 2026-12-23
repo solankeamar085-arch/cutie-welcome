@@ -311,12 +311,12 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
         }
 
         async def scenario():
-            with patch.object(security_antinuke_events, "get_rule_config", AsyncMock(return_value=config)), \\
+            with patch.object(security_antinuke_events, "get_rule_config", AsyncMock(return_value=config)), \
                  patch.object(security_antinuke_events, "_recent_audit_actor",
-                              AsyncMock(return_value=(MagicMock(id=800, mention="<@800>"), MagicMock()))), \\
-                 patch.object(security_antinuke_events, "_send_alert", AsyncMock()) as alert, \\
+                              AsyncMock(return_value=(MagicMock(id=800, mention="<@800>"), MagicMock()))), \
+                 patch.object(security_antinuke_events, "_send_alert", AsyncMock()) as alert, \
                  patch.object(security_antinuke_events, "record_event_and_check_threshold",
-                              AsyncMock(return_value=(True, 2, config))), \\
+                              AsyncMock(return_value=(True, 2, config))), \
                  patch.object(security_antinuke_events, "staff_permission_allowed",
                               AsyncMock(return_value=False)):
                 await security_antinuke_events.handle_detected_event(

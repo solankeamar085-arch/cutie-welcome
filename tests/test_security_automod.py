@@ -1,4 +1,5 @@
 import unittest
+import json
 from unittest.mock import AsyncMock, patch
 from security_automod import RULES, DEFAULT, validate_config, get_all_automod_configs
 
@@ -48,6 +49,20 @@ class AutomodConfigValidationTests(unittest.TestCase):
             configs = __import__("asyncio").run(get_all_automod_configs(123))
         self.assertEqual(set(configs), set(RULES))
         self.assertTrue(all(not cfg["enabled"] for cfg in configs.values()))
+
+    def test_batch_loader_disables_corrupt_entry_and_preserves_valid_rule(self):
+        cursor = AsyncMock()
+        cursor.fetchall.return_value = [("spam", "{broken json"), ("mentions", json.dumps({**DEFAULT, "enabled": True}))]
+        db = AsyncMock()
+        db.execute.return_value = cursor
+        class FakeConnection:
+            async def __aenter__(self): return db
+            async def __aexit__(self, *args): return False
+        with patch("security_automod.aiosqlite.connect", return_value=FakeConnection()):
+            configs = __import__("asyncio").run(get_all_automod_configs(123))
+        self.assertFalse(configs["spam"]["enabled"])
+        self.assertTrue(configs["mentions"]["enabled"])
+        self.assertFalse(configs["links"]["enabled"])
 
     def test_unknown_rule_rejected(self):
         with self.assertRaises(ValueError):

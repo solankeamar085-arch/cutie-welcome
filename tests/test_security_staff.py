@@ -107,6 +107,27 @@ class StaffAssignmentTests(unittest.TestCase):
         asyncio.run(security_staff.remove_staff_assignment(1, "member", 7, 9))
         self.assertIsNone(asyncio.run(security_staff.get_staff_assignment(1, "member", 7)))
 
+    def test_corrupt_deny_json_fails_closed(self):
+        asyncio.run(security_staff.save_staff_assignment(1, "role", 22, "high", 9))
+        with __import__("sqlite3").connect(self.path) as db:
+            db.execute("UPDATE cutie_security_staff_access SET custom_deny_json='not-json' WHERE target_id=22")
+        self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
+            1, 55, 1, {22}, "moderation.timeout")))
+
+    def test_unknown_persisted_override_key_fails_closed(self):
+        asyncio.run(security_staff.save_staff_assignment(1, "role", 22, "high", 9))
+        with __import__("sqlite3").connect(self.path) as db:
+            db.execute("UPDATE cutie_security_staff_access SET custom_allow_json='[\"unknown.permission\"]' WHERE target_id=22")
+        self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
+            1, 55, 1, {22}, "moderation.timeout")))
+
+    def test_non_list_override_json_fails_closed_even_with_profile_grant(self):
+        asyncio.run(security_staff.save_staff_assignment(1, "role", 22, "high", 9))
+        with __import__("sqlite3").connect(self.path) as db:
+            db.execute("UPDATE cutie_security_staff_access SET custom_deny_json='{\"moderation.timeout\":true}' WHERE target_id=22")
+        self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
+            1, 55, 1, {22}, "moderation.timeout")))
+
 
 if __name__ == "__main__":
     unittest.main()

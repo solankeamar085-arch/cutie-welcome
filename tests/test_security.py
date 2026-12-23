@@ -160,6 +160,30 @@ class SecuritySettingsTests(unittest.TestCase):
         self.assertIn("Auto Setup", embed.description)
         self.assertIn("private security logs", embed.description.lower())
 
+    def test_moderate_response_escapes_markdown_and_suppresses_mentions(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild = MagicMock()
+            interaction.guild.id = 101
+            interaction.guild.owner_id = 1
+            interaction.user.id = 55
+            interaction.user.roles = []
+            interaction.response.defer = AsyncMock()
+            interaction.followup.send = AsyncMock()
+            target = MagicMock()
+            target.mention = "<@77>"
+            reason = "**urgent** @everyone `test`"
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                 patch.object(security_staff, "staff_permission_allowed", AsyncMock(return_value=True)), \
+                 patch("security_moderation.execute_member_action", AsyncMock(return_value=42)):
+                await security.moderate_member(interaction, target, "warn", reason)
+            interaction.followup.send.assert_awaited_once()
+            sent = interaction.followup.send.await_args
+            self.assertIn(discord.utils.escape_markdown(reason[:500]), sent.args[0])
+            self.assertNotIn(reason, sent.args[0])
+            self.assertIs(sent.kwargs["allowed_mentions"], discord.AllowedMentions.none())
+        asyncio.run(run())
+
 
 if __name__ == "__main__":
     unittest.main()

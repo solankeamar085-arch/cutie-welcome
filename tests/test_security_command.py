@@ -629,5 +629,29 @@ class ModerateCommandFailureTests(unittest.TestCase):
         asyncio.run(run())
 
 
+
+
+    def test_case_history_view_rejects_wrong_user_before_permission_check(self):
+        async def run():
+            from security import ModerationCaseHistoryView
+            interaction = MagicMock()
+            interaction.guild_id = 123
+            interaction.user.id = 99
+            interaction.response.send_message = AsyncMock()
+            view = ModerationCaseHistoryView(guild_id=123, user_id=55, page=0)
+
+            with patch.object(security, "_case_permission", AsyncMock()) as permission:
+                allowed = await view.interaction_check(interaction)
+
+            self.assertFalse(allowed)
+            permission.assert_not_awaited()
+            interaction.response.send_message.assert_awaited_once()
+            response = interaction.response.send_message.await_args
+            self.assertIn("original staff member and server", response.args[0])
+            self.assertTrue(response.kwargs["ephemeral"])
+
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

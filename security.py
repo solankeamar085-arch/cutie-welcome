@@ -95,6 +95,13 @@ async def save_log_setup(
         await db.commit()
 
 
+def _category_has_other_channels(category, existing_channel) -> bool:
+    """Return true when a category contains channels other than the security log."""
+    if category is None:
+        return False
+    return any(child.id != getattr(existing_channel, "id", None) for child in category.channels)
+
+
 async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextChannel, bool]:
     """Create or safely reuse the dedicated security category/log channel."""
     settings = await get_security_settings(guild.id)
@@ -134,7 +141,7 @@ async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextC
     # Never rewrite a shared category's ACL: that could unexpectedly hide
     # unrelated channels or revoke staff access. If it contains other channels,
     # create a dedicated category and move only the security log channel.
-    if category is not None and any(child != existing for child in category.channels):
+    if _category_has_other_channels(category, existing):
         category = None
     if category is None:
         category = await guild.create_category(

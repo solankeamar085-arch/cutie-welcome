@@ -220,7 +220,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.guild.id = 123
             interaction.response.send_message = AsyncMock()
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.list_cases", AsyncMock(return_value=[])) as list_cases:
                 await security.case_list(interaction)
 
@@ -240,7 +240,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.user.id = 55
             interaction.response.send_message = AsyncMock()
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.get_case", AsyncMock(return_value=None)) as get_case:
                 await security.case_view(interaction, 404)
 
@@ -263,7 +263,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             target.id = 77
             target.mention = "<@77>"
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.create_case", AsyncMock(side_effect=RuntimeError("db unavailable"))) as create_case:
                 await security.case_add(interaction, target, "warn", "Test reason")
 
@@ -310,7 +310,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             target.id = 77
             target.mention = "<@77>"
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.create_case", AsyncMock(return_value=12)) as create_case:
                 await security.case_add(interaction, target, "warn", "Test reason")
 
@@ -333,7 +333,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.user.id = 55
             interaction.response.send_message = AsyncMock()
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.resolve_case", AsyncMock(side_effect=ValueError("Invalid resolution note"))) as resolve_case:
                 await security.case_resolve(interaction, 7, "bad note")
 
@@ -352,7 +352,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.user.id = 55
             interaction.response.send_message = AsyncMock()
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \
                  patch("security_moderation.create_case", AsyncMock()) as create_case:
                 await security.case_add(interaction, MagicMock(), "warn", "Test reason")
 
@@ -369,7 +369,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.user.id = 55
             interaction.response.send_message = AsyncMock()
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \
                  patch("security_moderation.resolve_case", AsyncMock()) as resolve_case:
                 await security.case_resolve(interaction, 7, "Resolution note")
 
@@ -388,7 +388,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.user.id = 55
             interaction.response.send_message = AsyncMock()
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.resolve_case", AsyncMock(return_value=True)) as resolve_case:
                 await security.case_resolve(interaction, 7, "Reviewed and closed")
 
@@ -415,7 +415,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
                 "case_type": "warn", "status": "open", "reason": "Filtered record",
             }]
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.list_cases", AsyncMock(return_value=cases)) as list_cases:
                 await security.case_list(interaction, target)
 
@@ -441,8 +441,8 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.followup.send = AsyncMock()
             target = MagicMock()
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
-                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=False)) as action_permission, \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=False)) as action_permission, \
                  patch("security_moderation.execute_member_action", AsyncMock()) as execute:
                 await security.moderate_member(interaction, target, "ban", "Test reason")
 
@@ -470,8 +470,8 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.followup.send = AsyncMock()
             target = MagicMock()
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
-                 patch("security_staff.staff_permission_allowed", AsyncMock()) as action_permission, \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                 patch("security_staff.staff_permission_allowed", AsyncMock()) as action_permission, \
                  patch("security_moderation.execute_member_action", AsyncMock()) as execute:
                 await security.moderate_member(interaction, target, "massban", "Test reason")
 
@@ -499,8 +499,8 @@ class ModerateCommandFailureTests(unittest.TestCase):
             target.mention = "<@77>"
             forbidden = __import__("discord").Forbidden(MagicMock(), "Discord denied action")
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
-                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(side_effect=forbidden)) as execute:
                 await security.moderate_member(interaction, target, "ban", "Test reason")
 
@@ -530,8 +530,8 @@ class ModerateCommandFailureTests(unittest.TestCase):
             target = MagicMock()
             target.mention = "<@77>"
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
-                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(return_value=19)) as execute:
                 await security.moderate_member(interaction, target, "kick", "Test reason")
 
@@ -727,7 +727,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             previous_disabled = view.previous.disabled
             next_disabled = view.next.disabled
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \
                  patch("security_moderation.list_cases", AsyncMock()) as list_cases:
                 allowed = await view.interaction_check(interaction)
                 if allowed:
@@ -757,7 +757,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             view = ModerationCaseHistoryView(guild_id=123, user_id=55, page=1)
             view.status_filter = "open"
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \
                  patch("security_moderation.list_cases", AsyncMock()) as list_cases:
                 allowed = await view.interaction_check(interaction)
 
@@ -1108,7 +1108,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
                       "case_type": "warn", "status": "open", "reason": "Review"}
                      for i in range(10)]
 
-            with patch("security_moderation.list_cases", AsyncMock(return_value=cases)), \\
+            with patch("security_moderation.list_cases", AsyncMock(return_value=cases)), \
                  patch("security.moderation_cases_embed", return_value="page-one-embed") as make_embed:
                 await view.next.callback(view, interaction, MagicMock())
 
@@ -1135,7 +1135,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
                 "case_type": "warn", "status": "open", "reason": f"Previous-page record {i}",
             } for i in range(10)]
 
-            with patch("security_moderation.list_cases", AsyncMock(return_value=cases)), \\
+            with patch("security_moderation.list_cases", AsyncMock(return_value=cases)), \
                  patch("security.moderation_cases_embed", return_value="page-one-embed") as make_embed:
                 await view.previous.callback(view, interaction, MagicMock())
 
@@ -1245,7 +1245,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             view.previous.disabled = False
             view.next.disabled = False
 
-            with patch("security_staff.staff_permission_allowed", AsyncMock(return_value=False)) as permission, \\
+            with patch("security_staff.staff_permission_allowed", AsyncMock(return_value=False)) as permission, \
                  patch("security_moderation.list_cases", AsyncMock()) as list_cases:
                 await view.next.callback(view, interaction, MagicMock())
 

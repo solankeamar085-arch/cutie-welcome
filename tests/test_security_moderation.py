@@ -173,6 +173,16 @@ class ModerationCaseTests(unittest.TestCase):
             self.assertEqual(await moderation.list_cases(84), [])
         asyncio.run(run())
 
+    def test_case_list_renderer_limits_reason_preview(self):
+        from security import _format_case_list_line
+        case = {
+            "case_id": 13, "target_id": 789, "case_type": "note",
+            "status": "open", "reason": "R" * 500,
+        }
+        rendered = _format_case_list_line(case)
+        self.assertIn("R" * 120, rendered)
+        self.assertNotIn("R" * 121, rendered)
+
     def test_case_list_renderer_escapes_untrusted_markdown_fields(self):
         case = {
             "case_id": 12,

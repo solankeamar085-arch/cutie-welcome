@@ -179,6 +179,14 @@ class LevelingTests(unittest.TestCase):
         self.assertIn("view=RewardRolePicker(self.guild_id, level)", source)
         self.assertNotIn('role_id = discord.ui.TextInput(label="Role ID', source)
 
+    def test_leaderboard_studio_mounts_channel_picker_and_test_post(self):
+        source = Path(leveling.__file__).read_text(encoding="utf-8")
+        studio = source[source.index("class LeaderboardStudio"):source.index("async def leaderboard_embed")]
+        self.assertIn("self.add_item(LeaderboardChannelSelect(guild_id))", studio)
+        self.assertIn('label="Post Test"', studio)
+        self.assertIn("weekly_leaderboard_channel_id", studio)
+        self.assertIn("channel.send(embed=await leaderboard_embed", studio)
+
     def test_leaderboard_studio_upload_channel_and_weekly_schedule(self):
         source = Path(leveling.__file__).read_text(encoding="utf-8")
         self.assertIn("class LeaderboardBannerUploadModal", source)

@@ -45,7 +45,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.user.id = 55
             interaction.response.send_message = AsyncMock()
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \
                  patch("security_moderation.get_case", AsyncMock()) as get_case:
                 await security.case_view(interaction, 7)
 
@@ -62,7 +62,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.user.id = 55
             interaction.response.send_message = AsyncMock()
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.get_case", AsyncMock(side_effect=RuntimeError("db unavailable"))):
                 await security.case_view(interaction, 7)
 
@@ -73,6 +73,65 @@ class ModerateCommandFailureTests(unittest.TestCase):
             self.assertNotIn("Case #7", response.args[0])
             self.assertTrue(response.kwargs["ephemeral"])
 
+        asyncio.run(run())
+
+
+    def test_case_list_permission_denial_stops_before_database_read(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.response.send_message = AsyncMock()
+            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \\
+                 patch("security_moderation.list_cases", AsyncMock()) as list_cases:
+                await security.case_list(interaction)
+            permission.assert_awaited_once()
+            list_cases.assert_not_awaited()
+            interaction.response.send_message.assert_not_awaited()
+        asyncio.run(run())
+
+    def test_case_list_database_error_returns_private_failure(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.response.send_message = AsyncMock()
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+                 patch("security_moderation.list_cases", AsyncMock(side_effect=RuntimeError("db unavailable"))):
+                await security.case_list(interaction)
+            interaction.response.send_message.assert_awaited_once()
+            response = interaction.response.send_message.await_args
+            self.assertIn("couldn't load", response.args[0].lower())
+            self.assertIn("database logs", response.args[0].lower())
+            self.assertTrue(response.kwargs["ephemeral"])
+        asyncio.run(run())
+
+    def test_case_resolve_permission_denial_stops_before_database_write(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.user.id = 55
+            interaction.response.send_message = AsyncMock()
+            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \\
+                 patch("security_moderation.resolve_case", AsyncMock()) as resolve_case:
+                await security.case_resolve(interaction, 7)
+            permission.assert_awaited_once()
+            resolve_case.assert_not_awaited()
+            interaction.response.send_message.assert_not_awaited()
+        asyncio.run(run())
+
+    def test_case_resolve_database_error_returns_private_failure_without_success_claim(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.user.id = 55
+            interaction.response.send_message = AsyncMock()
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+                 patch("security_moderation.resolve_case", AsyncMock(side_effect=RuntimeError("db unavailable"))):
+                await security.case_resolve(interaction, 7)
+            interaction.response.send_message.assert_awaited_once()
+            response = interaction.response.send_message.await_args
+            self.assertIn("couldn't update", response.args[0].lower())
+            self.assertIn("no success was reported", response.args[0].lower())
+            self.assertTrue(response.kwargs["ephemeral"])
         asyncio.run(run())
 
 

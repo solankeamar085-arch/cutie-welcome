@@ -25,7 +25,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(side_effect=failure)):
-                await security.moderate_member(interaction, target, "kick", "Test reason")
+                await security.moderate_member.callback(interaction, target, "kick", "Test reason")
 
             interaction.followup.send.assert_awaited_once()
             message = interaction.followup.send.await_args.args[0]
@@ -444,7 +444,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_staff.staff_permission_allowed", AsyncMock(return_value=False)) as action_permission, \
                  patch("security_moderation.execute_member_action", AsyncMock()) as execute:
-                await security.moderate_member(interaction, target, "ban", "Test reason")
+                await security.moderate_member.callback(interaction, target, "ban", "Test reason")
 
             action_permission.assert_awaited_once_with(
                 123, 55, 1, set(), "moderation.ban"
@@ -473,7 +473,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_staff.staff_permission_allowed", AsyncMock()) as action_permission, \
                  patch("security_moderation.execute_member_action", AsyncMock()) as execute:
-                await security.moderate_member(interaction, target, "massban", "Test reason")
+                await security.moderate_member.callback(interaction, target, "massban", "Test reason")
 
             action_permission.assert_not_awaited()
             execute.assert_not_awaited()
@@ -502,7 +502,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(side_effect=forbidden)) as execute:
-                await security.moderate_member(interaction, target, "ban", "Test reason")
+                await security.moderate_member.callback(interaction, target, "ban", "Test reason")
 
             execute.assert_awaited_once()
             interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
@@ -533,7 +533,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(return_value=19)) as execute:
-                await security.moderate_member(interaction, target, "kick", "Test reason")
+                await security.moderate_member.callback(interaction, target, "kick", "Test reason")
 
             execute.assert_awaited_once_with(interaction.guild, target, interaction.user, "kick", "Test reason", None)
             interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)

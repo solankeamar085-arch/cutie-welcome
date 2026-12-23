@@ -1,5 +1,5 @@
-import unittest
-from security_automod import RULES, DEFAULT, validate_config
+import unittest\nfrom unittest.mock import AsyncMock, patch
+from security_automod import RULES, DEFAULT, validate_config, get_all_automod_configs
 
 class AutomodConfigValidationTests(unittest.TestCase):
     def test_all_rules_accept_safe_defaults(self):
@@ -35,7 +35,7 @@ class AutomodConfigValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_config("bad_words", {**DEFAULT, "words": values})
 
-    def test_unknown_rule_rejected(self):
+    def test_batch_loader_returns_safe_defaults_for_all_rules_on_empty_db(self):\n        cursor = AsyncMock()\n        cursor.fetchall.return_value = []\n        db = AsyncMock()\n        db.execute.return_value = cursor\n        class FakeConnection:\n            async def __aenter__(self): return db\n            async def __aexit__(self, *args): return False\n        with patch("security_automod.aiosqlite.connect", return_value=FakeConnection()):\n            configs = __import__("asyncio").run(get_all_automod_configs(123))\n        self.assertEqual(set(configs), set(RULES))\n        self.assertTrue(all(not cfg["enabled"] for cfg in configs.values()))\n\n    def test_unknown_rule_rejected(self):
         with self.assertRaises(ValueError):
             validate_config("made_up", DEFAULT)
 

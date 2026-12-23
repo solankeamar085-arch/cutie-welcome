@@ -372,4 +372,26 @@ class ModerationCaseTests(unittest.TestCase):
                     self.assertEqual(await moderation.list_cases(guild.id), [])
         asyncio.run(run())
 
+    def test_timeout_duration_rejects_bool_and_non_integer_values(self):
+        for invalid_duration in (True, False, 600.0, "600", None):
+            with self.subTest(duration=invalid_duration):
+                with self.assertRaises(ValueError):
+                    moderation.validate_action("timeout", "Strict duration validation", invalid_duration)
+
+    def test_case_reason_length_limit_is_enforced_before_discord_action(self):
+        async def run():
+            guild = SimpleNamespace(id=112, owner_id=1)
+            guild.me = SimpleNamespace(id=9, top_role=20,
+                guild_permissions=SimpleNamespace(kick_members=True))
+            target = SimpleNamespace(id=41, guild=guild, top_role=10)
+            moderator = SimpleNamespace(id=61, guild=guild, top_role=15)
+            async def should_not_run(reason=None):
+                raise AssertionError("Discord action must not run for invalid reason")
+            target.kick = should_not_run
+            with self.assertRaises(ValueError):
+                await moderation.execute_member_action(
+                    guild, target, moderator, "kick", "R" * 1001)
+            self.assertEqual(await moderation.list_cases(112), [])
+        asyncio.run(run())
+
 if __name__=="__main__": unittest.main()

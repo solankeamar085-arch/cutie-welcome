@@ -131,6 +131,20 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class AutomodConfigFailureTests(unittest.IsolatedAsyncioTestCase):
+    async def test_config_database_failure_does_not_record_spam_history(self):
+        from unittest.mock import patch
+        import security_automod_runtime as runtime
+        guild = SimpleNamespace(id=700, me=None)
+        author = SimpleNamespace(id=701, bot=False, roles=[])
+        message = SimpleNamespace(guild=guild, author=author, content="repeated message")
+        with patch.object(runtime, "is_whitelisted", new=AsyncMock(return_value=False)), \
+             patch.object(runtime, "get_all_automod_configs", new=AsyncMock(side_effect=OSError("database unavailable"))), \
+             patch.object(runtime, "_record_message") as record:
+            await runtime.handle_message(message)
+        record.assert_not_called()
+
+
 class AutomodAlertLoggingTests(unittest.IsolatedAsyncioTestCase):
     async def test_alert_without_configured_log_channel_is_safe(self):
         from unittest.mock import patch

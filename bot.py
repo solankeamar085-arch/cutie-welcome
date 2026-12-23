@@ -42,6 +42,17 @@ bot = CutieBot(command_prefix="!", intents=intents)
 @bot.event
 async def on_ready():
     log.info("CUTIE is online as %s (ID: %s)", bot.user, bot.user.id if bot.user else "?")
+    # Remove old guild-scoped command registrations left behind by earlier
+    # versions that copied global commands into every server. Current commands
+    # are registered globally in setup_hook; sync an empty guild tree to delete
+    # only this bot's stale guild-specific registrations.
+    for guild in bot.guilds:
+        try:
+            bot.tree.clear_commands(guild=guild)
+            await bot.tree.sync(guild=guild)
+            log.info("Cleared stale guild-specific slash commands for guild %s", guild.id)
+        except Exception:
+            log.exception("Failed to clear stale guild-specific slash commands for guild %s", guild.id)
 
 @bot.event
 async def on_message(message: discord.Message):

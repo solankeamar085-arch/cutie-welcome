@@ -872,5 +872,33 @@ class ModerateCommandFailureTests(unittest.TestCase):
         asyncio.run(run())
 
 
+    def test_case_history_previous_at_first_page_never_uses_negative_offset(self):
+        async def run():
+            from security import ModerationCaseHistoryView
+            interaction = MagicMock()
+            interaction.response.send_message = AsyncMock()
+            interaction.response.edit_message = AsyncMock()
+            cases = [{
+                "case_id": 51, "target_id": 77, "moderator_id": 55,
+                "case_type": "warn", "status": "open", "reason": "First page record",
+            }]
+            view = ModerationCaseHistoryView(guild_id=123, user_id=55, page=0)
+            view.status_filter = "open"
+
+            with patch("security_moderation.list_cases", AsyncMock(return_value=cases)) as list_cases:
+                await view.previous.callback(view, interaction, MagicMock())
+
+            list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=0)
+            interaction.response.edit_message.assert_awaited_once()
+            interaction.response.send_message.assert_not_awaited()
+            self.assertEqual(view.page, 0)
+            self.assertTrue(view.previous.disabled)
+            self.assertTrue(view.next.disabled)
+            embed = interaction.response.edit_message.await_args.kwargs["embed"]
+            self.assertIn("First page record", embed.fields[0].value)
+
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

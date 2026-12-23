@@ -261,6 +261,8 @@ class ModerationCaseHistoryView(discord.ui.View):
         self.user_id = user_id
         self.page = page
         self.previous.disabled = page == 0
+        # No page after the first is known to exist until the initial query runs.
+        self.next.disabled = True
         self.status_filter = None
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:

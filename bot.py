@@ -89,6 +89,7 @@ async def on_member_join(member: discord.Member):
             return
         try:
             await channel.send(
+                content=member.mention,
                 embed=embed,
                 file=image_file,
                 allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False),

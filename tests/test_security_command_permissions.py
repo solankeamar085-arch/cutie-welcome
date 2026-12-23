@@ -70,8 +70,8 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             interaction.response.defer = AsyncMock()
             target = MagicMock()
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
-                 patch("security_staff.staff_permission_allowed", AsyncMock()) as staff_check, \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                 patch("security_staff.staff_permission_allowed", AsyncMock()) as staff_check, \
                  patch("security_moderation.execute_member_action", AsyncMock()) as execute:
                 await security.moderate_member(interaction, target, "massban", "Denied test")
 
@@ -96,8 +96,8 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             target = MagicMock()
             target.mention = "<@77>"
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
-                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(return_value=42)) as execute:
                 await security.moderate_member(interaction, target, "timeout", "Test reason")
 

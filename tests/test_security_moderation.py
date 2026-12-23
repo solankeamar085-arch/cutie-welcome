@@ -410,6 +410,9 @@ class ModerationCaseTests(unittest.TestCase):
             self.assertEqual(case["reason"], "Document incident only")
         asyncio.run(run())
 
+
+if __name__=="__main__": unittest.main()
+
 if __name__=="__main__": unittest.main()
 
     def test_server_owner_bypasses_moderator_hierarchy_but_not_bot_hierarchy(self):

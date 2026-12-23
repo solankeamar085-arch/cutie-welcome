@@ -23,6 +23,10 @@ class WhitelistTargetModal(discord.ui.Modal):
         super().__init__(title=f"Whitelist • {operation.title()} target")
         self.parent_panel = parent
         self.operation = operation
+        # Snapshot the panel identity/category: a modal may outlive its view.
+        self.guild_id = parent.guild_id
+        self.user_id = parent.user_id
+        self.category = parent.category
         self.target_id = discord.ui.TextInput(
             label="Member or Role Discord ID", placeholder="Paste numeric ID", min_length=17,
             max_length=20, required=True,
@@ -30,6 +34,10 @@ class WhitelistTargetModal(discord.ui.Modal):
         self.add_item(self.target_id)
 
     async def on_submit(self, interaction: discord.Interaction):
+        if interaction.guild is None or interaction.guild_id != self.guild_id:
+            return await interaction.response.send_message("This whitelist modal belongs to another server.", ephemeral=True)
+        if interaction.user.id != self.user_id:
+            return await interaction.response.send_message("Only the staff member who opened this whitelist panel can submit its changes.", ephemeral=True)
         raw = str(self.target_id.value).strip()
         if not raw.isdigit() or int(raw) <= 0:
             return await interaction.response.send_message("Enter a valid positive Discord ID.", ephemeral=True)
@@ -56,12 +64,12 @@ class WhitelistTargetModal(discord.ui.Modal):
             return await interaction.response.send_message("That ID isn't a member or role in this server. Check the ID and try again.", ephemeral=True)
         try:
             if self.operation == "add":
-                changed = await add_whitelist_entry(guild.id, self.parent_panel.category, target_type, target_id, interaction.user.id)
+                changed = await add_whitelist_entry(guild.id, self.category, target_type, target_id, interaction.user.id)
                 result = "Added to whitelist" if changed else "Already whitelisted (no duplicate created)"
             else:
                 changed = await remove_whitelist_entry(guild.id, self.parent_panel.category, target_type, target_id, interaction.user.id)
                 result = "Removed from whitelist" if changed else "No matching whitelist entry found"
-            await interaction.response.send_message(f"**{CATEGORY_LABELS[self.parent_panel.category]}** • {result} 💗", ephemeral=True)
+            await interaction.response.send_message(f"**{CATEGORY_LABELS[self.category]}** • {result} 💗", ephemeral=True)
         except Exception as exc:
             log.exception("Whitelist UI operation failed")
             if not interaction.response.is_done():

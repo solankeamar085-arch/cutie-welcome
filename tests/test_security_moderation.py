@@ -394,4 +394,20 @@ class ModerationCaseTests(unittest.TestCase):
             self.assertEqual(await moderation.list_cases(112), [])
         asyncio.run(run())
 
+    def test_warn_is_case_only_and_does_not_require_role_hierarchy(self):
+        async def run():
+            guild = SimpleNamespace(id=113, owner_id=1)
+            guild.me = SimpleNamespace(id=9, top_role=20,
+                guild_permissions=SimpleNamespace(kick_members=False, ban_members=False,
+                                                 moderate_members=False))
+            target = SimpleNamespace(id=42, guild=guild, top_role=20)
+            moderator = SimpleNamespace(id=62, guild=guild, top_role=10)
+            case_id = await moderation.execute_member_action(
+                guild, target, moderator, "warn", "Document incident only")
+            case = await moderation.get_case(113, case_id)
+            self.assertEqual(case["case_type"], "warn")
+            self.assertEqual(case["target_id"], 42)
+            self.assertEqual(case["reason"], "Document incident only")
+        asyncio.run(run())
+
 if __name__=="__main__": unittest.main()

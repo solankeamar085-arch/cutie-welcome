@@ -104,6 +104,21 @@ class StaffAssignmentTests(unittest.TestCase):
         self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
             1, 1, 1, set(), "not.valid")))
 
+    def test_guard_rejects_invalid_ids_and_role_collection(self):
+        self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
+            1, 55, 1, [22], "moderation.timeout")))
+        self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
+            True, 55, 1, set(), "moderation.timeout")))
+        self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
+            1, 55, 1, {0}, "moderation.timeout")))
+        self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
+            1, 55, 1, {True}, "moderation.timeout")))
+
+    def test_guard_fails_closed_when_database_cannot_be_opened(self):
+        with patch.object(security_staff, "DB_PATH", Path("/no-such-cutie-folder/staff.sqlite3")):
+            self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
+                1, 55, 1, {22}, "moderation.timeout")))
+
     def test_remove_assignment_is_audited(self):
         asyncio.run(security_staff.save_staff_assignment(1, "member", 7, "low", 9))
         asyncio.run(security_staff.remove_staff_assignment(1, "member", 7, 9))

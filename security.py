@@ -433,7 +433,8 @@ async def case_add(interaction: discord.Interaction, target: discord.Member, cas
         return await interaction.response.send_message(str(exc), ephemeral=True)
     await interaction.response.send_message(
         f"Created CUTIE case **#{case_id}** for {target.mention}. Type: **{case_type}**.\n"
-        "This command records the case only; it has not executed a punishment. 💗", ephemeral=True)
+        "This command records the case only; it has not executed a punishment. 💗",
+        ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
 @app_commands.guild_only()
 @app_commands.command(name="case-list", description="List recent CUTIE moderation cases")
@@ -445,7 +446,9 @@ async def case_list(interaction: discord.Interaction, target: discord.Member | N
     if not cases:
         return await interaction.response.send_message("No moderation cases found for this server/filter 💗", ephemeral=True)
     lines = [f"**#{c['case_id']}** · <@{c['target_id']}> · {c['case_type']} · {c['status']} · {c['reason'][:120]}" for c in cases]
-    await interaction.response.send_message("**Recent CUTIE Cases**\n" + "\n".join(lines), ephemeral=True)
+    await interaction.response.send_message(
+        "**Recent CUTIE Cases**\n" + "\n".join(lines), ephemeral=True,
+        allowed_mentions=discord.AllowedMentions.none())
 
 @app_commands.guild_only()
 @app_commands.command(name="case-resolve", description="Resolve an open CUTIE moderation case")

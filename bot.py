@@ -75,6 +75,11 @@ async def on_message(message: discord.Message):
         await leveling.handle_message(message)
     except Exception:
         log.exception("CUTIE leveling message handler failed")
+    try:
+        from security_automod_runtime import handle_message as handle_automod_message
+        await handle_automod_message(message)
+    except Exception:
+        log.exception("CUTIE Automod message handler failed")
     await bot.process_commands(message)
 
 @bot.event

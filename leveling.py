@@ -553,17 +553,19 @@ class LevelCog(commands.Cog):
     @level_group.command(name="setup", description="Open the all-in-one Level, Ranked & Leaderboard Control Center")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)
-    async def level_setup(self, i, banner: discord.Attachment = None):
-        if banner is not None:
-            if banner.content_type not in {"image/png", "image/jpeg", "image/webp", "image/gif"} or banner.size > 8 * 1024 * 1024:
-                return await i.response.send_message("Banner upload must be PNG, JPG, WEBP or GIF and max 8 MB 💗", ephemeral=True)
-            await save_config(i.guild_id, rank_banner_url=banner.url)
+    async def level_setup(self, i):
         cfg = await get_config(i.guild_id)
-        note = "\n\nBanner uploaded and saved 🎨" if banner else "\n\nTo upload/change the card banner, attach an image to `/levelranked setup` to set/change the ranked card banner."
         home = level_home_embed(cfg)
-        home.add_field(name="Ranked Card Banner", value="Configured" if cfg.get("rank_banner_url") else "Not set", inline=True)
-        if banner:
-            home.add_field(name="Banner Update", value="Uploaded and saved 🎨", inline=True)
+        home.add_field(
+            name="Ranked Card Banner",
+            value="Configured" if cfg.get("rank_banner_url") else "Not set",
+            inline=True,
+        )
+        home.add_field(
+            name="Banner Customization",
+            value="Use Ranked Studio → Customize Card to set or change the banner URL.",
+            inline=False,
+        )
         await i.response.send_message(embed=home, view=LevelHome(i.guild_id), ephemeral=True)
     @level_group.command(name="rank", description="Show your or another member's CUTIE rank card")
     @app_commands.guild_only()

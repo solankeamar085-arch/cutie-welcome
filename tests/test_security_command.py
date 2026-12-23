@@ -167,5 +167,52 @@ class ModerateCommandFailureTests(unittest.TestCase):
             self.assertNotIn("**format**", field_values)
         asyncio.run(run())
 
+    def test_case_list_escapes_untrusted_fields_and_disables_mentions(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.response.send_message = AsyncMock()
+            cases = [{
+                "case_id": 9, "target_id": 77, "moderator_id": 55,
+                "case_type": "note ** @everyone",
+                "status": "open **",
+                "reason": "Suspicious <@123> **format** @here",
+            }]
+
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                 patch("security_moderation.list_cases", AsyncMock(return_value=cases)):
+                await security.case_list(interaction)
+
+            interaction.response.send_message.assert_awaited_once()
+            response = interaction.response.send_args if False else interaction.response.send_message.await_args
+            self.assertTrue(response.kwargs["ephemeral"])
+            self.assertEqual(response.kwargs["allowed_mentions"], __import__("discord").AllowedMentions.none())
+            message = response.args[0]
+            self.assertIn("<@77>", message)
+            self.assertIn("<@123>", message)
+            self.assertNotIn("**format**", message)
+            self.assertNotIn("@everyone", message)
+            self.assertNotIn("@here", message)
+        asyncio.run(run())
+
+    def test_case_resolve_missing_or_already_resolved_reports_no_change(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.user.id = 55
+            interaction.response.send_message = AsyncMock()
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                 patch("security_moderation.resolve_case", AsyncMock(return_value=False)) as resolve_case:
+                await security.case_resolve(interaction, 404)
+
+            resolve_case.assert_awaited_once_with(123, 404, 55, "")
+            interaction.response.send_message.assert_awaited_once()
+            response = interaction.response.send_message.await_args
+            self.assertIn("not found", response.args[0].lower())
+            self.assertIn("already resolved", response.args[0].lower())
+            self.assertNotIn("Resolved case", response.args[0])
+            self.assertTrue(response.kwargs["ephemeral"])
+        asyncio.run(run())
+
 if __name__ == "__main__":
     unittest.main()

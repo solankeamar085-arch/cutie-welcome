@@ -194,7 +194,7 @@ class StaffAssignmentTests(unittest.TestCase):
             button = SimpleNamespace()
             with patch.object(security_staff, "save_staff_assignment",
                               side_effect=aiosqlite.OperationalError("disk unavailable")):
-                await view.save_assignment.callback(view, interaction, button)
+                await view.save_assignment.callback(interaction)
             interaction.response.send_message.assert_awaited_once()
             message = interaction.response.send_message.await_args.args[0]
             self.assertIn("Couldn't save", message)
@@ -215,7 +215,7 @@ class StaffAssignmentTests(unittest.TestCase):
             button = SimpleNamespace()
             with patch.object(security_staff, "remove_staff_assignment",
                               side_effect=aiosqlite.OperationalError("disk unavailable")):
-                await view.remove_assignment.callback(view, interaction, button)
+                await view.remove_assignment.callback(interaction)
             interaction.response.send_message.assert_awaited_once()
             message = interaction.response.send_message.await_args.args[0]
             self.assertIn("Couldn't remove", message)

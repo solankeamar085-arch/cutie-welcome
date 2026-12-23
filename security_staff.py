@@ -103,6 +103,47 @@ async def remove_staff_assignment(guild_id: int, target_type: str, target_id: in
         await db.commit()
 
 
+async def staff_permission_allowed(guild_id: int, member_id: int, guild_owner_id: int,
+                                  member_role_ids: set[int], permission: str) -> bool:
+    """Resolve persisted member/role assignments and custom overrides fail-closed.
+
+    Use this guard at the start of every CUTIE security command, button, and
+    automated staff-only action. Server owner remains the sole safety bypass.
+    """
+    if permission not in PERMISSIONS:
+        return False
+    if member_id == guild_owner_id:
+        return True
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT target_type,target_id,profile,custom_allow_json,custom_deny_json "
+            "FROM cutie_security_staff_access WHERE guild_id=? AND "
+            "((target_type='member' AND target_id=?) OR (target_type='role' AND target_id IN (%s)))"
+            % (",".join("?" for _ in member_role_ids) or "NULL"),
+            (guild_id, member_id, *sorted(member_role_ids)))
+        rows = [dict(row) for row in await cur.fetchall()]
+    if not rows:
+        return False
+    # A direct member assignment takes precedence over role profiles. Among role
+    # assignments choose highest tier, while any explicit deny wins globally.
+    member_rows = [row for row in rows if row["target_type"] == "member"]
+    selected = member_rows or rows
+    tier_order = {"low": 1, "medium": 2, "melium": 3, "high": 4}
+    profile = max((row["profile"] for row in selected),
+                  key=lambda p: tier_order.get(p, 0), default=None)
+    from security_permissions import permission_in_profile
+    allowed = permission_in_profile(profile, permission)
+    for row in selected:
+        deny = set(json.loads(row["custom_deny_json"] or "[]"))
+        allow = set(json.loads(row["custom_allow_json"] or "[]"))
+        if permission in deny:
+            return False
+        if permission in allow:
+            allowed = True
+    return allowed
+
+
 class StaffPermissionManager(discord.ui.View):
     """Private owner-only panel; selecting a target and profile saves an assignment."""
     def __init__(self, guild_id: int, owner_id: int):

@@ -517,6 +517,12 @@ async def case_add(interaction: discord.Interaction, target: discord.Member, cas
         case_id = await create_case(interaction.guild.id, target.id, interaction.user.id, case_type, reason)
     except ValueError as exc:
         return await interaction.response.send_message(str(exc), ephemeral=True)
+    except Exception:
+        log.exception("Unable to create moderation case for guild %s", interaction.guild.id)
+        return await interaction.response.send_message(
+            "CUTIE couldn't save this case. Check host/database logs; no success was reported. 💗",
+            ephemeral=True,
+        )
     await interaction.response.send_message(
         f"Created CUTIE case **#{case_id}** for {target.mention}. Type: **{case_type}**.\n"
         "This command records the case only; it has not executed a punishment. 💗",
@@ -561,6 +567,12 @@ async def case_resolve(interaction: discord.Interaction, case_id: int, note: str
         changed = await resolve_case(interaction.guild.id, case_id, interaction.user.id, note)
     except ValueError as exc:
         return await interaction.response.send_message(str(exc), ephemeral=True)
+    except Exception:
+        log.exception("Unable to resolve moderation case for guild %s", interaction.guild.id)
+        return await interaction.response.send_message(
+            "CUTIE couldn't update this case. Check host/database logs; no success was reported. 💗",
+            ephemeral=True,
+        )
     if not changed:
         return await interaction.response.send_message("Case not found in this server or already resolved 💗", ephemeral=True)
     await interaction.response.send_message(f"Resolved case **#{case_id}** and wrote an audit record 💗", ephemeral=True)

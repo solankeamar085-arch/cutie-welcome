@@ -32,6 +32,7 @@ class CutieBot(commands.Bot):
         await role_react.setup(self)
         await ticket_apply.setup(self)
         await leveling.setup(self)
+        self.add_view(overview.OverviewView())  # Persistent /overview dropdown + refresh controls
         synced = await self.tree.sync()
         log.info("Synced %d application commands.", len(synced))
 

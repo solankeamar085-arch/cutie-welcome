@@ -517,6 +517,35 @@ class LeaderboardModal(discord.ui.Modal, title="🏆 Customize Leaderboard"):
         await i.response.send_message("Leaderboard design saved 🎨", ephemeral=True)
 
 
+class LeaderboardBannerUploadModal(discord.ui.Modal, title='🖼️ Upload Leaderboard Banner'):
+    upload = discord.ui.Label(text='Choose leaderboard banner', description='PNG, JPG, GIF or WEBP • max 8 MB', component=discord.ui.FileUpload(required=True, min_values=1, max_values=1))
+    def __init__(self, guild_id):
+        super().__init__(); self.guild_id = guild_id
+    async def on_submit(self, i):
+        if not self.upload.component.values:
+            return await i.response.send_message('Please attach a banner image first 💗', ephemeral=True)
+        attachment = self.upload.component.values[0]
+        if attachment.content_type not in {'image/png', 'image/jpeg', 'image/gif', 'image/webp'} or attachment.size > 8 * 1024 * 1024:
+            return await i.response.send_message('Upload PNG/JPG/GIF/WEBP under 8 MB 💗', ephemeral=True)
+        try:
+            posted = await i.channel.send(content='🖼️ **CUTIE Leaderboard Banner** — uploaded by a server manager.', file=await attachment.to_file())
+            await save_config(self.guild_id, leaderboard_banner_url=posted.attachments[0].url)
+        except (discord.HTTPException, IndexError):
+            log.exception('Leaderboard banner upload failed in guild %s', self.guild_id)
+            return await i.response.send_message('Banner upload failed. Check bot permissions and try again 💗', ephemeral=True)
+        await i.response.send_message('Leaderboard banner uploaded and saved! 🎀', ephemeral=True)
+
+
+class LeaderboardChannelSelect(discord.ui.ChannelSelect):
+    def __init__(self, guild_id):
+        super().__init__(placeholder='Choose weekly leaderboard channel…', channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=1)
+        self.guild_id = guild_id
+    async def callback(self, i):
+        channel = self.values[0]
+        await save_config(self.guild_id, weekly_leaderboard_channel_id=channel.id, weekly_leaderboard_enabled=1)
+        await i.response.send_message(f'Weekly leaderboard channel set to {channel.mention}. Sunday auto-post is ON 🗓️', ephemeral=True)
+
+
 class LeaderboardStudio(discord.ui.View):
     def __init__(self, guild_id):
         super().__init__(timeout=300); self.guild_id = guild_id
@@ -531,7 +560,11 @@ class LeaderboardStudio(discord.ui.View):
     async def customize(self, i, b):
         await i.response.send_modal(LeaderboardModal(self.guild_id, await get_config(self.guild_id)))
 
-    @discord.ui.button(label="Preview Leaderboard", emoji="👀", style=discord.ButtonStyle.success, row=0)
+    @discord.ui.button(label="Upload Banner", emoji="🖼️", style=discord.ButtonStyle.success, row=0)
+    async def upload_banner(self, i, b):
+        await i.response.send_modal(LeaderboardBannerUploadModal(self.guild_id))
+
+    @discord.ui.button(label="Preview Leaderboard", emoji="👀", style=discord.ButtonStyle.secondary, row=0)
     async def preview(self, i, b):
         await i.response.send_message(embed=await leaderboard_embed(i.guild, await get_config(self.guild_id)), ephemeral=True)
 

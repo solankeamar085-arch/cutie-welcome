@@ -6,7 +6,8 @@ from discord.ext import commands
 
 from config import DB_PATH, DATA_DIR
 from security_staff import StaffPermissionManager, init_staff_db
-from security_antinuke import init_antinuke_db, AntiNukeConfigView\nfrom security_whitelist import init_whitelist_db
+from security_antinuke import init_antinuke_db, AntiNukeConfigView
+from security_whitelist import init_whitelist_db
 
 log = logging.getLogger("cutie.security")
 LOG_CATEGORY_NAME = "CUTIE SECURITY"

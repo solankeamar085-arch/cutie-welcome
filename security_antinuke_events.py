@@ -210,6 +210,7 @@ def register_antinuke_listeners(bot):
     bot.add_listener(on_role_delete, "on_guild_role_delete")
     bot.add_listener(on_role_create, "on_guild_role_create")
     bot.add_listener(on_member_ban, "on_member_ban")
+    bot.add_listener(on_member_remove, "on_member_remove")
     bot.add_listener(on_member_join, "on_member_join")
     bot.add_listener(on_member_update, "on_member_update")
     bot.add_listener(on_guild_update, "on_guild_update")

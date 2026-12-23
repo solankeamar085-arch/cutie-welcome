@@ -149,16 +149,14 @@ async def on_app_command_error(interaction: discord.Interaction, error: app_comm
             if interaction.guild_id:
                 if not interaction.response.is_done():
                     await interaction.response.defer(ephemeral=True, thinking=True)
-                # First remove any obsolete guild-only command definitions from Discord.
-                # Syncing the empty guild tree clears stale signatures before publishing current ones.
+                # Remove guild-specific registrations only. Do NOT copy global commands
+                # into the guild tree: that creates a second guild-scoped set alongside
+                # the global commands and makes Discord show duplicate slash commands.
                 bot.tree.clear_commands(guild=interaction.guild)
-                removed = await bot.tree.sync(guild=interaction.guild)
-                log.warning("Cleared stale guild commands during mismatch recovery: %d", len(removed))
-                bot.tree.copy_global_to(guild=interaction.guild)
-                refreshed = await bot.tree.sync(guild=interaction.guild)
-                log.warning("Mismatch recovery synced guild commands: %s", [getattr(c, "qualified_name", getattr(c, "name", str(c))) for c in refreshed])
+                await bot.tree.sync(guild=interaction.guild)
+                log.warning("Cleared guild-specific application command registrations after signature mismatch.")
                 await interaction.followup.send(
-                    "Discord command definitions were refreshed. Please run this command again. If it still fails, send the host log to the bot developer.",
+                    "Removed outdated server-specific command registrations. CUTIE syncs its commands globally at startup; allow Discord a little time to refresh, then try again.",
                     ephemeral=True,
                 )
             else:

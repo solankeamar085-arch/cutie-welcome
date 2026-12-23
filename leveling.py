@@ -243,8 +243,7 @@ def level_embed(member, xp, cfg):
     embed = discord.Embed(title=format_card(cfg["rank_title"], member, level, rank, xp),
                           description=format_card(cfg["rank_message"], member, level, rank, xp),
                           color=ACCENT)
-    embed.add_field(name="📊 Level Progress", value=f"**{progress:,} / {needed:,} XP**
-{level} → {level + 1}", inline=False)
+    embed.add_field(name="📊 Level Progress", value=f"**{progress:,} / {needed:,} XP**\n{level} → {level + 1}", inline=False)
     embed.add_field(name="🌸 Ranked Tier", value=f"**{rank_emblem(rank)} {rank}**", inline=True)
     embed.set_thumbnail(url=member.display_avatar.url)
     if cfg.get("rank_banner_url"):

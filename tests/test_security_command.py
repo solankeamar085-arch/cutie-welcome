@@ -841,5 +841,36 @@ class ModerateCommandFailureTests(unittest.TestCase):
         asyncio.run(run())
 
 
+    def test_case_history_filter_empty_result_restores_current_state_and_button(self):
+        async def run():
+            from security import ModerationCaseHistoryView
+            interaction = MagicMock()
+            interaction.response.send_message = AsyncMock()
+            interaction.response.edit_message = AsyncMock()
+            view = ModerationCaseHistoryView(guild_id=123, user_id=55, page=2)
+            view.status_filter = None
+            view.previous.disabled = False
+            view.next.disabled = False
+            button = MagicMock()
+            button.label = "Open Cases Only"
+
+            with patch("security_moderation.list_cases", AsyncMock(return_value=[])) as list_cases:
+                await view.open_only.callback(view, interaction, button)
+
+            list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=0)
+            interaction.response.send_message.assert_awaited_once()
+            response = interaction.response.send_message.await_args
+            self.assertIn("no moderation cases found", response.args[0].lower())
+            self.assertTrue(response.kwargs["ephemeral"])
+            interaction.response.edit_message.assert_not_awaited()
+            self.assertIsNone(view.status_filter)
+            self.assertEqual(view.page, 2)
+            self.assertEqual(button.label, "Open Cases Only")
+            self.assertFalse(view.previous.disabled)
+            self.assertFalse(view.next.disabled)
+
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -52,14 +52,17 @@ async def _recent_audit_actor(guild: discord.Guild, action: discord.AuditLogActi
                 continue
             if target_id is not None:
                 target_matches = getattr(entry.target, "id", None) == target_id
-                # webhook_create audit entries target the webhook object, while
-                # on_webhooks_update supplies the channel ID. discord.py exposes
-                # the affected channel through AuditLogEntry.extra.channel.
+                # Webhook audit entries may target the webhook itself; the
+                # gateway event identifies the affected channel via .extra.
                 extra_channel = getattr(getattr(entry, "extra", None), "channel", None)
                 extra_channel_matches = (
                     action == discord.AuditLogAction.webhook_create
                     and getattr(extra_channel, "id", None) == target_id
                 )
+                # Guild-update audit targets are not a dependable guild ID
+                # across discord.py/API versions. Don't infer an actor from ID.
+                if action == discord.AuditLogAction.guild_update:
+                    continue
                 if not (target_matches or extra_channel_matches):
                     continue
             if entry.user is None:

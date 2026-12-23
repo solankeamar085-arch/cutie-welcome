@@ -60,8 +60,19 @@ async def _snapshot(guild):
     return settings, level_cfg, ta, modules, security, role_panels, tickets, reports, applications
 
 
+def _percent(items):
+    total = len(items)
+    enabled = sum(bool(value) for _, value in items)
+    return enabled, total, round(enabled * 100 / total) if total else 0
+
+
+def _progress(percent, filled="💗", empty="🤍"):
+    blocks = round(percent / 10)
+    return filled * blocks + empty * (10 - blocks)
+
+
 def _status_line(name, enabled):
-    return f"{'🟢' if enabled else '⚪'} **{name}** — {'ON' if enabled else 'OFF'}"
+    return f"{'🟢' if enabled else '🔴'} **{name}** — {'ON' if enabled else 'OFF'}"
 
 
 async def build_category_embed(guild, category):
@@ -77,9 +88,12 @@ async def build_category_embed(guild, category):
     title, items, note = groups[category]
     embed = discord.Embed(title=f"୨୧ CUTIE • {title}", color=discord.Color(ACCENT))
     if category == "utility":
-        embed.description = "🟢 **Online / Available**\n\n• /setup — interactive feature setup\n• /cute ping — bot response and runtime info\n• /hex set — embed color customization\n• /overview — module dashboard\n\n" + note
+        utility_items = [("/setup", True), ("/cute ping", True), ("/hex set", True), ("/overview", True)]
+        enabled, total, percent = _percent(utility_items)
+        embed.description = f"🧰 **Utility Health: {percent}%** • {enabled}/{total} available\n{_progress(percent, '🩵', '▫️')}\n\n" + "\n".join(_status_line(name, state) for name, state in utility_items) + f"\n\n{note}"
     else:
-        embed.description = "\n".join(_status_line(name, enabled) for name, enabled in items) + f"\n\n{note}"
+        enabled, total, percent = _percent(items)
+        embed.description = f"**Category Status: {percent}%** • {enabled}/{total} enabled\n{_progress(percent)}\n\n" + "\n".join(_status_line(name, state) for name, state in items) + f"\n\n{note}"
     embed.set_footer(text="CUTIE • Category details ♡ | ON means saved/configured, not necessarily a live health probe.")
     return embed
 

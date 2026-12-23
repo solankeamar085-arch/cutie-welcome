@@ -42,8 +42,6 @@ async def _snapshot(guild):
     modules = [
         ("🌷 Welcome", bool(settings.get("enabled") and settings.get("channel_id"))),
         ("🌙 Goodbye", bool(settings.get("goodbye_enabled") and (settings.get("goodbye_channel_id") or settings.get("channel_id")))),
-        ("🎭 Member Auto Role", bool(settings.get("auto_member_enabled") and settings.get("auto_member_role_ids"))),
-        ("🤖 Bot Auto Role", bool(settings.get("auto_bot_enabled") and settings.get("auto_bot_role_ids"))),
         ("📈 Level / XP", bool(level_cfg.get("enabled"))),
         ("🎫 Ticket", bool(ta and ta["ticket_panel_channel"] and ta["ticket_category"] and ta["ticket_staff_role"])),
         ("🚨 Report", bool(ta and ta["report_staff_role"])),
@@ -93,7 +91,7 @@ async def build_category_embed(guild, category, bot=None):
     groups = {
         "security": ("🛡️ Security", security, "Discord permission checks only; this is not a full security audit."),
         "welcome": ("🌸 Welcome & Community", [m for m in modules if m[0] in ("🌷 Welcome", "🌙 Goodbye")], "Welcome and Goodbye status comes from saved server settings."),
-        "roles": ("🎭 Roles & Auto Role", [m for m in modules if m[0] in ("🎭 Member Auto Role", "🤖 Bot Auto Role", "🎀 Role Panels")], "Auto Role requires suitable bot permissions and role hierarchy. Role Panels shows configured panels."),
+        "roles": ("🎭 Roles & Role Panels", [m for m in modules if m[0] == "🎀 Role Panels"], "Role Panels shows configured panels. Auto Role Studio is not present in the current main branch, so it is intentionally excluded from the status percentage."),
         "level": ("📈 Level & XP", [m for m in modules if m[0] == "📈 Level / XP"], "Level / XP status comes from its saved configuration."),
         "support": ("🎫 Support & Management", [m for m in modules if m[0] in ("🎫 Ticket", "🚨 Report", "📝 Apply")], f"Activity snapshot: Tickets {tickets} • Reports {reports} • Applications {applications}."),
         "utility": ("🧰 Utility", None, "Utility commands are available bot-wide; this category shows command availability, not per-command toggles."),

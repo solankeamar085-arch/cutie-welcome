@@ -121,10 +121,15 @@ async def is_whitelisted(guild_id: int, category: str, member_id: int,
     if any(type(role_id) is not int or role_id <= 0 for role_id in member_role_ids):
         return False
     role_placeholders = ",".join("?" for _ in member_role_ids) or "NULL"
-    async with aiosqlite.connect(DB_PATH) as db:
-        cur = await db.execute(
-            "SELECT 1 FROM cutie_security_whitelist WHERE guild_id=? AND category=? AND "
-            "((target_type='member' AND target_id=?) OR "
-            "(target_type='role' AND target_id IN (" + role_placeholders + "))) LIMIT 1",
-            (guild_id, category, member_id, *sorted(member_role_ids)))
-        return await cur.fetchone() is not None
+    try:
+        async with aiosqlite.connect(DB_PATH) as db:
+            cur = await db.execute(
+                "SELECT 1 FROM cutie_security_whitelist WHERE guild_id=? AND category=? AND "
+                "((target_type='member' AND target_id=?) OR "
+                "(target_type='role' AND target_id IN (" + role_placeholders + "))) LIMIT 1",
+                (guild_id, category, member_id, *sorted(member_role_ids)))
+            return await cur.fetchone() is not None
+    except aiosqlite.Error:
+        # Storage failure must not grant an exemption or crash an event handler.
+        log.exception("Whitelist lookup failed; treating target as not whitelisted")
+        return False

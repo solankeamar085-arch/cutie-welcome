@@ -42,7 +42,7 @@ def _validate_ids(guild_id, target_id, moderator_id):
 
 async def create_case(guild_id: int, target_id: int, moderator_id: int, case_type: str, reason: str) -> int:
     _validate_ids(guild_id, target_id, moderator_id)
-    if case_type not in CASE_TYPES:
+    if not isinstance(case_type, str) or case_type not in CASE_TYPES:
         raise ValueError("Unknown moderation case type.")
     if not isinstance(reason, str) or not reason.strip() or len(reason.strip()) > 1000:
         raise ValueError("Reason must contain 1–1,000 characters.")
@@ -70,7 +70,7 @@ async def list_cases(guild_id: int, target_id: int | None = None, status: str | 
         raise ValueError("Invalid guild ID.")
     if target_id is not None and (type(target_id) is not int or target_id <= 0):
         raise ValueError("Invalid target ID.")
-    if status is not None and status not in CASE_STATUSES:
+    if status is not None and (not isinstance(status, str) or status not in CASE_STATUSES):
         raise ValueError("Unknown case status.")
     if type(limit) is not int or not 1 <= limit <= 25:
         raise ValueError("Limit must be between 1 and 25.")
@@ -109,7 +109,7 @@ class ActionAppliedCaseLoggingError(RuntimeError):
 ACTION_TYPES = {"warn", "timeout", "kick", "ban"}
 
 def validate_action(action: str, reason: str, duration_seconds: int | None = None):
-    if action not in ACTION_TYPES:
+    if not isinstance(action, str) or action not in ACTION_TYPES:
         raise ValueError("Unsupported moderation action.")
     if not isinstance(reason, str) or not reason.strip() or len(reason.strip()) > 1000:
         raise ValueError("Reason must contain 1–1,000 characters.")

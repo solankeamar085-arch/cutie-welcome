@@ -156,6 +156,14 @@ async def on_role_create(role: discord.Role):
     await handle_detected_event(role.guild, "role_create", role.id)
 async def on_member_ban(guild: discord.Guild, user: discord.User):
     await handle_detected_event(guild, "member_ban", user.id)
+async def on_member_remove(member: discord.Member):
+    # A member leaving is not necessarily a kick. Confirm a matching kick audit
+    # entry for this exact target and event time before counting it as AntiNuke.
+    actor, entry = await _recent_audit_actor(
+        member.guild, discord.AuditLogAction.kick, member.id, time.time()
+    )
+    if actor is not None and entry is not None:
+        await handle_detected_event(member.guild, "member_kick", member.id)
 async def on_member_join(member: discord.Member):
     if member.bot:
         await handle_detected_event(member.guild, "bot_add", member.id)

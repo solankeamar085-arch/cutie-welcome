@@ -136,12 +136,31 @@ async def staff_permission_allowed(guild_id: int, member_id: int, guild_owner_id
     # Custom overrides from every applicable assignment are combined: any
     # explicit deny wins globally, while an explicit allow can grant a known
     # permission outside the selected profile.
+    # Validate every persisted row before using any grant. Corrupt DB data must
+    # never turn an otherwise denied action into an exception or a grant.
+    tier_order = {"low": 1, "medium": 2, "melium": 3, "high": 4}
+    parsed_overrides = []
+    for row in rows:
+        if row["profile"] not in tier_order:
+            return False
+        try:
+            allow = json.loads(row["custom_allow_json"] or "[]")
+            deny = json.loads(row["custom_deny_json"] or "[]")
+        except (TypeError, json.JSONDecodeError):
+            return False
+        if (not isinstance(allow, list) or not isinstance(deny, list)
+                or any(not isinstance(key, str) for key in allow + deny)
+                or not set(allow) <= PERMISSIONS or not set(deny) <= PERMISSIONS):
+            return False
+        parsed_overrides.append((set(allow), set(deny)))
+
     member_rows = [row for row in rows if row["target_type"] == "member"]
     role_rows = [row for row in rows if row["target_type"] == "role"]
+    # A direct member profile overrides inherited role profiles. Role/member
+    # custom overrides remain cumulative, and explicit deny wins globally.
     selected_profile_rows = member_rows or role_rows
-    tier_order = {"low": 1, "medium": 2, "melium": 3, "high": 4}
     profile = max((row["profile"] for row in selected_profile_rows),
-                  key=lambda p: tier_order.get(p, 0), default=None)
+                  key=lambda p: tier_order[p], default=None)
     from security_permissions import permission_in_profile
     allowed = permission_in_profile(profile, permission)
     all_denies = set()

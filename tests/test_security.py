@@ -181,7 +181,7 @@ class SecuritySettingsTests(unittest.TestCase):
             sent = interaction.followup.send.await_args
             self.assertIn(discord.utils.escape_markdown(reason[:500]), sent.args[0])
             self.assertNotIn(reason, sent.args[0])
-            self.assertIs(sent.kwargs["allowed_mentions"], discord.AllowedMentions.none())
+            self.assertEqual(sent.kwargs["allowed_mentions"].to_dict(), discord.AllowedMentions.none().to_dict())
         asyncio.run(run())
 
 

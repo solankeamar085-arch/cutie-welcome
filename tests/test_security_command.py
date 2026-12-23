@@ -1230,5 +1230,39 @@ class ModerateCommandFailureTests(unittest.TestCase):
         asyncio.run(run())
 
 
+    def test_case_history_next_page_staff_permission_denial_preserves_filter_and_page(self):
+        async def run():
+            from security import ModerationCaseHistoryView
+            interaction = MagicMock()
+            interaction.guild_id = 123
+            interaction.user.id = 55
+            interaction.guild.owner_id = 1
+            interaction.user.roles = []
+            interaction.response.send_message = AsyncMock()
+            interaction.response.edit_message = AsyncMock()
+            view = ModerationCaseHistoryView(guild_id=123, user_id=55, page=2)
+            view.status_filter = "open"
+            view.previous.disabled = False
+            view.next.disabled = False
+
+            with patch("security_staff.staff_permission_allowed", AsyncMock(return_value=False)) as permission, \\
+                 patch("security_moderation.list_cases", AsyncMock()) as list_cases:
+                await view.next.callback(view, interaction, MagicMock())
+
+            permission.assert_awaited_once_with(123, 55, 1, set(), "moderation.manage_cases")
+            list_cases.assert_not_awaited()
+            interaction.response.send_message.assert_awaited_once()
+            response = interaction.response.send_message.await_args
+            self.assertIn("does not allow", response.args[0].lower())
+            self.assertTrue(response.kwargs["ephemeral"])
+            interaction.response.edit_message.assert_not_awaited()
+            self.assertEqual(view.page, 2)
+            self.assertEqual(view.status_filter, "open")
+            self.assertFalse(view.previous.disabled)
+            self.assertFalse(view.next.disabled)
+
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

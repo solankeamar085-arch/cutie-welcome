@@ -196,6 +196,13 @@ class LevelingTests(unittest.TestCase):
         self.assertTrue(labels)
         self.assertTrue(all(1 <= len(label) <= 45 for label in labels), labels)
 
+    def test_level_announcement_and_studio_test_include_real_member_ping(self):
+        source = Path(leveling.__file__).read_text(encoding="utf-8")
+        self.assertIn("content=message.author.mention + \"\\n\" + text", source)
+        self.assertIn('label="Test Level-Up"', source)
+        self.assertIn("content=i.user.mention + \"\\n\" + message_text", source)
+        self.assertIn("AllowedMentions(users=[i.user], roles=False, everyone=False)", source)
+
 if __name__ == "__main__":
     unittest.main()
 

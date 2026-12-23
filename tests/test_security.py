@@ -209,5 +209,52 @@ class SecuritySettingsTests(unittest.TestCase):
         asyncio.run(run())
 
 
+    def test_auto_setup_applies_staff_read_only_overwrites_to_category_and_channel(self):
+        guild = MagicMock(spec=discord.Guild)
+        guild.id = 778
+        guild.default_role = MagicMock(spec=discord.Role)
+        guild.owner = MagicMock(spec=discord.Member)
+        guild.me = MagicMock(spec=discord.Member)
+        guild.me.guild_permissions.manage_channels = True
+        log_channel = MagicMock(spec=discord.TextChannel)
+        log_channel.id = 50
+        log_channel.name = security.LOG_CHANNEL_NAME
+        category = MagicMock(spec=discord.CategoryChannel)
+        category.id = 60
+        category.name = security.LOG_CATEGORY_NAME
+        category.channels = [log_channel]
+        category.overwrites = {}
+        log_channel.category = category
+        log_channel.overwrites = {}
+        guild.text_channels = [log_channel]
+        guild.categories = [category]
+        guild.roles = []
+        created_roles = [MagicMock(spec=discord.Role) for _ in range(3)]
+        for role, role_id in zip(created_roles, (70, 71, 72)):
+            role.id = role_id
+        role_map = {role.id: role for role in created_roles}
+        guild.get_channel = MagicMock(return_value=None)
+        guild.get_role = MagicMock(side_effect=role_map.get)
+        guild.create_role = AsyncMock(side_effect=created_roles)
+        log_channel.edit = AsyncMock()
+        category.edit = AsyncMock()
+
+        channel, created = asyncio.run(security.auto_create_security_logs(guild))
+
+        self.assertIs(channel, log_channel)
+        self.assertFalse(created)
+        # First edits secure the base ACL; later edits add staff role access.
+        category_staff_acl = category.edit.await_args_list[-1].kwargs["overwrites"]
+        channel_staff_acl = log_channel.edit.await_args_list[-1].kwargs["overwrites"]
+        for acl in (category_staff_acl, channel_staff_acl):
+            self.assertIn(created_roles[1], acl)
+            self.assertIn(created_roles[2], acl)
+            self.assertNotIn(created_roles[0], acl)
+            for role in (created_roles[1], created_roles[2]):
+                self.assertTrue(acl[role].view_channel)
+                self.assertTrue(acl[role].read_message_history)
+                self.assertFalse(acl[role].send_messages)
+
+
 if __name__ == "__main__":
     unittest.main()

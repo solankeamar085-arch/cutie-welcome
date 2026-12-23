@@ -1,5 +1,7 @@
 import logging
 
+import time
+
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -123,6 +125,159 @@ async def on_raw_reaction_remove(payload: discord.RawReactionActionEvent):
         await role_react.handle_raw_reaction(bot, payload, False)
     except Exception:
         log.exception("CUTIE reaction-role remove handler failed")
+
+BOT_STARTED_AT = time.monotonic()
+
+@bot.event
+async def on_ready():
+    log.info("CUTIE is online as %s (ID: %s)", bot.user, bot.user.id if bot.user else "?")
+
+@bot.event
+async def on_message(message: discord.Message):
+    try:
+        await leveling.handle_message(message)
+    except Exception:
+        log.exception("CUTIE leveling message handler failed")
+    await bot.process_commands(message)
+
+@bot.event
+async def on_member_join(member: discord.Member):
+    try:
+        settings = await get_settings(member.guild.id)
+        auto_key = "auto_bot_role_ids" if member.bot else "auto_member_role_ids"
+        enabled_key = "auto_bot_enabled" if member.bot else "auto_member_enabled"
+        if settings.get(enabled_key):
+            me = member.guild.me
+            if me and me.guild_permissions.manage_roles:
+                role_ids = [x for x in str(settings.get(auto_key) or "").split(",") if x.isdigit()]
+                roles = [member.guild.get_role(int(x)) for x in role_ids]
+                roles = [r for r in roles if r and not r.is_default() and not r.managed and r < me.top_role]
+                if roles:
+                    try:
+                        await member.add_roles(*roles, reason="CUTIE Auto Role on member join")
+                        log.info("Auto Role assigned: guild=%s member=%s bot=%s roles=%s", member.guild.id, member.id, member.bot, len(roles))
+                    except discord.Forbidden:
+                        log.warning("Auto Role denied by Discord role hierarchy/permissions: guild=%s member=%s", member.guild.id, member.id)
+                    except discord.HTTPException:
+                        log.exception("Auto Role API failure: guild=%s member=%s", member.guild.id, member.id)
+            else:
+                log.warning("Auto Role enabled but CUTIE lacks Manage Roles: guild=%s", member.guild.id)
+        if member.bot:
+            return
+        embed, image_file, settings = await build_welcome(member)
+        if not settings["enabled"] or not settings["channel_id"]:
+            if image_file:
+                image_file.close()
+            return
+        channel = member.guild.get_channel(settings["channel_id"])
+        if not isinstance(channel, discord.TextChannel):
+            if image_file:
+                image_file.close()
+            log.warning("Welcome channel is missing or is not a text channel for guild %s", member.guild.id)
+            return
+        try:
+            await channel.send(
+                embed=embed,
+                file=image_file,
+                allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False),
+            )
+        finally:
+            if image_file:
+                image_file.close()
+    except Exception:
+        log.exception("Failed to send welcome message in guild %s", member.guild.id)
+
+@bot.event
+async def on_member_remove(member: discord.Member):
+    try:
+        settings = await get_settings(member.guild.id)
+        if not settings["goodbye_enabled"]:
+            return
+        channel_id = settings.get("goodbye_channel_id") or settings.get("channel_id")
+        channel = member.guild.get_channel(channel_id) if channel_id else None
+        if not isinstance(channel, discord.TextChannel):
+            return
+        embed = discord.Embed(
+            title=settings.get("goodbye_title") or "A member said goodbye 👋",
+            description=format_message(settings.get("goodbye_message") or "We will miss you, {user}! Take care 💗", member),
+            color=discord.Color(settings.get("goodbye_color", settings["color"])),
+        )
+        embed.set_thumbnail(url=member.display_avatar.url)
+        if settings.get("goodbye_footer"):
+            embed.set_footer(text=format_message(settings["goodbye_footer"], member))
+        await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+    except Exception:
+        log.exception("Failed to send goodbye message in guild %s", member.guild.id)
+
+@bot.event
+async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
+    try:
+        await role_react.handle_raw_reaction(bot, payload, True)
+    except Exception:
+        log.exception("CUTIE reaction-role add handler failed")
+
+@bot.event
+async def on_raw_reaction_remove(payload: discord.RawReactionActionEvent):
+    try:
+        await role_react.handle_raw_reaction(bot, payload, False)
+    except Exception:
+        log.exception("CUTIE reaction-role remove handler failed")
+
+
+cute_group = app_commands.Group(name="cute", description="CUTIE bot utilities")
+
+@cute_group.command(name="ping", description="Check CUTIE health, gateway, response, uptime and server stats")
+@app_commands.guild_only()
+async def cute_ping(interaction: discord.Interaction):
+    started = time.monotonic()
+    embed = discord.Embed(
+        title="୨୧ CUTIE • Ping",
+        description="♡ **I'm awake & ready to help!**\n> 🌷 **Status:** Online • All systems purring",
+        color=discord.Color(0xF4B8D7),
+        timestamp=discord.utils.utcnow(),
+    )
+    avatar = bot.user.display_avatar.url if bot.user else discord.Embed.Empty
+    embed.set_author(name="CUTIE SYSTEM", icon_url=avatar)
+    embed.add_field(name="🌐 Gateway", value="**Checking…**", inline=True)
+    embed.add_field(name="💓 Response", value="**Checking…**", inline=True)
+    embed.add_field(name="⏱️ Uptime", value="**Checking…**", inline=True)
+    embed.add_field(name="🏠 Servers", value=f"**{len(bot.guilds):,}**", inline=True)
+    member_total = sum((guild.member_count or 0) for guild in bot.guilds)
+    embed.add_field(name="🐾 Members", value=f"**{member_total:,}**", inline=True)
+    embed.set_footer(text="♡ CUTIE • Live bot diagnostics", icon_url=avatar)
+    await interaction.response.send_message(embed=embed)
+
+    response_ms = (time.monotonic() - started) * 1000
+    gateway_ms = bot.latency * 1000 if bot.latency is not None else None
+    uptime_seconds = max(0, int(time.monotonic() - BOT_STARTED_AT))
+    days, remainder = divmod(uptime_seconds, 86400)
+    hours, remainder = divmod(remainder, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    uptime_parts = []
+    if days:
+        uptime_parts.append(f"{days}d")
+    if hours or days:
+        uptime_parts.append(f"{hours}h")
+    if minutes or hours or days:
+        uptime_parts.append(f"{minutes}m")
+    uptime_parts.append(f"{seconds}s")
+    uptime = " ".join(uptime_parts)
+    gateway_value = (
+        f"🟢 **{gateway_ms:.1f} ms**" if gateway_ms is not None and gateway_ms < 150
+        else f"🟡 **{gateway_ms:.1f} ms**" if gateway_ms is not None
+        else "🔴 **Unavailable**"
+    )
+    embed.set_field_at(0, name="📡 Gateway", value=gateway_value, inline=True)
+    embed.set_field_at(
+        1,
+        name=f"💓 Response · 🌸 {response_ms:.1f} ms",
+        value="Command answered",
+        inline=True,
+    )
+    embed.set_field_at(2, name="⏳ Uptime", value=f"🕰️ **{uptime}**", inline=True)
+    await interaction.edit_original_response(embed=embed)
+
+bot.tree.add_command(cute_group)
 
 hex_group = app_commands.Group(name="hex", description="CUTIE welcome and goodbye card color controls")
 

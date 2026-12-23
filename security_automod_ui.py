@@ -18,6 +18,20 @@ class AutomodConfigModal(discord.ui.Modal):
         for item in (self.enabled, self.threshold, self.window, self.timeout, self.actions): self.add_item(item)
 
     async def on_submit(self, interaction):
+        # Re-check access when the modal is submitted: permissions may have
+        # changed since the panel was opened, and a modal can outlive its view.
+        guild = interaction.guild
+        if guild is None or interaction.guild_id != self.panel.guild_id:
+            return await interaction.response.send_message("This Automod panel belongs to another server.", ephemeral=True)
+        if not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
+        allowed = await staff_permission_allowed(
+            guild.id, interaction.user.id, guild.owner_id,
+            {role.id for role in getattr(interaction.user, "roles", [])},
+            "automod.configure",
+        )
+        if not allowed:
+            return await interaction.response.send_message("Your CUTIE staff profile doesn't allow Automod configuration.", ephemeral=True)
         try:
             raw_enabled = str(self.enabled.value).strip().lower()
             if raw_enabled not in {"true", "false"}: raise ValueError("Enabled must be true or false.")
@@ -43,6 +57,8 @@ class AutomodConfigPanel(discord.ui.View):
     async def interaction_check(self, interaction):
         if interaction.guild_id != self.guild_id or not interaction.guild:
             await interaction.response.send_message("This panel belongs to another server.", ephemeral=True); return False
+        if interaction.user.id != self.user_id:
+            await interaction.response.send_message("Only the staff member who opened this Automod panel can use it.", ephemeral=True); return False
         if not interaction.user.guild_permissions.manage_guild:
             await interaction.response.send_message("Manage Server permission is required.", ephemeral=True); return False
         allowed = await staff_permission_allowed(self.guild_id, interaction.user.id, interaction.guild.owner_id,

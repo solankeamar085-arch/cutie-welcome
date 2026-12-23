@@ -50,8 +50,18 @@ async def _recent_audit_actor(guild: discord.Guild, action: discord.AuditLogActi
             # never accept an arbitrarily newer entry as its supposed cause.
             if entry_timestamp < created_after - 8 or entry_timestamp > created_after + 5:
                 continue
-            if target_id is not None and getattr(entry.target, "id", None) != target_id:
-                continue
+            if target_id is not None:
+                target_matches = getattr(entry.target, "id", None) == target_id
+                # webhook_create audit entries target the webhook object, while
+                # on_webhooks_update supplies the channel ID. discord.py exposes
+                # the affected channel through AuditLogEntry.extra.channel.
+                extra_channel = getattr(getattr(entry, "extra", None), "channel", None)
+                extra_channel_matches = (
+                    action == discord.AuditLogAction.webhook_create
+                    and getattr(extra_channel, "id", None) == target_id
+                )
+                if not (target_matches or extra_channel_matches):
+                    continue
             if entry.user is None:
                 continue
             return entry.user, entry

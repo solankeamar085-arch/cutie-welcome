@@ -139,5 +139,33 @@ class ModerateCommandPermissionTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_discord_forbidden_action_returns_private_permission_guidance(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.guild.owner_id = 1
+            interaction.user.id = 55
+            interaction.user.roles = []
+            interaction.response.defer = AsyncMock()
+            interaction.followup.send = AsyncMock()
+            target = MagicMock()
+            target.mention = "<@77>"
+
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \\
+                 patch("security_moderation.execute_member_action", AsyncMock(side_effect=discord.Forbidden(MagicMock(), "missing permission"))) as execute:
+                await security.moderate_member(interaction, target, "kick", "Test reason")
+
+            execute.assert_awaited_once()
+            interaction.response.defer.assert_awaited_once()
+            interaction.followup.send.assert_awaited_once()
+            message = interaction.followup.send.await_args.args[0]
+            self.assertIn("Discord rejected this action", message)
+            self.assertIn("permissions and role hierarchy", message)
+            self.assertNotIn("Action applied", message)
+            self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
+
+        asyncio.run(run())
+
 if __name__ == "__main__":
     unittest.main()

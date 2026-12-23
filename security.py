@@ -290,7 +290,7 @@ class ModerationCaseHistoryView(discord.ui.View):
     async def previous(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.refresh_page(interaction, max(0, self.page - 1))
 
-    @discord.ui.button(label="Next", emoji="➡️", style="secondary")
+    @discord.ui.button(label="Next", emoji="➡️", style=discord.ButtonStyle.secondary)
     async def next(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.refresh_page(interaction, self.page + 1)
 

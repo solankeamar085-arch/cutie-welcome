@@ -89,7 +89,7 @@ async def list_cases(guild_id: int, target_id: int | None = None, status: str | 
 async def resolve_case(guild_id: int, case_id: int, actor_id: int, note: str = "") -> bool:
     _validate_ids(guild_id, case_id, actor_id)
     if not isinstance(note, str) or len(note.strip()) > 500:
-        raise ValueError("Resolution note must be at most 500 characters.")
+        raise ValueError("Resolution note must be text and at most 500 characters.")
     note = note.strip()
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute("UPDATE cutie_moderation_cases SET status='resolved',resolved_by=?,resolved_at=CURRENT_TIMESTAMP,resolution_note=? WHERE guild_id=? AND case_id=? AND status='open'",

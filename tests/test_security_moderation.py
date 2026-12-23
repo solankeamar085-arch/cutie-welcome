@@ -274,4 +274,20 @@ class ModerationCaseTests(unittest.TestCase):
             self.assertEqual(case["reason"], "Timeout regression")
         asyncio.run(run())
 
+    def test_timeout_discord_failure_does_not_create_case(self):
+        async def run():
+            guild = SimpleNamespace(id=96, owner_id=1)
+            guild.me = SimpleNamespace(id=9, top_role=20,
+                guild_permissions=SimpleNamespace(moderate_members=True))
+            target = SimpleNamespace(id=27, guild=guild, top_role=10)
+            moderator = SimpleNamespace(id=49, guild=guild, top_role=15)
+            async def failed_timeout(duration, reason=None):
+                raise RuntimeError("simulated timeout API failure")
+            target.timeout = failed_timeout
+            with self.assertRaisesRegex(RuntimeError, "timeout API failure"):
+                await moderation.execute_member_action(
+                    guild, target, moderator, "timeout", "Timeout API failure", 600)
+            self.assertEqual(await moderation.list_cases(96), [])
+        asyncio.run(run())
+
 if __name__=="__main__": unittest.main()

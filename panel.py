@@ -367,12 +367,38 @@ class HomePanel(discord.ui.View):
             b.label="Refresh"
             await i.message.edit(embed=home_embed(i.guild,s),view=self)
             await i.followup.send("✨ Refreshed successfully! Your CUTIE panel is all fresh and ready 💗",ephemeral=True)
-        except Exception:
-            # Keep the local view usable even if refreshing settings or editing
-            # the message fails. The interaction may already have expired.
+        except discord.NotFound:
+            # Ephemeral setup panels can become unavailable if their message is
+            # deleted/expired. Do not let the View callback crash noisily.
             b.disabled=False
             b.label="Refresh"
-            raise
+            try:
+                await i.followup.send(
+                    "This setup panel message is no longer available. Please run /setup again to open a fresh panel 💗",
+                    ephemeral=True,
+                )
+            except discord.HTTPException:
+                pass
+        except discord.HTTPException:
+            # Keep the callback quiet and explain the transient Discord API issue.
+            b.disabled=False
+            b.label="Refresh"
+            try:
+                await i.followup.send(
+                    "Discord couldn't refresh this panel right now. Please run /setup again or retry in a moment 💗",
+                    ephemeral=True,
+                )
+            except discord.HTTPException:
+                pass
+        except Exception:
+            b.disabled=False
+            b.label="Refresh"
+            log = __import__("logging").getLogger("cutie.panel")
+            log.exception("Home panel refresh failed for guild %s", self.guild_id)
+            try:
+                await i.followup.send("Refresh failed unexpectedly. Please run /setup again; your saved settings are unchanged 💗", ephemeral=True)
+            except discord.HTTPException:
+                pass
 
 
 class ChannelPicker(discord.ui.View):

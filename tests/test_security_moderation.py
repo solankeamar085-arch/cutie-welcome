@@ -228,4 +228,27 @@ class ModerationCaseTests(unittest.TestCase):
             self.assertEqual(details, {"note": "Closed after review"})
         asyncio.run(run())
 
+    def test_case_creation_rolls_back_if_audit_insert_fails(self):
+        async def run():
+            async with __import__('aiosqlite').connect(moderation.DB_PATH) as db:
+                await db.execute("CREATE TRIGGER fail_case_audit BEFORE INSERT ON cutie_moderation_case_audit BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END")
+                await db.commit()
+            with self.assertRaises(Exception):
+                await moderation.create_case(93, 24, 46, "warn", "Atomicity check")
+            self.assertEqual(await moderation.list_cases(93), [])
+        asyncio.run(run())
+
+    def test_case_resolution_rolls_back_if_audit_insert_fails(self):
+        async def run():
+            case_id = await moderation.create_case(94, 25, 47, "note", "Atomic resolution check")
+            async with __import__('aiosqlite').connect(moderation.DB_PATH) as db:
+                await db.execute("CREATE TRIGGER fail_resolve_audit BEFORE INSERT ON cutie_moderation_case_audit WHEN NEW.action='case_resolved' BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END")
+                await db.commit()
+            with self.assertRaises(Exception):
+                await moderation.resolve_case(94, case_id, 68, "Should roll back")
+            case = await moderation.get_case(94, case_id)
+            self.assertEqual(case["status"], "open")
+            self.assertIsNone(case["resolved_by"])
+        asyncio.run(run())
+
 if __name__=="__main__": unittest.main()

@@ -10,6 +10,7 @@ from panel import HomePanel, home_embed, ColorStudioPanel
 import role_react
 import ticket_apply
 import leveling
+import overview
 
 from welcome import build_welcome, format_message
 
@@ -30,6 +31,7 @@ class CutieBot(commands.Bot):
         await role_react.setup(self)
         await ticket_apply.setup(self)
         await leveling.setup(self)
+        self.add_view(overview.OverviewView())
         # discord.py sync() bulk-overwrites the registered global command set
         # with the current local tree. CommandTree has no delete_command API.
         synced = await self.tree.sync()
@@ -40,20 +42,6 @@ bot = CutieBot(command_prefix="!", intents=intents)
 @bot.event
 async def on_ready():
     log.info("CUTIE is online as %s (ID: %s)", bot.user, bot.user.id if bot.user else "?")
-    # Commands are registered globally. Remove obsolete guild-specific copies
-    # that may retain older option signatures and override the global versions.
-    if not getattr(bot, "_cleared_stale_guild_commands", False):
-        for guild in bot.guilds:
-            try:
-                bot.tree.clear_commands(guild=guild)
-                # Publish current global definitions as guild commands too.
-                # Guild sync is immediate and avoids stale schema mismatch during global propagation.
-                bot.tree.copy_global_to(guild=guild)
-                synced_guild = await bot.tree.sync(guild=guild)
-                log.info("Refreshed guild command definitions for guild %s (%d commands)", guild.id, len(synced_guild))
-            except discord.HTTPException:
-                log.exception("Failed to clear stale guild command copies for guild %s", guild.id)
-        bot._cleared_stale_guild_commands = True
 
 @bot.event
 async def on_message(message: discord.Message):
@@ -139,6 +127,7 @@ async def hex_set(interaction: discord.Interaction):
     await interaction.response.send_message(embed=embed, view=ColorStudioPanel(interaction.guild_id), ephemeral=True)
 
 bot.tree.add_command(hex_group)
+bot.tree.add_command(app_commands.Command(name="overview", description="Show CUTIE module and system overview", callback=overview.overview_command))
 
 @bot.tree.command(name="setup", description="Open CUTIE server setup control panel")
 @app_commands.guild_only()
@@ -158,43 +147,41 @@ async def on_app_command_error(interaction: discord.Interaction, error: app_comm
     elif isinstance(error, app_commands.NoPrivateMessage):
         message = "This command can only be used inside a Discord server."
     elif isinstance(error, app_commands.CommandSignatureMismatch):
-        command_path = interaction.command.qualified_name if interaction.command else "unknown"
+        command = interaction.command
+        command_path = getattr(command, "qualified_name", "unknown")
         log.error(
-            "Command schema mismatch for %s (Discord command ID: %s; incoming option keys: %s)",
-            command_path,
-            interaction.command_id,
-            list((interaction.data or {}).get("options", [])),
+            "CommandSignatureMismatch: path=%s discord_command_id=%s guild=%s options=%s",
+            command_path, interaction.data.get("id"), interaction.guild_id,
+            list(interaction.data.get("options", [])),
         )
         try:
             if interaction.guild is not None:
                 if not interaction.response.is_done():
-                    await interaction.response.defer(ephemeral=True)
-                bot.tree.copy_global_to(guild=interaction.guild)
-                synced = await bot.tree.sync(guild=interaction.guild)
-                log.warning(
-                    "Mismatch recovery refreshed guild %s command IDs: %s",
-                    interaction.guild.id,
-                    [(cmd.name, cmd.id) for cmd in synced],
-                )
+                    await interaction.response.defer(ephemeral=True, thinking=True)
+                # Clear only guild-specific registrations. Never copy global commands
+                # into the guild tree; that creates a duplicate server-scoped set.
+                bot.tree.clear_commands(guild=interaction.guild)
+                await bot.tree.sync(guild=interaction.guild)
+                log.warning("Cleared guild-specific application command registrations after signature mismatch.")
                 await interaction.followup.send(
-                    "CUTIE refreshed this server's command definitions. Please run the command again. 💗",
+                    "Removed outdated server-specific command registrations. CUTIE syncs its commands globally at startup; allow Discord a little time to refresh, then try again. 💗",
                     ephemeral=True,
                 )
             else:
-                message = "This command's schema is out of date. Please run it again in your server."
+                message = "This command's Discord definition is out of date. Please try again in a server."
                 if interaction.response.is_done():
                     await interaction.followup.send(message, ephemeral=True)
                 else:
                     await interaction.response.send_message(message, ephemeral=True)
         except Exception:
-            log.exception("Automatic command schema recovery failed for %s", command_path)
+            log.exception("Automatic command signature mismatch recovery failed")
             try:
                 if interaction.response.is_done():
-                    await interaction.followup.send("Command sync failed. Please check the bot host logs.", ephemeral=True)
+                    await interaction.followup.send("Command refresh failed. Please restart CUTIE and check the host logs.", ephemeral=True)
                 else:
-                    await interaction.response.send_message("Command sync failed. Please check the bot host logs.", ephemeral=True)
+                    await interaction.response.send_message("Command refresh failed. Please restart CUTIE and check the host logs.", ephemeral=True)
             except discord.HTTPException:
-                log.warning("Could not send command recovery error response.")
+                pass
         return
     else:
         command_path = interaction.command.qualified_name if interaction.command else "unknown"

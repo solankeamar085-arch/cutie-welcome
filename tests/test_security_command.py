@@ -47,7 +47,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \
                  patch("security_moderation.get_case", AsyncMock()) as get_case:
-                await security.case_view(interaction, 7)
+                await security.case_view.callback(interaction, 7)
 
             permission.assert_awaited_once()
             get_case.assert_not_awaited()
@@ -64,7 +64,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.get_case", AsyncMock(side_effect=RuntimeError("db unavailable"))):
-                await security.case_view(interaction, 7)
+                await security.case_view.callback(interaction, 7)
 
             interaction.response.send_message.assert_awaited_once()
             response = interaction.response.send_message.await_args
@@ -83,7 +83,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.response.send_message = AsyncMock()
             with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \
                  patch("security_moderation.list_cases", AsyncMock()) as list_cases:
-                await security.case_list(interaction)
+                await security.case_list.callback(interaction)
             permission.assert_awaited_once()
             list_cases.assert_not_awaited()
             interaction.response.send_message.assert_not_awaited()
@@ -96,7 +96,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.response.send_message = AsyncMock()
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.list_cases", AsyncMock(side_effect=RuntimeError("db unavailable"))):
-                await security.case_list(interaction)
+                await security.case_list.callback(interaction)
             interaction.response.send_message.assert_awaited_once()
             response = interaction.response.send_message.await_args
             self.assertIn("couldn't load", response.args[0].lower())
@@ -112,7 +112,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.response.send_message = AsyncMock()
             with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \
                  patch("security_moderation.resolve_case", AsyncMock()) as resolve_case:
-                await security.case_resolve(interaction, 7)
+                await security.case_resolve.callback(interaction, 7)
             permission.assert_awaited_once()
             resolve_case.assert_not_awaited()
             interaction.response.send_message.assert_not_awaited()
@@ -126,7 +126,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.response.send_message = AsyncMock()
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.resolve_case", AsyncMock(side_effect=RuntimeError("db unavailable"))):
-                await security.case_resolve(interaction, 7)
+                await security.case_resolve.callback(interaction, 7)
             interaction.response.send_message.assert_awaited_once()
             response = interaction.response.send_message.await_args
             self.assertIn("couldn't update", response.args[0].lower())
@@ -152,7 +152,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.get_case", AsyncMock(return_value=case)):
-                await security.case_view(interaction, 7)
+                await security.case_view.callback(interaction, 7)
 
             interaction.response.send_message.assert_awaited_once()
             response = interaction.response.send_message.await_args
@@ -181,7 +181,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.list_cases", AsyncMock(return_value=cases)):
-                await security.case_list(interaction)
+                await security.case_list.callback(interaction)
 
             interaction.response.send_message.assert_awaited_once()
             response = interaction.response.send_args if False else interaction.response.send_message.await_args
@@ -203,7 +203,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.response.send_message = AsyncMock()
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.resolve_case", AsyncMock(return_value=False)) as resolve_case:
-                await security.case_resolve(interaction, 404)
+                await security.case_resolve.callback(interaction, 404)
 
             resolve_case.assert_awaited_once_with(123, 404, 55, "")
             interaction.response.send_message.assert_awaited_once()
@@ -222,7 +222,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.list_cases", AsyncMock(return_value=[])) as list_cases:
-                await security.case_list(interaction)
+                await security.case_list.callback(interaction)
 
             list_cases.assert_awaited_once_with(123, None, limit=10)
             interaction.response.send_message.assert_awaited_once()
@@ -242,7 +242,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.get_case", AsyncMock(return_value=None)) as get_case:
-                await security.case_view(interaction, 404)
+                await security.case_view.callback(interaction, 404)
 
             get_case.assert_awaited_once_with(123, 404)
             interaction.response.send_message.assert_awaited_once()
@@ -265,7 +265,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.create_case", AsyncMock(side_effect=RuntimeError("db unavailable"))) as create_case:
-                await security.case_add(interaction, target, "warn", "Test reason")
+                await security.case_add.callback(interaction, target, "warn", "Test reason")
 
             create_case.assert_awaited_once_with(123, 77, 55, "warn", "Test reason")
             interaction.response.send_message.assert_awaited_once()
@@ -289,7 +289,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.create_case", AsyncMock(side_effect=ValueError("Invalid case type"))) as create_case:
-                await security.case_add(interaction, target, "invalid", "Test reason")
+                await security.case_add.callback(interaction, target, "invalid", "Test reason")
 
             create_case.assert_awaited_once_with(123, 77, 55, "invalid", "Test reason")
             interaction.response.send_message.assert_awaited_once_with("Invalid case type", ephemeral=True)
@@ -312,7 +312,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.create_case", AsyncMock(return_value=12)) as create_case:
-                await security.case_add(interaction, target, "warn", "Test reason")
+                await security.case_add.callback(interaction, target, "warn", "Test reason")
 
             create_case.assert_awaited_once_with(123, 77, 55, "warn", "Test reason")
             interaction.response.send_message.assert_awaited_once()
@@ -335,7 +335,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.resolve_case", AsyncMock(side_effect=ValueError("Invalid resolution note"))) as resolve_case:
-                await security.case_resolve(interaction, 7, "bad note")
+                await security.case_resolve.callback(interaction, 7, "bad note")
 
             resolve_case.assert_awaited_once_with(123, 7, 55, "bad note")
             interaction.response.send_message.assert_awaited_once_with("Invalid resolution note", ephemeral=True)
@@ -354,7 +354,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \
                  patch("security_moderation.create_case", AsyncMock()) as create_case:
-                await security.case_add(interaction, MagicMock(), "warn", "Test reason")
+                await security.case_add.callback(interaction, MagicMock(), "warn", "Test reason")
 
             permission.assert_awaited_once()
             create_case.assert_not_awaited()
@@ -371,7 +371,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \
                  patch("security_moderation.resolve_case", AsyncMock()) as resolve_case:
-                await security.case_resolve(interaction, 7, "Resolution note")
+                await security.case_resolve.callback(interaction, 7, "Resolution note")
 
             permission.assert_awaited_once()
             resolve_case.assert_not_awaited()
@@ -390,7 +390,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.resolve_case", AsyncMock(return_value=True)) as resolve_case:
-                await security.case_resolve(interaction, 7, "Reviewed and closed")
+                await security.case_resolve.callback(interaction, 7, "Reviewed and closed")
 
             resolve_case.assert_awaited_once_with(123, 7, 55, "Reviewed and closed")
             interaction.response.send_message.assert_awaited_once()
@@ -417,7 +417,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.list_cases", AsyncMock(return_value=cases)) as list_cases:
-                await security.case_list(interaction, target)
+                await security.case_list.callback(interaction, target)
 
             list_cases.assert_awaited_once_with(123, 77, limit=10)
             interaction.response.send_message.assert_awaited_once()
@@ -1276,7 +1276,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch("security_staff.staff_permission_allowed", AsyncMock(return_value=False)) as permission, \
                  patch("security_moderation.list_cases", AsyncMock()) as list_cases:
-                await panel.recent_cases.callback(panel, interaction, MagicMock())
+                await panel.recent_cases.callback(interaction)
 
             permission.assert_awaited_once_with(123, 55, 1, set(), "moderation.manage_cases")
             list_cases.assert_not_awaited()

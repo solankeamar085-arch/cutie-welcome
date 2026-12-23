@@ -203,7 +203,7 @@ def security_embed(guild: discord.Guild) -> discord.Embed:
             "Configure server protection from one private panel.\n\n"
             "🌋 AntiNuke Setup\n🧹 Automod Setup\n🔨 Moderation Setup\n"
             "🧾 Whitelist Setup\n👥 Staff Permission Manager\n"
-            "📁 Auto Setup — private logs + Quarantine, Prime Security and Unbypassable Security roles"
+            "📁 Auto Setup — private security logs + Quarantine, Prime Security and Unbypassable Security roles"
         ),
         color=discord.Color(0xECA9D2),
     )

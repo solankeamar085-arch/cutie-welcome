@@ -311,8 +311,14 @@ class SecurityPanel(discord.ui.View):
         if interaction.guild_id != self.guild_id:
             await interaction.response.send_message("This security panel belongs to another server 💗", ephemeral=True)
             return False
-        if not interaction.user.guild_permissions.manage_guild:
-            await interaction.response.send_message("Manage Server permission is required to configure security 💗", ephemeral=True)
+        from security_staff import staff_permission_allowed
+        allowed = await staff_permission_allowed(
+            self.guild_id, interaction.user.id, interaction.guild.owner_id,
+            {role.id for role in getattr(interaction.user, "roles", [])},
+            "security.monitor",
+        )
+        if not allowed:
+            await interaction.response.send_message("Your CUTIE staff profile does not allow access to the Security Control Center 💗", ephemeral=True)
             return False
         return True
 
@@ -321,6 +327,14 @@ class SecurityPanel(discord.ui.View):
         guild = interaction.guild
         if guild is None:
             return await interaction.response.send_message("Use this panel inside a server 💗", ephemeral=True)
+        from security_staff import staff_permission_allowed
+        allowed = await staff_permission_allowed(
+            guild.id, interaction.user.id, guild.owner_id,
+            {role.id for role in getattr(interaction.user, "roles", [])},
+            "security.auto_setup",
+        )
+        if not allowed:
+            return await interaction.response.send_message("Your CUTIE staff profile does not allow Security Auto Setup 💗", ephemeral=True)
         me = guild.me
         if me is None or not me.guild_permissions.manage_channels or not me.guild_permissions.manage_roles:
             return await interaction.response.send_message(
@@ -497,10 +511,17 @@ async def setup(bot: commands.Bot):
 
 
 @commands.guild_only()
-@app_commands.checks.has_permissions(manage_guild=True)
 async def security_command(interaction: discord.Interaction):
     if interaction.guild is None:
         return await interaction.response.send_message("Use /security inside a server 💗", ephemeral=True)
+    from security_staff import staff_permission_allowed
+    allowed = await staff_permission_allowed(
+        interaction.guild.id, interaction.user.id, interaction.guild.owner_id,
+        {role.id for role in getattr(interaction.user, "roles", [])},
+        "security.monitor",
+    )
+    if not allowed:
+        return await interaction.response.send_message("Your CUTIE staff profile does not allow access to the Security Control Center 💗", ephemeral=True)
     await interaction.response.send_message(
         embed=security_embed(interaction.guild), view=SecurityPanel(interaction.guild_id), ephemeral=True
     )

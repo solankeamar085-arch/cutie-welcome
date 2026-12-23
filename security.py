@@ -276,7 +276,35 @@ class SecurityPanel(discord.ui.View):
 
     @discord.ui.button(label="AntiNuke", emoji="🌋", style=discord.ButtonStyle.secondary, row=1)
     async def antinuke(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_message("AntiNuke rules and action controls are being added in this security feature branch. This button is reserved until its settings are fully functional 💗", ephemeral=True)
+        guild = interaction.guild
+        if guild is None:
+            return await interaction.response.send_message("Use this panel inside a server 💗", ephemeral=True)
+        from security_staff import staff_permission_allowed
+        allowed = await staff_permission_allowed(
+            guild.id, interaction.user.id, guild.owner_id,
+            {role.id for role in getattr(interaction.user, "roles", [])},
+            "antinuke.configure",
+        )
+        if not allowed:
+            return await interaction.response.send_message(
+                "Your CUTIE staff profile does not allow AntiNuke configuration. "
+                "Server owner or assigned Melium/High access is required 💗",
+                ephemeral=True,
+            )
+        await interaction.response.send_message(
+            embed=discord.Embed(
+                title="🌋 CUTIE • AntiNuke Rule Studio",
+                description=(
+                    "Choose a rule, threshold, time window and punishment actions. "
+                    "Each rule has its own ON/OFF state and settings. Alerts are always included; save is audit-logged.\n\n"
+                    "**Note:** this panel saves the configuration; automatic Discord audit-event "
+                    "enforcement and punishment execution are not yet wired."
+                ),
+                color=discord.Color(0xECA9D2),
+            ),
+            view=AntiNukeConfigView(guild.id, interaction.user.id),
+            ephemeral=True,
+        )
 
     @discord.ui.button(label="Automod", emoji="🧹", style=discord.ButtonStyle.secondary, row=1)
     async def automod(self, interaction: discord.Interaction, button: discord.ui.Button):

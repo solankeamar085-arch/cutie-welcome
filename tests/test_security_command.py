@@ -824,7 +824,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             button = view.open_only._underlying
 
             with patch("security_moderation.list_cases", AsyncMock(return_value=cases)) as list_cases:
-                await view.open_only.callback(interaction, button)
+                await view.open_only.callback(interaction)
 
             list_cases.assert_awaited_once_with(123, status=None, limit=10, offset=0)
             interaction.response.edit_message.assert_awaited_once()

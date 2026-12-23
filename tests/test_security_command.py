@@ -959,5 +959,34 @@ class ModerateCommandFailureTests(unittest.TestCase):
         asyncio.run(run())
 
 
+    def test_case_history_next_page_database_error_keeps_page_filter_and_controls(self):
+        async def run():
+            from security import ModerationCaseHistoryView
+            interaction = MagicMock()
+            interaction.response.send_message = AsyncMock()
+            interaction.response.edit_message = AsyncMock()
+            view = ModerationCaseHistoryView(guild_id=123, user_id=55, page=1)
+            view.status_filter = "open"
+            view.previous.disabled = False
+            view.next.disabled = False
+
+            with patch("security_moderation.list_cases", AsyncMock(side_effect=RuntimeError("db unavailable"))) as list_cases:
+                await view.next.callback(view, interaction, MagicMock())
+
+            list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=20)
+            interaction.response.send_message.assert_awaited_once()
+            response = interaction.response.send_message.await_args
+            self.assertIn("couldn't load case history", response.args[0].lower())
+            self.assertIn("no records were changed", response.args[0].lower())
+            self.assertTrue(response.kwargs["ephemeral"])
+            interaction.response.edit_message.assert_not_awaited()
+            self.assertEqual(view.page, 1)
+            self.assertEqual(view.status_filter, "open")
+            self.assertFalse(view.previous.disabled)
+            self.assertFalse(view.next.disabled)
+
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

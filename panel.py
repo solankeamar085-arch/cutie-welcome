@@ -63,13 +63,17 @@ def home_embed(guild, settings):
     e.add_field(name="🌷 Welcome",value=f"{status(settings['enabled'])}  •  {guild.get_channel(settings['channel_id']).mention if settings['channel_id'] and guild.get_channel(settings['channel_id']) else 'Channel not set'}",inline=False)
     e.add_field(name="👋 Goodbye",value=f"{status(settings['goodbye_enabled'])}  •  {guild.get_channel(settings['goodbye_channel_id']).mention if settings['goodbye_channel_id'] and guild.get_channel(settings['goodbye_channel_id']) else 'Channel not set'}",inline=False)
     e.add_field(name="🖼️ Banner",value="🩷 Custom image added" if settings.get("image_path") else "🤍 Member avatar card",inline=False)
+    member_roles = [x for x in str(settings.get("auto_member_role_ids") or "").split(",") if x]
+    bot_roles = [x for x in str(settings.get("auto_bot_role_ids") or "").split(",") if x]
+    e.add_field(name="👥 Member Auto Role",value=f"{status(settings.get('auto_member_enabled', 0))} • {len(member_roles)} role(s) selected",inline=False)
+    e.add_field(name="🤖 Bot Auto Role",value=f"{status(settings.get('auto_bot_enabled', 0))} • {len(bot_roles)} role(s) selected",inline=False)
     e.set_footer(text="Private admin controls • CUTIE ♡")
     return e
 
 
 def section_embed(guild, settings, section):
-    colors={"welcome":0xF4A7C7,"goodbye":0xB9A7F4,"banner":0xA7D8F4}
-    titles={"welcome":"🌷 Welcome Setup","goodbye":"👋 Goodbye Studio","banner":"🖼️ Banner Studio"}
+    colors={"welcome":0xF4A7C7,"goodbye":0xB9A7F4,"banner":0xA7D8F4,"auto_member":0xBFE8D0,"auto_bot":0xB8E3F5}
+    titles={"welcome":"🌷 Welcome Setup","goodbye":"👋 Goodbye Studio","banner":"🖼️ Banner Studio","auto_member":"👥 Member Roles Studio","auto_bot":"🤖 Bot Role Studio"}
     e=discord.Embed(title=f"🎀 CUTIE • {titles[section]}",
         description="A cozy little setup space for your server 🌸\nChanges save automatically, so just pick a setting and make CUTIE yours! 💗",
         color=discord.Color(colors[section]))
@@ -84,10 +88,20 @@ def section_embed(guild, settings, section):
         e.add_field(name="💌 Goodbye message",value=f"**{discord.utils.escape_markdown(settings.get('goodbye_title') or 'A member said goodbye')}**\n{discord.utils.escape_markdown((settings.get('goodbye_message') or '')[:250])}",inline=False)
         e.add_field(name="🎨 Card color",value=f"Current: `#{settings.get('goodbye_color',settings.get('color',0xF4A7C7)):06X}`\nUse `/hex set` to open the private cute color palette 💗",inline=False)
         e.add_field(name="🏷️ Goodbye tags",value="`{user}` `{mention}` `{username}` `{display_name}` `{member}` `{member_id}`\n`{server}` `{server_name}` `{count}` `{member_count}`\n`{joined_at}` `{created_at}` `{account_created}` `{server_created}`",inline=False)
-    else:
+    elif section=="banner":
         e.add_field(name="🖼️ Card image",value="🩷 Custom banner uploaded" if settings.get("image_path") else "🤍 No banner yet — member avatar is shown",inline=False)
         e.add_field(name="📤 Upload",value="Tap **Upload banner** and choose an image directly from your phone or files (PNG, JPG, JPEG, WEBP or GIF; max 8 MB). It saves automatically 💗",inline=False)
         e.add_field(name="🧹 Remove",value="Tap **Remove banner** to return to the avatar-only card.",inline=False)
+    elif section in ("auto_member", "auto_bot"):
+        key = "auto_member_role_ids" if section == "auto_member" else "auto_bot_role_ids"
+        enabled_key = "auto_member_enabled" if section == "auto_member" else "auto_bot_enabled"
+        role_ids = [x for x in str(settings.get(key) or "").split(",") if x]
+        roles = [guild.get_role(int(x)) for x in role_ids if x.isdigit()]
+        roles = [r for r in roles if r is not None]
+        label = "Member" if section == "auto_member" else "Bot"
+        e.add_field(name=f"✨ {label} Auto Role", value=f"{status(settings.get(enabled_key, 0))} • {len(roles)} role(s) configured", inline=False)
+        e.add_field(name="🏷️ Selected roles", value="\n".join(r.mention for r in roles)[:1000] or "No roles selected yet — use Select Roles below.", inline=False)
+        e.add_field(name="⚙️ How it works", value=f"New {'human members' if section == 'auto_member' else 'bot accounts'} joining this server will receive the selected roles automatically. CUTIE needs **Manage Roles**, and its top role must be above the selected roles.", inline=False)
     e.set_footer(text="Made with love for your community • CUTIE ♡")
     return e
 
@@ -373,6 +387,57 @@ class BannerPanel(BasePanel):
         await send_followup_success(i,"Banner Removed!","Your avatar-style card is restored 🌷",0xA7D8F4,"🧹  ◌  🖼️  ◌  🌷")
 
 
+class AutoRoleSelect(discord.ui.RoleSelect):
+    def __init__(self, kind):
+        super().__init__(placeholder="🏷️ Select auto roles (up to 25)", min_values=0, max_values=25, row=0)
+        self.kind = kind
+    async def callback(self, i):
+        key = "auto_member_role_ids" if self.kind == "member" else "auto_bot_role_ids"
+        settings = await get_settings(i.guild_id)
+        selected = [r for r in self.values if not r.is_default() and not r.managed]
+        me = i.guild.me if i.guild else None
+        if me is None or not me.guild_permissions.manage_roles:
+            return await i.response.send_message("CUTIE needs Manage Roles permission to configure Auto Role 💗", ephemeral=True)
+        if any(r >= me.top_role for r in selected):
+            return await i.response.send_message("Move CUTIE’s bot role above every selected role, then select them again 🌷", ephemeral=True)
+        settings[key] = ",".join(str(r.id) for r in selected)
+        enabled_key = "auto_member_enabled" if self.kind == "member" else "auto_bot_enabled"
+        if not selected:
+            settings[enabled_key] = 0
+        await save_settings(i.guild_id, settings)
+        label = "Member" if self.kind == "member" else "Bot"
+        result = ("Role list cleared and Auto Role switched off." if not selected
+                  else f"{len(selected)} role(s) will be assigned to new {'members' if self.kind == 'member' else 'bots'} 💗")
+        await send_success(i, f"{label} Auto Roles Saved!", result, 0xBFE8D0, "🏷️  ◌  🌷  ◌  💚")
+
+
+class AutoRolePanel(BasePanel):
+    def __init__(self, guild_id, kind):
+        section = "auto_member" if kind == "member" else "auto_bot"
+        super().__init__(guild_id, section)
+        self.kind = kind
+        self.add_item(AutoRoleSelect(kind))
+    @discord.ui.button(label="Enable / Disable", emoji="⚙️", style=discord.ButtonStyle.success, row=1)
+    async def toggle(self, i, b):
+        settings = await get_settings(self.guild_id)
+        key = "auto_member_enabled" if self.kind == "member" else "auto_bot_enabled"
+        role_key = "auto_member_role_ids" if self.kind == "member" else "auto_bot_role_ids"
+        if not str(settings.get(role_key) or "").strip():
+            return await i.response.send_message("Select at least one role first, then enable Auto Role 🌷", ephemeral=True)
+        settings[key] = 0 if settings.get(key) else 1
+        await save_settings(self.guild_id, settings)
+        await i.response.edit_message(embed=section_embed(i.guild, await get_settings(self.guild_id), self.section), view=self)
+    @discord.ui.button(label="Clear Roles", emoji="🧹", style=discord.ButtonStyle.secondary, row=1)
+    async def clear_roles(self, i, b):
+        settings = await get_settings(self.guild_id)
+        key = "auto_member_role_ids" if self.kind == "member" else "auto_bot_role_ids"
+        enabled_key = "auto_member_enabled" if self.kind == "member" else "auto_bot_enabled"
+        settings[key] = ""; settings[enabled_key] = 0
+        await save_settings(self.guild_id, settings)
+        await i.response.edit_message(embed=section_embed(i.guild, await get_settings(self.guild_id), self.section), view=self)
+        await send_followup_success(i, "Auto Roles Cleared", "Role list cleared and feature switched off 💗", 0xF4A6A6, "🧹  ◌  🌷  ◌  ✨")
+
+
 class HomePanel(discord.ui.View):
     def __init__(self,guild_id): super().__init__(timeout=600); self.guild_id=guild_id
     async def interaction_check(self,i):
@@ -385,6 +450,10 @@ class HomePanel(discord.ui.View):
     async def goodbye(self,i,b): await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"goodbye"),view=GoodbyePanel(self.guild_id))
     @discord.ui.button(label="Banner",emoji="🖼️",style=discord.ButtonStyle.secondary,row=2)
     async def banner(self,i,b): await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"banner"),view=BannerPanel(self.guild_id))
+    @discord.ui.button(label="Member Roles Studio",emoji="👥",style=discord.ButtonStyle.primary,row=3)
+    async def member_auto_roles(self,i,b): await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"auto_member"),view=AutoRolePanel(self.guild_id,"member"))
+    @discord.ui.button(label="Bot Role Studio",emoji="🤖",style=discord.ButtonStyle.secondary,row=3)
+    async def bot_auto_roles(self,i,b): await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"auto_bot"),view=AutoRolePanel(self.guild_id,"bot"))
     @discord.ui.button(label="Refresh",emoji="🔄",style=discord.ButtonStyle.secondary,row=4)
     async def refresh(self,i,b):
         b.disabled=True

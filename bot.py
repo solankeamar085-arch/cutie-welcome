@@ -50,6 +50,27 @@ async def on_message(message: discord.Message):
 @bot.event
 async def on_member_join(member: discord.Member):
     try:
+        settings = await get_settings(member.guild.id)
+        auto_key = "auto_bot_role_ids" if member.bot else "auto_member_role_ids"
+        enabled_key = "auto_bot_enabled" if member.bot else "auto_member_enabled"
+        if settings.get(enabled_key):
+            me = member.guild.me
+            if me and me.guild_permissions.manage_roles:
+                role_ids = [x for x in str(settings.get(auto_key) or "").split(",") if x.isdigit()]
+                roles = [member.guild.get_role(int(x)) for x in role_ids]
+                roles = [r for r in roles if r and not r.is_default() and not r.managed and r < me.top_role]
+                if roles:
+                    try:
+                        await member.add_roles(*roles, reason="CUTIE Auto Role on member join")
+                        log.info("Auto Role assigned: guild=%s member=%s bot=%s roles=%s", member.guild.id, member.id, member.bot, len(roles))
+                    except discord.Forbidden:
+                        log.warning("Auto Role denied by Discord role hierarchy/permissions: guild=%s member=%s", member.guild.id, member.id)
+                    except discord.HTTPException:
+                        log.exception("Auto Role API failure: guild=%s member=%s", member.guild.id, member.id)
+            else:
+                log.warning("Auto Role enabled but CUTIE lacks Manage Roles: guild=%s", member.guild.id)
+        if member.bot:
+            return
         embed, image_file, settings = await build_welcome(member)
         if not settings["enabled"] or not settings["channel_id"]:
             if image_file:

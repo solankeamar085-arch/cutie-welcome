@@ -216,6 +216,12 @@ class AntiNukeConfigView(discord.ui.View):
                 "This AntiNuke panel belongs to another server 💗", ephemeral=True
             )
             return False
+        if interaction.user.id != self.actor_id:
+            await interaction.response.send_message(
+                "Only the staff member who opened this AntiNuke panel can use it 💗",
+                ephemeral=True,
+            )
+            return False
         from security_staff import staff_permission_allowed
         allowed = await staff_permission_allowed(
             self.guild_id, interaction.user.id, interaction.guild.owner_id,
@@ -242,8 +248,16 @@ class AntiNukeConfigView(discord.ui.View):
         options=[discord.SelectOption(label=label, value=key) for key, label in RULES.items()],
         min_values=1, max_values=1, row=0)
     async def rule_select(self, interaction: discord.Interaction, select: discord.ui.Select):
-        self.rule_key = select.values[0]
-        self.config = await get_rule_config(self.guild_id, self.rule_key)
+        rule_key = select.values[0]
+        try:
+            config = await get_rule_config(self.guild_id, rule_key)
+        except Exception:
+            log.exception("AntiNuke config load failed for guild=%s rule=%s", self.guild_id, rule_key)
+            return await interaction.response.send_message(
+                "AntiNuke settings couldn't be loaded. Check host/database logs; no settings were changed 💗",
+                ephemeral=True,
+            )
+        self.rule_key, self.config = rule_key, config
         state = "ON" if self.config["enabled"] else "OFF"
         await interaction.response.send_message(
             f"Loaded **{RULES[self.rule_key]}** · **{state}** · threshold {self.config['threshold']} / {self.config['window_seconds']}s. Adjust controls, then Save 💗",
@@ -291,6 +305,12 @@ class AntiNukeConfigView(discord.ui.View):
             saved = await save_rule_config(self.guild_id, self.rule_key, self.config, interaction.user.id)
         except ValueError as exc:
             return await interaction.response.send_message(f"Couldn't save rule: {exc} 💗", ephemeral=True)
+        except Exception:
+            log.exception("AntiNuke config save failed for guild=%s rule=%s", self.guild_id, self.rule_key)
+            return await interaction.response.send_message(
+                "AntiNuke save failed safely. No success was reported; check host/database logs 💗",
+                ephemeral=True,
+            )
         await interaction.response.send_message(
             f"🎀 Saved **{RULES[self.rule_key]}** · **{'ON' if saved['enabled'] else 'OFF'}** · "
             f"threshold **{saved['threshold']} / {saved['window_seconds']}s** · "

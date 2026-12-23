@@ -338,7 +338,14 @@ class SecurityPanel(discord.ui.View):
 
     @discord.ui.button(label="Whitelist", emoji="🧾", style=discord.ButtonStyle.secondary, row=2)
     async def whitelist(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_message("Category-based whitelist management is being added in this security feature branch. This button is reserved until add/remove/view and exemptions are fully functional 💗", ephemeral=True)
+        guild = interaction.guild
+        if guild is None:
+            return await interaction.response.send_message("Use this panel inside a server 💗", ephemeral=True)
+        from security_whitelist_ui import WhitelistPanel
+        await interaction.response.send_message(
+            content="Choose a category, then add/remove a member or role by Discord ID, or view current entries. 💗",
+            view=WhitelistPanel(guild.id, interaction.user.id), ephemeral=True,
+        )
 
     @discord.ui.button(label="Staff Permissions", emoji="👥", style=discord.ButtonStyle.primary, row=3)
     async def staff_permissions(self, interaction: discord.Interaction, button: discord.ui.Button):

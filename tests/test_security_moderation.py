@@ -432,3 +432,6 @@ if __name__=="__main__": unittest.main()
                     guild, target, moderator, "timeout", "Missing timeout permission test", 600)
             self.assertEqual(await moderation.list_cases(115), [])
         asyncio.run(run())
+
+
+if __name__=="__main__": unittest.main()

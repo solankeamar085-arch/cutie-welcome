@@ -1,0 +1,195 @@
+"""Persistent, validated AntiNuke rule configuration for CUTIE.
+
+This module stores rule settings only; event detection and enforcement must call
+the permission guard and use the configured actions in a separate handler.
+"""
+from __future__ import annotations
+
+import json
+import logging
+
+import aiosqlite
+from config import DB_PATH
+
+log = logging.getLogger("cutie.security.antinuke")
+
+RULES = {
+    "channel_delete": "Mass channel deletion",
+    "channel_create": "Mass channel creation",
+    "role_delete": "Mass role deletion",
+    "role_create": "Mass role creation",
+    "member_ban": "Mass member bans",
+    "member_kick": "Mass member kicks",
+    "webhook_create": "Webhook creation",
+    "bot_add": "Bot additions",
+    "dangerous_role": "Dangerous role assignment",
+    "server_update": "Server settings changes",
+}
+PUNISHMENTS = frozenset({
+    "alert", "warn", "timeout", "kick", "tempban", "ban",
+    "strip_roles", "quarantine",
+})
+WHITELIST_CATEGORIES = frozenset({
+    "antinuke", "automod", "moderation", "antiraid", "antispam",
+    "link_filter",
+})
+DEFAULTS = {
+    "enabled": False,
+    "threshold": 3,
+    "window_seconds": 10,
+    "punishments": ["alert", "timeout"],
+    "timeout_seconds": 600,
+    "tempban_seconds": 3600,
+    "alert_channel_id": None,
+    "exempt_role_ids": [],
+    "exempt_member_ids": [],
+}
+
+
+def validate_rule_config(rule_key: str, config: dict) -> dict:
+    """Normalize a complete rule config and reject unsafe/invalid values."""
+    if rule_key not in RULES:
+        raise ValueError("Unknown AntiNuke rule.")
+    if not isinstance(config, dict):
+        raise ValueError("Rule configuration must be an object.")
+    merged = {**DEFAULTS, **config}
+    if not isinstance(merged["enabled"], bool):
+        raise ValueError("enabled must be true or false.")
+    if type(merged["threshold"]) is not int or not 2 <= merged["threshold"] <= 100:
+        raise ValueError("Threshold must be an integer between 2 and 100.")
+    if type(merged["window_seconds"]) is not int or not 3 <= merged["window_seconds"] <= 3600:
+        raise ValueError("Time window must be between 3 and 3600 seconds.")
+    if type(merged["timeout_seconds"]) is not int or not 60 <= merged["timeout_seconds"] <= 2419200:
+        raise ValueError("Timeout duration must be 60 seconds to 28 days.")
+    if type(merged["tempban_seconds"]) is not int or not 60 <= merged["tempban_seconds"] <= 2592000:
+        raise ValueError("Temporary ban duration must be 60 seconds to 30 days.")
+    actions = merged["punishments"]
+    if not isinstance(actions, list) or not actions or any(a not in PUNISHMENTS for a in actions):
+        raise ValueError("Choose one or more supported punishment actions.")
+    # Keep ordering while removing duplicates; always ensure alert is included.
+    actions = list(dict.fromkeys(actions))
+    if "alert" not in actions:
+        actions.insert(0, "alert")
+    for key in ("exempt_role_ids", "exempt_member_ids"):
+        values = merged[key]
+        if not isinstance(values, list) or any(type(v) is not int or v <= 0 for v in values):
+            raise ValueError(f"{key} must contain positive integer Discord IDs.")
+        merged[key] = sorted(set(values))
+    channel_id = merged["alert_channel_id"]
+    if channel_id is not None and (type(channel_id) is not int or channel_id <= 0):
+        raise ValueError("Alert channel must be a positive Discord channel ID or None.")
+    return {
+        "enabled": merged["enabled"],
+        "threshold": merged["threshold"],
+        "window_seconds": merged["window_seconds"],
+        "punishments": actions,
+        "timeout_seconds": merged["timeout_seconds"],
+        "tempban_seconds": merged["tempban_seconds"],
+        "alert_channel_id": channel_id,
+        "exempt_role_ids": merged["exempt_role_ids"],
+        "exempt_member_ids": merged["exempt_member_ids"],
+    }
+
+
+async def init_antinuke_db():
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS cutie_antinuke_rules (
+                guild_id INTEGER NOT NULL,
+                rule_key TEXT NOT NULL,
+                config_json TEXT NOT NULL,
+                updated_by INTEGER NOT NULL,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (guild_id, rule_key)
+            )
+        """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS cutie_antinuke_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                guild_id INTEGER NOT NULL,
+                rule_key TEXT NOT NULL,
+                actor_id INTEGER NOT NULL,
+                occurred_at REAL NOT NULL
+            )
+        """)
+        await db.execute("""
+            CREATE INDEX IF NOT EXISTS idx_cutie_antinuke_events_window
+            ON cutie_antinuke_events(guild_id, rule_key, occurred_at)
+        """)
+        await db.commit()
+
+
+async def get_rule_config(guild_id: int, rule_key: str) -> dict:
+    if type(guild_id) is not int or guild_id <= 0 or rule_key not in RULES:
+        raise ValueError("Invalid guild or AntiNuke rule.")
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "SELECT config_json FROM cutie_antinuke_rules WHERE guild_id=? AND rule_key=?",
+            (guild_id, rule_key))
+        row = await cur.fetchone()
+    if not row:
+        return validate_rule_config(rule_key, DEFAULTS)
+    try:
+        raw = json.loads(row[0])
+        return validate_rule_config(rule_key, raw)
+    except (json.JSONDecodeError, TypeError, ValueError):
+        log.error("Invalid saved AntiNuke config for guild=%s rule=%s; returning disabled safe defaults",
+                  guild_id, rule_key)
+        safe = validate_rule_config(rule_key, DEFAULTS)
+        safe["enabled"] = False
+        return safe
+
+
+async def save_rule_config(guild_id: int, rule_key: str, config: dict, actor_id: int):
+    if any(type(value) is not int or value <= 0 for value in (guild_id, actor_id)):
+        raise ValueError("Guild and actor IDs must be positive integers.")
+    normalized = validate_rule_config(rule_key, config)
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("""
+            INSERT INTO cutie_antinuke_rules(guild_id,rule_key,config_json,updated_by,updated_at)
+            VALUES(?,?,?,?,CURRENT_TIMESTAMP)
+            ON CONFLICT(guild_id,rule_key) DO UPDATE SET
+                config_json=excluded.config_json,
+                updated_by=excluded.updated_by,
+                updated_at=CURRENT_TIMESTAMP
+        """, (guild_id, rule_key, json.dumps(normalized, sort_keys=True), actor_id))
+        await db.execute("""
+            INSERT INTO cutie_security_audit(guild_id,actor_id,action,target_type,target_id,details)
+            VALUES(?,?,?,?,?,?)
+        """, (guild_id, actor_id, "antinuke_rule_saved", "rule", None,
+              json.dumps({"rule_key": rule_key, "enabled": normalized["enabled"],
+                          "threshold": normalized["threshold"],
+                          "window_seconds": normalized["window_seconds"],
+                          "punishments": normalized["punishments"]})))
+        await db.commit()
+    return normalized
+
+
+async def record_event_and_check_threshold(guild_id: int, rule_key: str, actor_id: int,
+                                           occurred_at: float) -> tuple[bool, int, dict]:
+    """Record a detected audit event and return (triggered, count, config).
+
+    Caller must already have validated the audit-log actor and exemptions.
+    This helper never takes moderation action by itself.
+    """
+    config = await get_rule_config(guild_id, rule_key)
+    if not config["enabled"]:
+        return False, 0, config
+    if any(type(value) is not int or value <= 0 for value in (guild_id, actor_id)):
+        raise ValueError("Invalid event guild/actor ID.")
+    if type(occurred_at) not in (int, float) or occurred_at <= 0:
+        raise ValueError("Event timestamp must be a positive number.")
+    cutoff = float(occurred_at) - config["window_seconds"]
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "DELETE FROM cutie_antinuke_events WHERE guild_id=? AND rule_key=? AND occurred_at<?",
+            (guild_id, rule_key, cutoff))
+        await db.execute(
+            "INSERT INTO cutie_antinuke_events(guild_id,rule_key,actor_id,occurred_at) VALUES(?,?,?,?)",
+            (guild_id, rule_key, actor_id, float(occurred_at)))
+        cur = await db.execute(
+            "SELECT COUNT(*) FROM cutie_antinuke_events WHERE guild_id=? AND rule_key=? AND actor_id=? AND occurred_at>=?",
+            (guild_id, rule_key, actor_id, cutoff))
+        count = (await cur.fetchone())[0]
+        await db.commit()
+    return count >= config["threshold"], count, config

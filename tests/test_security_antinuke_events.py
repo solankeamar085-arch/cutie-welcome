@@ -73,6 +73,68 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
         self.assertIn("on_member_join", registered)
         self.assertIn("on_member_remove", registered)
 
+    def test_disabled_rule_never_reads_audit_or_records_event(self):
+        import asyncio
+        from unittest.mock import AsyncMock, patch, MagicMock
+
+        guild = MagicMock()
+        config = {"enabled": False}
+
+        async def scenario():
+            with patch.object(security_antinuke_events, "get_rule_config", AsyncMock(return_value=config)), \
+                 patch.object(security_antinuke_events, "_recent_audit_actor", AsyncMock()) as audit, \
+                 patch.object(security_antinuke_events, "record_event_and_check_threshold", AsyncMock()) as record:
+                await security_antinuke_events.handle_detected_event(guild, "channel_delete", 123)
+                audit.assert_not_awaited()
+                record.assert_not_awaited()
+
+        asyncio.run(scenario())
+
+    def test_owner_and_bot_actor_are_never_counted(self):
+        import asyncio
+        from unittest.mock import AsyncMock, patch, MagicMock
+
+        config = {"enabled": True}
+        guild = MagicMock()
+        guild.owner_id = 800
+        guild.me.id = 900
+
+        async def scenario(actor_id):
+            actor = MagicMock(id=actor_id)
+            entry = MagicMock()
+            with patch.object(security_antinuke_events, "get_rule_config", AsyncMock(return_value=config)), \
+                 patch.object(security_antinuke_events, "_recent_audit_actor", AsyncMock(return_value=(actor, entry))), \
+                 patch.object(security_antinuke_events, "record_event_and_check_threshold", AsyncMock()) as record:
+                await security_antinuke_events.handle_detected_event(guild, "channel_delete", 123)
+                record.assert_not_awaited()
+
+        asyncio.run(scenario(800))
+        asyncio.run(scenario(900))
+
+    def test_member_and_role_exemptions_skip_threshold_recording(self):
+        import asyncio
+        from unittest.mock import AsyncMock, patch, MagicMock
+
+        config = {"enabled": True, "exempt_member_ids": [123],
+                  "exempt_role_ids": [55]}
+        guild = MagicMock()
+        guild.owner_id = 800
+        guild.me.id = 900
+        actor = MagicMock(id=123)
+        actor_member = MagicMock()
+        actor_member.id = 123
+        actor_member.roles = [MagicMock(id=55)]
+        guild.get_member.return_value = actor_member
+
+        async def scenario():
+            with patch.object(security_antinuke_events, "get_rule_config", AsyncMock(return_value=config)), \
+                 patch.object(security_antinuke_events, "_recent_audit_actor", AsyncMock(return_value=(actor, MagicMock()))), \
+                 patch.object(security_antinuke_events, "record_event_and_check_threshold", AsyncMock()) as record:
+                await security_antinuke_events.handle_detected_event(guild, "channel_delete", 123)
+                record.assert_not_awaited()
+
+        asyncio.run(scenario())
+
     def test_audit_actions_cover_configured_detection_rules(self):
         self.assertEqual(set(security_antinuke_events.AUDIT_ACTIONS),
                          set(__import__("security_antinuke").RULES))

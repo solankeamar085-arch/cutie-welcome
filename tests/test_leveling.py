@@ -160,6 +160,15 @@ class LevelingTests(unittest.TestCase):
         card_modal = source[source.index("class RankedCardModal"):source.index("class XPSettingsModal")]
         self.assertNotIn("Banner image URL", card_modal)
 
+
+    def test_level_message_modal_labels_respect_discord_45_character_limit(self):
+        source = Path(leveling.__file__).read_text(encoding="utf-8")
+        modal = source[source.index("class LevelMessageModal"):source.index("class RankedCardModal")]
+        import re
+        labels = re.findall(r'label\s*=\s*"([^"]*)"', modal)
+        self.assertTrue(labels)
+        self.assertTrue(all(1 <= len(label) <= 45 for label in labels), labels)
+
 if __name__ == "__main__":
     unittest.main()
 

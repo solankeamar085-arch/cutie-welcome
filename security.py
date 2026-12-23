@@ -247,7 +247,7 @@ def moderation_cases_embed(cases: list[dict], page: int) -> discord.Embed:
     for case in cases:
         reason = discord.utils.escape_markdown(str(case["reason"])[:160])
         label = f"#{case['case_id']} · {case['case_type']} · {case['status']}"
-        value = f"Target ID: {case['target_id']}  •  Staff ID: {case['moderator_id']}\\n{reason}"
+        value = f"Target ID: {case['target_id']}  •  Staff ID: {case['moderator_id']}\n{reason}"
         embed.add_field(name=discord.utils.escape_markdown(label)[:256],
                         value=value[:1024] or "—", inline=False)
     embed.set_footer(text="Private panel • Guild-isolated records • Viewing never triggers moderation")

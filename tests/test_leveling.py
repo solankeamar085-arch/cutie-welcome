@@ -187,6 +187,21 @@ class LevelingTests(unittest.TestCase):
         self.assertIn("weekly_leaderboard_channel_id", studio)
         self.assertIn("channel.send(embed=await leaderboard_embed", studio)
 
+    def test_weekly_leaderboard_due_handles_host_restart_after_9am(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        ist = ZoneInfo("Asia/Kolkata")
+        sunday_before = datetime(2026, 12, 20, 8, 59, tzinfo=ist)
+        sunday_after = datetime(2026, 12, 20, 10, 15, tzinfo=ist)
+        monday = datetime(2026, 12, 21, 10, 15, tzinfo=ist)
+        today = sunday_after.date().isoformat()
+
+        self.assertFalse(leveling.weekly_leaderboard_due(sunday_before, None))
+        self.assertTrue(leveling.weekly_leaderboard_due(sunday_after, None))
+        self.assertFalse(leveling.weekly_leaderboard_due(sunday_after, today))
+        self.assertFalse(leveling.weekly_leaderboard_due(monday, None))
+
     def test_leaderboard_studio_upload_channel_and_weekly_schedule(self):
         source = Path(leveling.__file__).read_text(encoding="utf-8")
         self.assertIn("class LeaderboardBannerUploadModal", source)

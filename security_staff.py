@@ -53,6 +53,8 @@ async def save_staff_assignment(guild_id: int, target_type: str, target_id: int,
                                 custom_deny: set[str] | None = None):
     if target_type not in {"role", "member"}:
         raise ValueError("Target must be a Discord role or member.")
+    if not all(isinstance(value, int) and value > 0 for value in (guild_id, target_id, actor_id)):
+        raise ValueError("Guild, target and actor IDs must be positive integers.")
     if profile not in {LOW, MEDIUM, MELIUM, HIGH}:
         raise ValueError("Unknown profile; assignment denied.")
     custom_allow = set(custom_allow or ())
@@ -175,10 +177,10 @@ class StaffPermissionManager(discord.ui.View):
     async def role_select(self, interaction: discord.Interaction, select: discord.ui.RoleSelect):
         self.target_type, self.target_id = "role", select.values[0].id
         existing = await get_staff_assignment(self.guild_id, "role", self.target_id)
-        if existing:
-            self.profile = existing["profile"]
-            self.custom_allow = set(json.loads(existing["custom_allow_json"] or "[]"))
-            self.custom_deny = set(json.loads(existing["custom_deny_json"] or "[]"))
+        self.profile = existing["profile"] if existing else MEDIUM
+        self.custom_allow = set(json.loads(existing["custom_allow_json"] or "[]")) if existing else set()
+        self.custom_deny = set(json.loads(existing["custom_deny_json"] or "[]")) if existing else set()
+        self.selected_permission = None
         await interaction.response.send_message(f"Selected role: {select.values[0].mention}. Existing profile loaded if present. Choose tier/overrides and Save 💗", ephemeral=True)
 
     @discord.ui.select(cls=discord.ui.UserSelect, placeholder="Or choose one staff member…", min_values=1, max_values=1, row=1)

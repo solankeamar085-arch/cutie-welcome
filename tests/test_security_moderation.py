@@ -410,13 +410,6 @@ class ModerationCaseTests(unittest.TestCase):
             self.assertEqual(case["reason"], "Document incident only")
         asyncio.run(run())
 
-
-
-
-
-
-if __name__=="__main__": unittest.main()
-
     def test_bot_missing_moderate_members_permission_blocks_timeout_before_api(self):
         async def run():
             guild = SimpleNamespace(id=115, owner_id=1)
@@ -433,5 +426,5 @@ if __name__=="__main__": unittest.main()
             self.assertEqual(await moderation.list_cases(115), [])
         asyncio.run(run())
 
-
-if __name__=="__main__": unittest.main()
+if __name__ == "__main__":
+    unittest.main()

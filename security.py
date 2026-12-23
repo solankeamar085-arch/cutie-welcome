@@ -57,6 +57,8 @@ async def init_db():
     await init_staff_db()
     await init_antinuke_db()
     await init_whitelist_db()
+    from security_moderation import init_moderation_db
+    await init_moderation_db()
     from security_automod import init_automod_db
     await init_automod_db()
 
@@ -345,7 +347,17 @@ class SecurityPanel(discord.ui.View):
 
     @discord.ui.button(label="Moderation", emoji="🔨", style=discord.ButtonStyle.secondary, row=2)
     async def moderation(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_message("Moderation tools and case/punishment settings are being added in this security feature branch. This button is reserved until their permissions and persistence are fully functional 💗", ephemeral=True)
+        guild = interaction.guild
+        if guild is None:
+            return await interaction.response.send_message("Use this panel inside a server 💗", ephemeral=True)
+        await interaction.response.send_message(
+            "🔨 **CUTIE Moderation Cases**\n"
+            "Case records are guild-isolated, audit logged and can be opened/resolved using these commands:\n"
+            "• `/case-add` — create a warn/note/timeout/kick/ban record (case logging only; does not execute punishment)\n"
+            "• `/case-list` — list recent cases or filter by member\n"
+            "• `/case-resolve` — close an open case\n\n"
+            "Every command checks CUTIE staff permission `moderation.manage_cases`. 💗",
+            ephemeral=True)
 
     @discord.ui.button(label="Whitelist", emoji="🧾", style=discord.ButtonStyle.secondary, row=2)
     async def whitelist(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -386,5 +398,71 @@ async def security_command(interaction: discord.Interaction):
     )
 
 
+
+async def _case_permission(interaction: discord.Interaction) -> bool:
+    guild = interaction.guild
+    if guild is None:
+        await interaction.response.send_message("Use this command inside a server 💗", ephemeral=True)
+        return False
+    from security_staff import staff_permission_allowed
+    allowed = await staff_permission_allowed(
+        guild.id, interaction.user.id, guild.owner_id,
+        {role.id for role in getattr(interaction.user, "roles", [])},
+        "moderation.manage_cases",
+    )
+    if not allowed:
+        await interaction.response.send_message("Your CUTIE staff profile does not allow moderation case management 💗", ephemeral=True)
+    return allowed
+
+@app_commands.guild_only()
+@app_commands.command(name="case-add", description="Create a CUTIE moderation case record (does not punish)")
+@app_commands.describe(target="Member the case concerns", case_type="Case label", reason="Reason / staff note")
+@app_commands.choices(case_type=[
+    app_commands.Choice(name="Warn record", value="warn"),
+    app_commands.Choice(name="Staff note", value="note"),
+    app_commands.Choice(name="Timeout record", value="timeout"),
+    app_commands.Choice(name="Kick record", value="kick"),
+    app_commands.Choice(name="Ban record", value="ban"),
+])
+async def case_add(interaction: discord.Interaction, target: discord.Member, case_type: str, reason: str):
+    if not await _case_permission(interaction): return
+    from security_moderation import create_case
+    try:
+        case_id = await create_case(interaction.guild.id, target.id, interaction.user.id, case_type, reason)
+    except ValueError as exc:
+        return await interaction.response.send_message(str(exc), ephemeral=True)
+    await interaction.response.send_message(
+        f"Created CUTIE case **#{case_id}** for {target.mention}. Type: **{case_type}**.\n"
+        "This command records the case only; it has not executed a punishment. 💗", ephemeral=True)
+
+@app_commands.guild_only()
+@app_commands.command(name="case-list", description="List recent CUTIE moderation cases")
+@app_commands.describe(target="Optional member filter")
+async def case_list(interaction: discord.Interaction, target: discord.Member | None = None):
+    if not await _case_permission(interaction): return
+    from security_moderation import list_cases
+    cases = await list_cases(interaction.guild.id, target.id if target else None, limit=10)
+    if not cases:
+        return await interaction.response.send_message("No moderation cases found for this server/filter 💗", ephemeral=True)
+    lines = [f"**#{c['case_id']}** · <@{c['target_id']}> · {c['case_type']} · {c['status']} · {c['reason'][:120]}" for c in cases]
+    await interaction.response.send_message("**Recent CUTIE Cases**\n" + "\n".join(lines), ephemeral=True)
+
+@app_commands.guild_only()
+@app_commands.command(name="case-resolve", description="Resolve an open CUTIE moderation case")
+@app_commands.describe(case_id="Case number", note="Optional resolution note")
+async def case_resolve(interaction: discord.Interaction, case_id: int, note: str = ""):
+    if not await _case_permission(interaction): return
+    from security_moderation import resolve_case
+    try:
+        changed = await resolve_case(interaction.guild.id, case_id, interaction.user.id, note)
+    except ValueError as exc:
+        return await interaction.response.send_message(str(exc), ephemeral=True)
+    if not changed:
+        return await interaction.response.send_message("Case not found in this server or already resolved 💗", ephemeral=True)
+    await interaction.response.send_message(f"Resolved case **#{case_id}** and wrote an audit record 💗", ephemeral=True)
+
 def register_command(bot: commands.Bot):
     bot.tree.add_command(app_commands.Command(name="security", description="Open CUTIE Security Control Center", callback=security_command))
+    bot.tree.add_command(case_add)
+    bot.tree.add_command(case_list)
+    bot.tree.add_command(case_resolve)

@@ -134,11 +134,6 @@ class ModerateCommandFailureTests(unittest.TestCase):
             self.assertTrue(response.kwargs["ephemeral"])
         asyncio.run(run())
 
-
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_case_view_escapes_untrusted_fields_and_disables_mentions(self):
         async def run():
             interaction = MagicMock()
@@ -155,7 +150,7 @@ if __name__ == "__main__":
                 "resolved_by": 55, "resolved_at": "later **",
             }
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.get_case", AsyncMock(return_value=case)):
                 await security.case_view(interaction, 7)
 
@@ -171,3 +166,6 @@ if __name__ == "__main__":
             self.assertIn("<@456>", field_values)
             self.assertNotIn("**format**", field_values)
         asyncio.run(run())
+
+if __name__ == "__main__":
+    unittest.main()

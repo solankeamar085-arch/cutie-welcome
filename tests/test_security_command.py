@@ -1096,5 +1096,30 @@ class ModerateCommandFailureTests(unittest.TestCase):
         asyncio.run(run())
 
 
+    def test_case_history_next_page_renders_embed_for_requested_page(self):
+        async def run():
+            from security import ModerationCaseHistoryView
+            interaction = MagicMock()
+            interaction.response.send_message = AsyncMock()
+            interaction.response.edit_message = AsyncMock()
+            view = ModerationCaseHistoryView(guild_id=123, user_id=55, page=0)
+            view.status_filter = "open"
+            cases = [{"case_id": 31 + i, "target_id": 77, "moderator_id": 55,
+                      "case_type": "warn", "status": "open", "reason": "Review"}
+                     for i in range(10)]
+
+            with patch("security_moderation.list_cases", AsyncMock(return_value=cases)), \\
+                 patch("security.moderation_cases_embed", return_value="page-one-embed") as make_embed:
+                await view.next.callback(view, interaction, MagicMock())
+
+            make_embed.assert_called_once_with(cases, 1)
+            interaction.response.edit_message.assert_awaited_once_with(
+                embed="page-one-embed", view=view)
+            self.assertEqual(view.page, 1)
+            self.assertFalse(view.next.disabled)
+
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -215,6 +215,29 @@ async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextC
         # never silently rewrite their permission sets during an idempotent setup.
         role_ids[key] = role.id
 
+    # Backend staff profiles also need native Discord channel visibility.
+    # Grant read-only access to the two configured staff marker roles; the
+    # quarantine role intentionally receives no access. CUTIE commands still
+    # enforce the finer-grained profile permissions independently.
+    staff_overwrites = {
+        guild.get_role(role_ids["prime"]): discord.PermissionOverwrite(
+            view_channel=True, read_message_history=True, send_messages=False
+        ),
+        guild.get_role(role_ids["unbypassable"]): discord.PermissionOverwrite(
+            view_channel=True, read_message_history=True, send_messages=False
+        ),
+    }
+    staff_overwrites = {role: overwrite for role, overwrite in staff_overwrites.items() if role is not None}
+    if staff_overwrites:
+        await category.edit(
+            overwrites={**category.overwrites, **staff_overwrites},
+            reason="Grant configured CUTIE security staff roles read-only log visibility",
+        )
+        await channel.edit(
+            overwrites={**channel.overwrites, **staff_overwrites},
+            reason="Grant configured CUTIE security staff roles read-only log visibility",
+        )
+
     await save_log_setup(guild.id, channel.id, category.id, role_ids)
     log.info(
         "Prepared security setup for guild %s (channel_created=%s, roles_created=%s)",

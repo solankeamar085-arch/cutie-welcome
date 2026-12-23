@@ -188,6 +188,26 @@ class LevelingTests(unittest.TestCase):
         self.assertNotIn("Banner image URL", card_modal)
 
 
+    def test_level_up_announcement_combines_growth_and_rank_in_one_embed(self):
+        class FakeAvatar:
+            url = "https://example.com/avatar.png"
+        class FakeMember:
+            display_name = "CHHAVA"
+            display_avatar = FakeAvatar()
+        cfg = {"rank_footer": "CUTIE • Level & Ranked", "rank_banner_url": None}
+        embed = leveling.level_up_announcement_embed(
+            FakeMember(), 1, "Bronze", 123, "🎉 CHHAVA reached Level 1!", cfg
+        )
+        self.assertEqual(embed.title, "🎉 CHHAVA reached Level 1!")
+        self.assertEqual(len(embed.fields), 2)
+        self.assertEqual(embed.fields[0].name, "📊 Level Growth")
+        self.assertIn("23 / 254 XP", embed.fields[0].value)
+        self.assertEqual(embed.fields[1].name, "🏆 Ranked Tier")
+        self.assertIn("Bronze", embed.fields[1].value)
+        source = Path(leveling.__file__).read_text(encoding="utf-8")
+        self.assertIn("embed=announcement", source)
+        self.assertIn("content=message.author.mention", source)
+
     def test_level_message_modal_labels_respect_discord_45_character_limit(self):
         source = Path(leveling.__file__).read_text(encoding="utf-8")
         modal = source[source.index("class LevelMessageModal"):source.index("class RankedCardModal")]

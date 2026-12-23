@@ -53,8 +53,7 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             case_check.assert_awaited_once()
             staff_check.assert_not_awaited()
             execute.assert_not_awaited()
-            interaction.response.send_message.assert_awaited_once()
-            self.assertTrue(interaction.response.send_message.await_args.kwargs["ephemeral"])
+            interaction.response.send_message.assert_not_awaited()
 
         asyncio.run(run())
 

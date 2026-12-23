@@ -7,7 +7,7 @@ from collections import defaultdict, deque
 from urllib.parse import urlparse
 
 import discord
-from security_automod import RULES, get_automod_config
+from security_automod import RULES, get_all_automod_configs
 from security_whitelist import is_whitelisted
 
 log = logging.getLogger("cutie.security.automod.runtime")
@@ -41,13 +41,16 @@ async def handle_message(message: discord.Message):
     now = time.monotonic()
     key = (guild.id, member.id)
     _record_message(key, now, text)
+    # Fetch rule configs in one DB session instead of opening seven connections
+    # for every message. A DB failure skips enforcement safely for this message.
+    try:
+        configs = await get_all_automod_configs(guild.id)
+    except Exception:
+        log.exception("Automod config batch load failed guild=%s; message skipped fail-closed", guild.id)
+        return
     for rule in RULES:
-        try:
-            cfg = await get_automod_config(guild.id, rule)
-        except Exception:
-            log.exception("Automod config load failed guild=%s rule=%s; skip", guild.id, rule)
-            continue
-        if not cfg["enabled"]:
+        cfg = configs.get(rule)
+        if not cfg or not cfg["enabled"]:
             continue
         matched = detect_rule(rule, message, text, cfg, now, key)
         if not matched:

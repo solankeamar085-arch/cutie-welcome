@@ -144,6 +144,25 @@ class SecuritySettingsTests(unittest.TestCase):
         self.assertEqual(security.UNBYPASSABLE_SECURITY_ROLE_NAME, "Cutie Unbypassable Security™")
         self.assertEqual(len(security.SECURITY_ROLE_NAMES), 3)
 
+    def test_staff_log_overwrites_are_read_only_and_exclude_quarantine(self):
+        prime = MagicMock(spec=discord.Role)
+        unbypassable = MagicMock(spec=discord.Role)
+        quarantine = MagicMock(spec=discord.Role)
+        roles = {101: prime, 102: unbypassable, 103: quarantine}
+        guild = MagicMock(spec=discord.Guild)
+        guild.get_role.side_effect = roles.get
+
+        overwrites = security._staff_log_overwrites(guild, {
+            "prime": 101, "unbypassable": 102, "quarantine": 103,
+        })
+
+        self.assertEqual(set(overwrites), {prime, unbypassable})
+        for permissions in overwrites.values():
+            self.assertTrue(permissions.view_channel)
+            self.assertTrue(permissions.read_message_history)
+            self.assertFalse(permissions.send_messages)
+        self.assertNotIn(quarantine, overwrites)
+
     def test_case_history_view_starts_with_next_disabled_until_page_count_known(self):
         view = security.ModerationCaseHistoryView(101, 55, page=0)
         self.assertTrue(view.previous.disabled)

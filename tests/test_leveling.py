@@ -1,4 +1,5 @@
 import asyncio
+import inspect
 import sqlite3
 import tempfile
 import unittest
@@ -10,6 +11,20 @@ import leveling
 
 
 class LevelingTests(unittest.TestCase):
+    def test_levelranked_group_callbacks_are_standalone_not_cog_bound(self):
+        # Discord supplies the interaction and command options, never a Cog self.
+        for name in ("setup", "rank", "leaderboard"):
+            command = leveling.level_group.get_command(name)
+            self.assertIsNotNone(command)
+            params = list(inspect.signature(command.callback).parameters)
+            self.assertTrue(params)
+            self.assertNotEqual(params[0], "self")
+            self.assertEqual(params[0], "interaction")
+        self.assertEqual(
+            list(inspect.signature(leveling.level_group.get_command("rank").callback).parameters),
+            ["interaction", "member"],
+        )
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         leveling.DB_PATH = Path(self.temp.name) / "levels.sqlite3"

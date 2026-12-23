@@ -5,7 +5,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from config import DB_PATH, DATA_DIR
-from security_staff import StaffPermissionManager, init_staff_db
+from security_staff import StaffPermissionManager, init_staff_db\nfrom security_antinuke import init_antinuke_db
 
 log = logging.getLogger("cutie.security")
 LOG_CATEGORY_NAME = "CUTIE SECURITY"
@@ -47,7 +47,7 @@ async def init_db():
             if name not in columns:
                 await db.execute(f"ALTER TABLE cutie_security_settings ADD COLUMN {name} {definition}")
         await db.commit()
-    await init_staff_db()
+    await init_staff_db()\n    await init_antinuke_db()
 
 
 async def get_security_settings(guild_id: int) -> dict:

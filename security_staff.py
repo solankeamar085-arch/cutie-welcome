@@ -125,22 +125,28 @@ async def staff_permission_allowed(guild_id: int, member_id: int, guild_owner_id
         rows = [dict(row) for row in await cur.fetchall()]
     if not rows:
         return False
-    # A direct member assignment takes precedence over role profiles. Among role
-    # assignments choose highest tier, while any explicit deny wins globally.
+    # A direct member profile overrides the inherited role profile. Without a
+    # member assignment, the strongest matching role profile is used.
+    # Custom overrides from every applicable assignment are combined: any
+    # explicit deny wins globally, while an explicit allow can grant a known
+    # permission outside the selected profile.
     member_rows = [row for row in rows if row["target_type"] == "member"]
-    selected = member_rows or rows
+    role_rows = [row for row in rows if row["target_type"] == "role"]
+    selected_profile_rows = member_rows or role_rows
     tier_order = {"low": 1, "medium": 2, "melium": 3, "high": 4}
-    profile = max((row["profile"] for row in selected),
+    profile = max((row["profile"] for row in selected_profile_rows),
                   key=lambda p: tier_order.get(p, 0), default=None)
     from security_permissions import permission_in_profile
     allowed = permission_in_profile(profile, permission)
-    for row in selected:
-        deny = set(json.loads(row["custom_deny_json"] or "[]"))
-        allow = set(json.loads(row["custom_allow_json"] or "[]"))
-        if permission in deny:
-            return False
-        if permission in allow:
-            allowed = True
+    all_denies = set()
+    all_allows = set()
+    for row in rows:
+        all_denies.update(json.loads(row["custom_deny_json"] or "[]"))
+        all_allows.update(json.loads(row["custom_allow_json"] or "[]"))
+    if permission in all_denies:
+        return False
+    if permission in all_allows:
+        return True
     return allowed
 
 
@@ -213,7 +219,7 @@ class StaffPermissionManager(discord.ui.View):
         self.custom_allow.discard(permission)
         await interaction.response.send_message(f"Added explicit Deny for `{permission}` (remember to Save Assignment) 💗", ephemeral=True)
 
-    @discord.ui.button(label="Save Assignment", emoji="💾", style=discord.ButtonStyle.success, row=3)
+    @discord.ui.button(label="Save Assignment", emoji="💾", style=discord.ButtonStyle.success, row=4)
     async def save_assignment(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not self.target_type or not self.target_id:
             return await interaction.response.send_message("First select a role or member 💗", ephemeral=True)
@@ -227,7 +233,7 @@ class StaffPermissionManager(discord.ui.View):
             "Permission assignment is stored and audit-logged. Bot action handlers must call the permission guard before granting any action 💗",
             ephemeral=True)
 
-    @discord.ui.button(label="Remove Assignment", emoji="🗑️", style=discord.ButtonStyle.danger, row=3)
+    @discord.ui.button(label="Remove Assignment", emoji="🗑️", style=discord.ButtonStyle.danger, row=4)
     async def remove_assignment(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not self.target_type or not self.target_id:
             return await interaction.response.send_message("First select a role or member 💗", ephemeral=True)

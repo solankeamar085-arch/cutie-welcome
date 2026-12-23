@@ -75,11 +75,13 @@ class StaffAssignmentTests(unittest.TestCase):
         self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
             1, 55, 1, {22}, "moderation.timeout")))
 
-    def test_invalid_persisted_profile_fails_closed(self):
+    def test_database_rejects_invalid_persisted_profile(self):
         asyncio.run(security_staff.save_staff_assignment(1, "role", 22, "high", 9))
         with __import__("sqlite3").connect(self.path) as db:
-            db.execute("UPDATE cutie_security_staff_access SET profile='root' WHERE target_id=22")
-        self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
+            with self.assertRaises(__import__("sqlite3").IntegrityError):
+                db.execute("UPDATE cutie_security_staff_access SET profile='root' WHERE target_id=22")
+        # Invalid profile data is rejected by the schema; the valid row remains usable.
+        self.assertTrue(asyncio.run(security_staff.staff_permission_allowed(
             1, 55, 1, {22}, "moderation.timeout")))
 
     def test_member_only_assignment_with_no_roles_resolves(self):

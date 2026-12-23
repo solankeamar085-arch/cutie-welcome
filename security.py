@@ -491,6 +491,14 @@ async def moderate_member(interaction: discord.Interaction, target: discord.Memb
         return await interaction.response.send_message(
             f"Your CUTIE staff profile does not allow **{action}**. 💗", ephemeral=True)
     from security_moderation import execute_member_action
+    try:
+        from security_staff import get_staff_permission_config
+        config = await get_staff_permission_config(interaction.guild.id)
+        if not config:
+            return await interaction.response.send_message("Set up CUTIE Staff Permissions first; moderation action keys are disabled by default 💗", ephemeral=True)
+    except Exception:
+        log.exception("Unable to load moderation staff permission config for guild %s", interaction.guild.id)
+        return await interaction.response.send_message("Staff permission settings could not be verified; action blocked safely 💗", ephemeral=True)
     if action == "timeout" and duration_seconds is None:
         duration_seconds = 600  # Safe 10-minute default; command can override.
     await interaction.response.defer(ephemeral=True, thinking=True)

@@ -17,8 +17,8 @@ def format_message(template: str, member: discord.Member) -> str:
     safe_name = discord.utils.escape_markdown(member.display_name)
     safe_server = discord.utils.escape_markdown(member.guild.name)
     replacements = {
-        "{user}": member.mention,
-        "{mention}": member.mention,
+        "{user}": safe_name,
+        "{mention}": safe_name,
         "{username}": safe_name,
         "{display_name}": safe_name,
         "{member}": safe_name,

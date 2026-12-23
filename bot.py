@@ -176,9 +176,13 @@ async def cute_ping(interaction: discord.Interaction):
         else f"🟡 **{gateway_ms:.1f} ms**" if gateway_ms is not None
         else "🔴 **Unavailable**"
     )
-    response_value = f"💗 **{response_ms:.1f} ms**"
     embed.set_field_at(0, name="📡 Gateway", value=gateway_value, inline=True)
-    embed.set_field_at(1, name="⚡ Response", value=response_value, inline=True)
+    embed.set_field_at(
+        1,
+        name=f"⚡ Response · 💗 {response_ms:.1f} ms",
+        value="Command answered",
+        inline=True,
+    )
     embed.set_field_at(2, name="⏳ Uptime", value=f"🌸 **{uptime}**", inline=True)
     await interaction.edit_original_response(embed=embed)
 

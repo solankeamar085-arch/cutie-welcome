@@ -10,6 +10,7 @@ from panel import HomePanel, home_embed, ColorStudioPanel
 import role_react
 import ticket_apply
 import leveling
+import overview
 
 from welcome import build_welcome, format_message
 
@@ -30,6 +31,7 @@ class CutieBot(commands.Bot):
         await role_react.setup(self)
         await ticket_apply.setup(self)
         await leveling.setup(self)
+        self.add_view(overview.OverviewView())
         # discord.py sync() bulk-overwrites the registered global command set
         # with the current local tree. CommandTree has no delete_command API.
         synced = await self.tree.sync()
@@ -139,6 +141,7 @@ async def hex_set(interaction: discord.Interaction):
     await interaction.response.send_message(embed=embed, view=ColorStudioPanel(interaction.guild_id), ephemeral=True)
 
 bot.tree.add_command(hex_group)
+bot.tree.add_command(app_commands.Command(name="overview", description="Show CUTIE module and system overview", callback=overview.overview_command))
 
 @bot.tree.command(name="setup", description="Open CUTIE server setup control panel")
 @app_commands.guild_only()

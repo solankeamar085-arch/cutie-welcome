@@ -29,6 +29,12 @@ class ModerationCaseTests(unittest.TestCase):
         with self.assertRaises(ValueError): asyncio.run(moderation.create_case(1,2,3,"warn"," "))
         with self.assertRaises(ValueError): asyncio.run(moderation.create_case(True,2,3,"warn","x"))
         with self.assertRaises(ValueError): asyncio.run(moderation.create_case(1,2,3,"unknown","x"))
+    def test_action_validation(self):
+        self.assertEqual(moderation.validate_action("warn","  Be respectful  "),"Be respectful")
+        self.assertEqual(moderation.validate_action("timeout","Rule break",600),"Rule break")
+        with self.assertRaises(ValueError): moderation.validate_action("timeout","x",20)
+        with self.assertRaises(ValueError): moderation.validate_action("ban","x",600)
+        with self.assertRaises(ValueError): moderation.validate_action("unknown","x")
     def test_list_filters_and_limit(self):
         asyncio.run(moderation.create_case(1,2,3,"warn","a"))
         asyncio.run(moderation.create_case(1,5,3,"note","b"))

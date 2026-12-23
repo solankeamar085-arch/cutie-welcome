@@ -192,7 +192,16 @@ async def on_guild_update(before: discord.Guild, after: discord.Guild):
     if before.name != after.name or before.verification_level != after.verification_level:
         await handle_detected_event(after, "server_update", after.id)
 async def on_webhooks_update(channel: discord.abc.GuildChannel):
-    await handle_detected_event(channel.guild, "webhook_create", channel.id)
+    # Discord's gateway event reports webhook changes, not specifically creates.
+    # It can fire for edits/deletes too, so don't attribute it to webhook_create
+    # or count/punish an actor from a merely nearby audit entry. Keep this rule
+    # fail-closed until a create-specific event/target can be correlated safely.
+    config = await get_rule_config(channel.guild.id, "webhook_create")
+    if config["enabled"]:
+        await _send_alert(
+            channel.guild, config,
+            "⚠️ AntiNuke observed a webhook change, but Discord's event doesn't distinguish create/edit/delete. No actor counted and no punishment applied. Check the audit log manually."
+        )
 
 
 def register_antinuke_listeners(bot):

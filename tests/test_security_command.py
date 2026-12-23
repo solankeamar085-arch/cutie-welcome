@@ -1043,5 +1043,32 @@ class ModerateCommandFailureTests(unittest.TestCase):
         asyncio.run(run())
 
 
+    def test_case_history_previous_page_full_result_keeps_next_enabled(self):
+        async def run():
+            from security import ModerationCaseHistoryView
+            interaction = MagicMock()
+            interaction.response.send_message = AsyncMock()
+            interaction.response.edit_message = AsyncMock()
+            view = ModerationCaseHistoryView(guild_id=123, user_id=55, page=2)
+            view.status_filter = "open"
+            view.previous.disabled = False
+            view.next.disabled = True
+            cases = [{"case_id": 11 + i, "target_id": 77, "moderator_id": 55,
+                      "case_type": "warn", "status": "open", "reason": "Review"}
+                     for i in range(10)]
+
+            with patch("security_moderation.list_cases", AsyncMock(return_value=cases)) as list_cases:
+                await view.previous.callback(view, interaction, MagicMock())
+
+            list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=10)
+            interaction.response.edit_message.assert_awaited_once()
+            self.assertEqual(view.page, 1)
+            self.assertEqual(view.status_filter, "open")
+            self.assertFalse(view.previous.disabled)
+            self.assertFalse(view.next.disabled)
+
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

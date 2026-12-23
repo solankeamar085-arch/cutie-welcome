@@ -730,26 +730,34 @@ async def leaderboard(interaction: discord.Interaction):
     )
 
 
+def weekly_leaderboard_due(now, last_post):
+    """Return true for Sunday 09:00+ IST if this guild has not posted today.
+
+    The >= 9 hour window lets a host restart or brief outage recover later
+    that Sunday, while the per-guild date marker still prevents duplicates.
+    """
+    return now.weekday() == 6 and now.hour >= 9 and now.date().isoformat() != last_post
+
+
 async def weekly_leaderboard_scheduler(bot):
-    """Post the configured leaderboard once each Sunday at 09:00 Asia/Kolkata."""
+    """Post the configured leaderboard once each Sunday from 09:00 IST onward."""
     tz = ZoneInfo("Asia/Kolkata")
     await bot.wait_until_ready()
     while not bot.is_closed():
         now = datetime.now(tz)
-        if now.weekday() == 6 and now.hour == 9:
-            today = now.date().isoformat()
+        if now.weekday() == 6 and now.hour >= 9:
             for guild in bot.guilds:
                 try:
                     cfg = await get_config(guild.id)
                     channel_id = cfg.get("weekly_leaderboard_channel_id")
-                    if not cfg.get("weekly_leaderboard_enabled") or not channel_id or cfg.get("weekly_leaderboard_last_post") == today:
+                    if not cfg.get("weekly_leaderboard_enabled") or not channel_id or not weekly_leaderboard_due(now, cfg.get("weekly_leaderboard_last_post")):
                         continue
                     channel = guild.get_channel(int(channel_id))
                     if not isinstance(channel, discord.TextChannel):
                         log.warning("Weekly leaderboard channel missing for guild %s", guild.id)
                         continue
                     await channel.send(embed=await leaderboard_embed(guild, cfg), allowed_mentions=discord.AllowedMentions.none())
-                    await save_config(guild.id, weekly_leaderboard_last_post=today)
+                    await save_config(guild.id, weekly_leaderboard_last_post=now.date().isoformat())
                 except Exception:
                     log.exception("Weekly leaderboard auto-post failed for guild %s", guild.id)
         await asyncio.sleep(60)

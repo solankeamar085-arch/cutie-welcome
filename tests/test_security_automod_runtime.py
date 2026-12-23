@@ -2,6 +2,10 @@ import unittest
 from types import SimpleNamespace
 
 from security_automod_runtime import detect_rule, _windows, _record_message, MAX_TRACKED_KEYS
+import asyncio
+from unittest.mock import AsyncMock
+
+from security_automod_runtime import _execute_actions
 
 
 class AutomodDetectorTests(unittest.TestCase):
@@ -76,6 +80,23 @@ class AutomodDetectorTests(unittest.TestCase):
         _windows[self.key].extend([(1, "same"), (2, "same"), (3, "same"), (4, "same"), (5, "same")])
         self.assertTrue(detect_rule("spam", self.message(), "same", self.cfg, 5, self.key))
         self.assertFalse(detect_rule("spam", self.message(), "different", self.cfg, 20, self.key))
+
+
+class AutomodActionSafetyTests(unittest.IsolatedAsyncioTestCase):
+    async def test_delete_action_skips_when_bot_lacks_manage_messages(self):
+        member = SimpleNamespace(id=42, top_role=1)
+        guild = SimpleNamespace(id=7, owner=SimpleNamespace(id=1), me=SimpleNamespace(guild_permissions=SimpleNamespace(manage_messages=False)))
+        guild.me.guild_permissions.moderate_members = False
+        message = SimpleNamespace(guild=guild, author=member, delete=AsyncMock())
+        await _execute_actions(message, "spam", {"punishments": ["delete_message"], "timeout_seconds": 300})
+        message.delete.assert_not_awaited()
+
+    async def test_unknown_action_is_not_executed(self):
+        member = SimpleNamespace(id=42, top_role=1)
+        guild = SimpleNamespace(id=7, owner=SimpleNamespace(id=1), me=SimpleNamespace(guild_permissions=SimpleNamespace(manage_messages=True, moderate_members=True)))
+        message = SimpleNamespace(guild=guild, author=member, delete=AsyncMock())
+        await _execute_actions(message, "spam", {"punishments": ["ban"], "timeout_seconds": 300})
+        message.delete.assert_not_awaited()
 
 
 if __name__ == "__main__":

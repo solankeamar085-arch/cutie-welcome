@@ -250,7 +250,7 @@ def panel_embed(title, description):
 
 
 class LevelMessageModal(discord.ui.Modal, title="💌 Edit Level-Up Message"):
-    message = discord.ui.TextInput(label="Level-up announcement • tags: {user} {level} {rank}", style=discord.TextStyle.paragraph, max_length=900, default=DEFAULT_LEVEL_MESSAGE)
+    message = discord.ui.TextInput(label="Message • tags {user} {level} {rank}", style=discord.TextStyle.paragraph, max_length=900, default=DEFAULT_LEVEL_MESSAGE)
     def __init__(self, guild_id, current):
         super().__init__()
         self.guild_id = guild_id

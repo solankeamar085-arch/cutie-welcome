@@ -274,6 +274,26 @@ class ModerationCaseTests(unittest.TestCase):
             self.assertEqual(case["reason"], "Timeout regression")
         asyncio.run(run())
 
+    def test_timeout_case_save_failure_reports_action_was_applied(self):
+        async def run():
+            guild = SimpleNamespace(id=97, owner_id=1)
+            guild.me = SimpleNamespace(id=9, top_role=20,
+                guild_permissions=SimpleNamespace(moderate_members=True))
+            target = SimpleNamespace(id=28, guild=guild, top_role=10)
+            moderator = SimpleNamespace(id=50, guild=guild, top_role=15)
+            target.timeout_applied = False
+            async def timeout(duration, reason=None):
+                target.timeout_applied = True
+            target.timeout = timeout
+            async def failed_save(*args, **kwargs):
+                raise OSError("simulated timeout case DB failure")
+            with patch.object(moderation, "create_case", side_effect=failed_save):
+                with self.assertRaises(moderation.ActionAppliedCaseLoggingError):
+                    await moderation.execute_member_action(
+                        guild, target, moderator, "timeout", "Case DB failure", 600)
+            self.assertTrue(target.timeout_applied)
+        asyncio.run(run())
+
     def test_timeout_discord_failure_does_not_create_case(self):
         async def run():
             guild = SimpleNamespace(id=96, owner_id=1)

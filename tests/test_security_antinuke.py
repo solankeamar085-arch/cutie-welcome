@@ -34,6 +34,13 @@ class AntiNukeConfigTests(unittest.TestCase):
         self.patch.stop()
         self.temp.cleanup()
 
+    def test_rule_studio_view_has_controls_and_fits_discord_rows(self):
+        view = security_antinuke.AntiNukeConfigView(1, 99)
+        self.assertEqual(len(view.children), 6)
+        self.assertEqual(sum(isinstance(item, __import__("discord").ui.Select) for item in view.children), 4)
+        self.assertEqual(sum(isinstance(item, __import__("discord").ui.Button) for item in view.children), 2)
+        self.assertLessEqual(max(item.row for item in view.children), 4)
+
     def test_default_rule_is_disabled_and_valid(self):
         config = asyncio.run(security_antinuke.get_rule_config(1, "channel_delete"))
         self.assertFalse(config["enabled"])

@@ -47,8 +47,7 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             target = MagicMock()
             target.mention = "<@77>"
 
-            with patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)) as staff_check, \\
-                 patch("security_moderation.execute_member_action", AsyncMock(return_value=12)) as execute:
+            with patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)) as staff_check, patch("security_moderation.execute_member_action", AsyncMock(return_value=12)) as execute:
                 await security.moderate_member.callback(interaction, target, "warn", "Low profile warn test")
 
             staff_check.assert_awaited_once()

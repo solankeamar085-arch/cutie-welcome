@@ -106,17 +106,20 @@ async def build_overview(guild):
     sec_ok = sum(ok for _, ok in security_checks)
     sec_percent = round(sec_ok * 100 / len(security_checks))
     sec_lines = "\n".join(f"{'🟢' if ok else '🔴'} {name}" for name, ok in security_checks)
-    module_lines = "\n".join(f"{'🟢' if enabled else '⚪'} {name} • {'ON' if enabled else 'OFF'}" for name, enabled in modules)
+    module_lines = "\n".join(f"{'🌷' if enabled else '🥀'} {name} • {'🟢 ON' if enabled else '🔴 OFF'}" for name, enabled in modules)
+    utility_items = [("/setup", True), ("/cute ping", True), ("/hex set", True), ("/overview", True)]
+    utility_ok, utility_total, utility_percent = _percent(utility_items)
+    utility_lines = "\n".join(f"{'🩵' if ok else '🩶'} {name}" for name, ok in utility_items)
 
     e = discord.Embed(
         title="୨୧ CUTIE • System Overview",
         description="♡ Live module overview for this server\n> 🌸 **Bot status:** Online • Dashboard refreshed just now",
         color=discord.Color(ACCENT),
     )
-    e.add_field(name="🌸 Active Modules", value=f"**{percent}%**  •  {active}/{total} enabled\n{'🩷' * active}{'🤍' * (total-active)}", inline=True)
-    e.add_field(name="🫧 Disabled Modules", value=f"**{100-percent}%**  •  {total-active}/{total} off", inline=True)
-    e.add_field(name="🛡️ Security Status", value=f"**{sec_percent}% permission checks passed**\n{sec_lines}", inline=False)
-    e.add_field(name="🧰 Utility Status", value="🟢 **Available** • /setup, /cute ping, /hex set\n🟢 Database-backed settings • Discord interaction commands", inline=False)
+    e.add_field(name="🌸 Active Modules", value=f"**{percent}%**  •  {active}/{total} enabled\n{_progress(percent)}", inline=True)
+    e.add_field(name="🫧 Disabled Modules", value=f"**{100-percent}%**  •  {total-active}/{total} off\n{'🩶' * round((100-percent) / 10)}{'▫️' * (10-round((100-percent) / 10))}", inline=True)
+    e.add_field(name="🛡️ Security Status", value=f"**{sec_percent}% permission checks passed** • {sec_ok}/{len(security_checks)}\n{_progress(sec_percent, '💚', '❤️‍🩹')}\n{sec_lines}", inline=False)
+    e.add_field(name="🧰 Utility Status", value=f"**{utility_percent}% available** • {utility_ok}/{utility_total} commands\n{_progress(utility_percent, '🩵', '🩶')}\n{utility_lines}\n🗃️ Database-backed settings", inline=False)
     e.add_field(name="🌷 Module Status", value=module_lines, inline=False)
     e.add_field(name="📊 Activity Snapshot", value=f"🎫 Tickets: **{tickets}**\n🚨 Reports: **{reports}**\n📝 Applications: **{applications}**\n🎀 Role panels: **{role_panels}**", inline=True)
     e.add_field(name="🏡 Server", value=f"Members: **{guild.member_count or 'Unknown'}**\nModules are counted from saved setup state.", inline=True)

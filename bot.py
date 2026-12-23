@@ -134,7 +134,7 @@ async def cute_ping(interaction: discord.Interaction):
     started = time.monotonic()
     embed = discord.Embed(
         title="୨୧ CUTIE • Ping",
-        description="♡ **I'm awake & ready to help!**\\n> 🌷 **Status:** Online • All systems purring",
+        description="♡ **I'm awake & ready to help!**\n> 🌷 **Status:** Online • All systems purring",
         color=discord.Color(0xF4B8D7),
         timestamp=discord.utils.utcnow(),
     )

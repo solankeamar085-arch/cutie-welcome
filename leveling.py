@@ -219,7 +219,7 @@ async def handle_message(message):
     rank = rank_for_level(new_level)
     text = format_card(template, message.author, new_level, rank, total_xp)
     try:
-        await target.send(text, allowed_mentions=discord.AllowedMentions(users=[message.author]))
+        await target.send(content=message.author.mention + "\n" + text, allowed_mentions=discord.AllowedMentions(users=[message.author], roles=False, everyone=False))
     except discord.HTTPException:
         log.exception("Failed to send level-up announcement in guild %s", message.guild.id)
 
@@ -332,6 +332,24 @@ class LevelStudio(discord.ui.View):
     @discord.ui.button(label="XP Settings", emoji="⚙️", style=discord.ButtonStyle.secondary, row=2)
     async def xp_settings(self, i, b):
         await i.response.send_modal(XPSettingsModal(self.guild_id, await get_config(self.guild_id)))
+    @discord.ui.button(label="Test Level-Up", emoji="🧪", style=discord.ButtonStyle.primary, row=3)
+    async def test_level_up(self, i, b):
+        cfg = await get_config(self.guild_id)
+        channel = i.guild.get_channel(cfg.get("level_channel_id") or i.channel_id)
+        if not isinstance(channel, discord.TextChannel):
+            return await i.response.send_message("Set a level-up text channel first 📍", ephemeral=True)
+        sample_level, sample_rank, sample_xp = 1, "Bronze", 100
+        template = cfg.get("level_message") or DEFAULT_LEVEL_MESSAGE
+        message_text = format_card(template, i.user, sample_level, sample_rank, sample_xp)
+        try:
+            await channel.send(
+                content=i.user.mention + "\n" + message_text,
+                allowed_mentions=discord.AllowedMentions(users=[i.user], roles=False, everyone=False),
+            )
+        except discord.HTTPException:
+            log.exception("Failed to send level-up test in guild %s", i.guild_id)
+            return await i.response.send_message("Could not send the test. Check CUTIE channel permissions and host logs 💗", ephemeral=True)
+        await i.response.send_message("Level-up test sent in " + channel.mention + ". You should receive a real mention notification 🧪", ephemeral=True)
     @discord.ui.button(label="Level Announcements", emoji="📣", style=discord.ButtonStyle.secondary, row=3)
     async def announcements(self, i, b):
         cfg = await get_config(self.guild_id)

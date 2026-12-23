@@ -239,6 +239,28 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
         self.assertIsNone(actor)
         self.assertIsNone(matched)
 
+
+    def test_guild_update_audit_target_is_not_assumed_to_be_guild_id(self):
+        import asyncio
+        from datetime import datetime, timezone
+        from unittest.mock import MagicMock
+
+        guild = MagicMock()
+        entry = MagicMock()
+        entry.created_at = datetime.fromtimestamp(100.0, tz=timezone.utc)
+        entry.target.id = 123  # even if IDs happen to line up, actor is ambiguous
+        entry.user = MagicMock(id=456)
+
+        async def audit_logs(**kwargs):
+            yield entry
+
+        guild.audit_logs = audit_logs
+        actor, matched = asyncio.run(security_antinuke_events._recent_audit_actor(
+            guild, discord.AuditLogAction.guild_update, 123, 100.0
+        ))
+        self.assertIsNone(actor)
+        self.assertIsNone(matched)
+
     def test_audit_actor_match_rejects_stale_and_future_entries(self):
         import asyncio
         from datetime import datetime, timezone

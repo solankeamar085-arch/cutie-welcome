@@ -13,6 +13,7 @@ import role_react
 import ticket_apply
 import leveling
 import overview
+import security
 
 from welcome import build_welcome, format_message
 
@@ -33,6 +34,7 @@ class CutieBot(commands.Bot):
         await role_react.setup(self)
         await ticket_apply.setup(self)
         await leveling.setup(self)
+        await security.setup(self)
         self.weekly_leaderboard_task = asyncio.create_task(leveling.weekly_leaderboard_scheduler(self))
         self.add_view(overview.OverviewView())
         # discord.py sync() bulk-overwrites the registered global command set
@@ -73,6 +75,11 @@ async def on_message(message: discord.Message):
         await leveling.handle_message(message)
     except Exception:
         log.exception("CUTIE leveling message handler failed")
+    try:
+        from security_automod_runtime import handle_message as handle_automod_message
+        await handle_automod_message(message)
+    except Exception:
+        log.exception("CUTIE Automod message handler failed")
     await bot.process_commands(message)
 
 @bot.event
@@ -209,6 +216,7 @@ async def hex_set(interaction: discord.Interaction):
 
 bot.tree.add_command(hex_group)
 bot.tree.add_command(app_commands.Command(name="overview", description="Show CUTIE module and system overview", callback=overview.overview_command))
+security.register_command(bot)
 
 @bot.tree.command(name="setup", description="Open CUTIE server setup control panel")
 @app_commands.guild_only()

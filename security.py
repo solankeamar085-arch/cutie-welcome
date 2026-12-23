@@ -1,0 +1,390 @@
+import logging
+
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from config import DB_PATH, DATA_DIR
+from security_staff import StaffPermissionManager, init_staff_db
+from security_antinuke import init_antinuke_db, AntiNukeConfigView
+from security_whitelist import init_whitelist_db
+
+log = logging.getLogger("cutie.security")
+LOG_CATEGORY_NAME = "CUTIE SECURITY"
+LOG_CHANNEL_NAME = "cutie-security-logs"
+QUARANTINE_ROLE_NAME = "[ Z+Cutie's Quarantine ]"
+PRIME_SECURITY_ROLE_NAME = "Cutie Prime Security™"
+UNBYPASSABLE_SECURITY_ROLE_NAME = "Cutie Unbypassable Security™"
+SECURITY_ROLE_NAMES = (
+    QUARANTINE_ROLE_NAME,
+    PRIME_SECURITY_ROLE_NAME,
+    UNBYPASSABLE_SECURITY_ROLE_NAME,
+)
+ROLE_SETTING_KEYS = {
+    "quarantine": "quarantine_role_id",
+    "prime": "prime_security_role_id",
+    "unbypassable": "unbypassable_security_role_id",
+}
+
+
+async def init_db():
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    import aiosqlite
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS cutie_security_settings (
+                guild_id INTEGER PRIMARY KEY,
+                log_channel_id INTEGER,
+                log_category_id INTEGER,
+                quarantine_role_id INTEGER,
+                prime_security_role_id INTEGER,
+                unbypassable_security_role_id INTEGER,
+                auto_setup_completed INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        cursor = await db.execute("PRAGMA table_info(cutie_security_settings)")
+        columns = {row[1] for row in await cursor.fetchall()}
+        migrations = {
+            "quarantine_role_id": "INTEGER",
+            "prime_security_role_id": "INTEGER",
+            "unbypassable_security_role_id": "INTEGER",
+        }
+        for name, definition in migrations.items():
+            if name not in columns:
+                await db.execute(f"ALTER TABLE cutie_security_settings ADD COLUMN {name} {definition}")
+        await db.commit()
+    await init_staff_db()
+    await init_antinuke_db()
+    await init_whitelist_db()
+    from security_automod import init_automod_db
+    await init_automod_db()
+
+
+async def get_security_settings(guild_id: int) -> dict:
+    import aiosqlite
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute(
+            "SELECT * FROM cutie_security_settings WHERE guild_id = ?", (guild_id,)
+        )
+        row = await cursor.fetchone()
+    return dict(row) if row else {
+        "guild_id": guild_id, "log_channel_id": None, "log_category_id": None,
+        "quarantine_role_id": None, "prime_security_role_id": None,
+        "unbypassable_security_role_id": None, "auto_setup_completed": 0,
+    }
+
+
+async def save_log_setup(
+    guild_id: int, channel_id: int, category_id: int,
+    role_ids: dict[str, int] | None = None,
+):
+    import aiosqlite
+    async with aiosqlite.connect(DB_PATH) as db:
+        role_ids = role_ids or {}
+        await db.execute("""
+            INSERT INTO cutie_security_settings
+                (guild_id, log_channel_id, log_category_id,
+                 quarantine_role_id, prime_security_role_id, unbypassable_security_role_id,
+                 auto_setup_completed, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP)
+            ON CONFLICT(guild_id) DO UPDATE SET
+                log_channel_id=excluded.log_channel_id,
+                log_category_id=excluded.log_category_id,
+                quarantine_role_id=COALESCE(excluded.quarantine_role_id, cutie_security_settings.quarantine_role_id),
+                prime_security_role_id=COALESCE(excluded.prime_security_role_id, cutie_security_settings.prime_security_role_id),
+                unbypassable_security_role_id=COALESCE(excluded.unbypassable_security_role_id, cutie_security_settings.unbypassable_security_role_id),
+                auto_setup_completed=1,
+                updated_at=CURRENT_TIMESTAMP
+        """, (
+            guild_id, channel_id, category_id,
+            role_ids.get("quarantine"), role_ids.get("prime"), role_ids.get("unbypassable"),
+        ))
+        await db.commit()
+
+
+def _category_has_other_channels(category, existing_channel) -> bool:
+    """Return true when a category contains channels other than the security log."""
+    if category is None:
+        return False
+    return any(child.id != getattr(existing_channel, "id", None) for child in category.channels)
+
+
+async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextChannel, bool]:
+    """Create or safely reuse the dedicated security category/log channel."""
+    settings = await get_security_settings(guild.id)
+    saved_channel_id = settings.get("log_channel_id")
+    existing = guild.get_channel(int(saved_channel_id)) if saved_channel_id else None
+    if not isinstance(existing, discord.TextChannel):
+        # Recover by name if the saved channel was removed/recreated outside the bot.
+        existing = discord.utils.get(guild.text_channels, name=LOG_CHANNEL_NAME)
+    saved_category_id = settings.get("log_category_id")
+    category = existing.category if existing and existing.category else (
+        guild.get_channel(int(saved_category_id)) if saved_category_id else None
+    )
+    if not isinstance(category, discord.CategoryChannel):
+        category = discord.utils.get(guild.categories, name=LOG_CATEGORY_NAME)
+    me = guild.me
+    if me is None:
+        raise RuntimeError("CUTIE bot member is not available in this server yet.")
+    if not me.guild_permissions.manage_channels:
+        raise PermissionError("CUTIE needs Manage Channels to create and secure the private security log channel.")
+
+    # Apply privacy at category level too, so sibling channels inherit a private default.
+    overwrites = {
+        guild.default_role: discord.PermissionOverwrite(
+            view_channel=False, send_messages=False, read_message_history=False
+        ),
+        me: discord.PermissionOverwrite(
+            view_channel=True, send_messages=True, embed_links=True,
+            attach_files=True, read_message_history=True, manage_messages=True
+        ),
+    }
+    owner = guild.owner
+    if owner:
+        overwrites[owner] = discord.PermissionOverwrite(
+            view_channel=True, send_messages=True, read_message_history=True
+        )
+
+    # Never rewrite a shared category's ACL: that could unexpectedly hide
+    # unrelated channels or revoke staff access. If it contains other channels,
+    # create a dedicated category and move only the security log channel.
+    if _category_has_other_channels(category, existing):
+        category = None
+    if category is None:
+        category = await guild.create_category(
+            LOG_CATEGORY_NAME,
+            overwrites=overwrites,
+            reason="CUTIE Security Auto Setup — dedicated private category",
+        )
+    else:
+        # This category is dedicated to CUTIE security, so securing its ACL is safe.
+        await category.edit(overwrites=overwrites, reason="Secure dedicated CUTIE Security category")
+
+    if existing:
+        # A channel found by name may have been public or misconfigured. Repair
+        # its overwrites before saving/reusing it; do not trust its old ACL.
+        await existing.edit(
+            category=category,
+            overwrites=overwrites,
+            topic="Private CUTIE security, moderation and protection event logs. Configure staff access in /security.",
+            reason="Secure existing CUTIE Security Auto Setup log channel",
+        )
+        channel = existing
+        created = False
+    else:
+        channel = await guild.create_text_channel(
+            LOG_CHANNEL_NAME,
+            category=category,
+            overwrites=overwrites,
+            topic="Private CUTIE security, moderation and protection event logs. Configure staff access in /security.",
+            reason="CUTIE Security Auto Setup",
+        )
+        created = True
+
+    # Create/reuse the three role markers with safe, least-privilege defaults.
+    # Role-based CUTIE permissions will be enforced by the bot's permission layer;
+    # these Discord roles intentionally do not receive Administrator or other
+    # server-wide destructive permissions during setup.
+    role_specs = (
+        ("quarantine", QUARANTINE_ROLE_NAME, discord.Color(0x7D8491)),
+        ("prime", PRIME_SECURITY_ROLE_NAME, discord.Color(0xE8B45B)),
+        ("unbypassable", UNBYPASSABLE_SECURITY_ROLE_NAME, discord.Color(0xD86A83)),
+    )
+    role_ids = {}
+    created_roles = []
+    for key, role_name, role_color in role_specs:
+        saved_id = settings.get(ROLE_SETTING_KEYS[key])
+        role = guild.get_role(int(saved_id)) if saved_id else None
+        if role is None:
+            role = discord.utils.get(guild.roles, name=role_name)
+        if role is None:
+            role = await guild.create_role(
+                name=role_name,
+                permissions=discord.Permissions.none(),
+                colour=role_color,
+                hoist=(key == "quarantine"),
+                mentionable=False,
+                reason="CUTIE Security Auto Setup — create least-privilege security role",
+            )
+            created_roles.append(role_name)
+        # Existing server roles may already have owner-configured permissions;
+        # never silently rewrite their permission sets during an idempotent setup.
+        role_ids[key] = role.id
+
+    await save_log_setup(guild.id, channel.id, category.id, role_ids)
+    log.info(
+        "Prepared security setup for guild %s (channel_created=%s, roles_created=%s)",
+        guild.id, created, created_roles,
+    )
+    return channel, created
+
+
+
+def security_embed(guild: discord.Guild) -> discord.Embed:
+    embed = discord.Embed(
+        title="🛡️ CUTIE • Security Control Center",
+        description=(
+            "Configure server protection from one private panel.\n\n"
+            "🌋 AntiNuke Setup\n🧹 Automod Setup\n🔨 Moderation Setup\n"
+            "🧾 Whitelist Setup\n👥 Staff Permission Manager\n"
+            "📁 Auto Setup — private security logs + Quarantine, Prime Security and Unbypassable Security roles"
+        ),
+        color=discord.Color(0xECA9D2),
+    )
+    embed.set_footer(text="CUTIE Security • Server owner safeguards stay protected")
+    return embed
+
+
+class SecurityPanel(discord.ui.View):
+    def __init__(self, guild_id: int):
+        super().__init__(timeout=300)
+        self.guild_id = guild_id
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.guild_id != self.guild_id:
+            await interaction.response.send_message("This security panel belongs to another server 💗", ephemeral=True)
+            return False
+        if not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message("Manage Server permission is required to configure security 💗", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Auto Setup", emoji="📁", style=discord.ButtonStyle.success, row=0)
+    async def auto_setup(self, interaction: discord.Interaction, button: discord.ui.Button):
+        guild = interaction.guild
+        if guild is None:
+            return await interaction.response.send_message("Use this panel inside a server 💗", ephemeral=True)
+        me = guild.me
+        if me is None or not me.guild_permissions.manage_channels or not me.guild_permissions.manage_roles:
+            return await interaction.response.send_message(
+                "CUTIE needs **Manage Channels** and **Manage Roles** permissions to secure the logs channel and create the three security roles. Please grant them and try again 💗",
+                ephemeral=True,
+            )
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            channel, created = await auto_create_security_logs(guild)
+            settings = await get_security_settings(guild.id)
+            role_mentions = []
+            for role_name, key in (
+                (QUARANTINE_ROLE_NAME, "quarantine_role_id"),
+                (PRIME_SECURITY_ROLE_NAME, "prime_security_role_id"),
+                (UNBYPASSABLE_SECURITY_ROLE_NAME, "unbypassable_security_role_id"),
+            ):
+                role = guild.get_role(int(settings[key])) if settings.get(key) else discord.utils.get(guild.roles, name=role_name)
+                role_mentions.append(f"• {role.mention if role else role_name}")
+            title = "Security Auto Setup Complete!"
+            description = (
+                f"Private security logs: {channel.mention}\n\n"
+                "**Created / Reused Roles**\n" + "\n".join(role_mentions) + "\n\n"
+                "Newly created roles start with **no Discord server-wide permissions** (no Administrator). "
+                "Existing same-name roles are reused without changing their permissions; review them manually before assigning to staff. "
+                "CUTIE staff privileges will be handled through its permission manager, not by giving roles dangerous global powers.\n"
+                "Members are blocked from viewing the logs; CUTIE and the server owner have access. "
+                "Discord administrators may still bypass channel visibility as Discord's native behavior.\n"
+                "Setup is saved; repeated Auto Setup reuses the channel and roles without duplicates."
+            )
+            embed = discord.Embed(title=f"🎀 {title}", description=f"✨  ♡  ✦  ♡  ✨\n\n{description}\n\n╰┈➤ **Done with care!** 💗", color=discord.Color(0xBFE8D0))
+            await interaction.followup.send(embed=embed, ephemeral=True)
+        except (discord.Forbidden, discord.HTTPException, PermissionError, RuntimeError) as exc:
+            log.exception("Security Auto Setup failed for guild %s", guild.id)
+            await interaction.followup.send(
+                f"Auto Setup couldn't finish: {str(exc)[:700]}\nCheck CUTIE's channel/role permissions and try again 💗",
+                ephemeral=True,
+            )
+        except Exception:
+            log.exception("Unexpected Security Auto Setup error for guild %s", guild.id)
+            await interaction.followup.send(
+                "Auto Setup hit an unexpected error. No success was reported; check the host logs and retry after fixing the issue 💗",
+                ephemeral=True,
+            )
+
+    @discord.ui.button(label="AntiNuke", emoji="🌋", style=discord.ButtonStyle.secondary, row=1)
+    async def antinuke(self, interaction: discord.Interaction, button: discord.ui.Button):
+        guild = interaction.guild
+        if guild is None:
+            return await interaction.response.send_message("Use this panel inside a server 💗", ephemeral=True)
+        from security_staff import staff_permission_allowed
+        allowed = await staff_permission_allowed(
+            guild.id, interaction.user.id, guild.owner_id,
+            {role.id for role in getattr(interaction.user, "roles", [])},
+            "antinuke.configure",
+        )
+        if not allowed:
+            return await interaction.response.send_message(
+                "Your CUTIE staff profile does not allow AntiNuke configuration. "
+                "Server owner or assigned Melium/High access is required 💗",
+                ephemeral=True,
+            )
+        await interaction.response.send_message(
+            embed=discord.Embed(
+                title="🌋 CUTIE • AntiNuke Rule Studio",
+                description=(
+                    "Choose a rule, threshold, time window and punishment actions. "
+                    "Each rule has its own ON/OFF state and settings. Alerts are always included; save is audit-logged.\n\n"
+                    "**Note:** this panel saves the configuration; automatic Discord audit-event "
+                    "enforcement and punishment execution are not yet wired."
+                ),
+                color=discord.Color(0xECA9D2),
+            ),
+            view=AntiNukeConfigView(guild.id, interaction.user.id),
+            ephemeral=True,
+        )
+
+    @discord.ui.button(label="Automod", emoji="🧹", style=discord.ButtonStyle.secondary, row=1)
+    async def automod(self, interaction: discord.Interaction, button: discord.ui.Button):
+        guild = interaction.guild
+        if guild is None:
+            return await interaction.response.send_message("Use this panel inside a server 💗", ephemeral=True)
+        from security_automod_ui import AutomodConfigPanel
+        await interaction.response.send_message(
+            content="Choose a rule to configure its enabled state, threshold, time window, timeout and punishment actions. Settings are saved with an audit entry. Enabled message rules are enforced by CUTIE Automod; alert, delete-message and timeout actions depend on bot permissions and role hierarchy. Unsupported actions remain log-only. 💗",
+            view=AutomodConfigPanel(guild.id, interaction.user.id), ephemeral=True,
+        )
+
+    @discord.ui.button(label="Moderation", emoji="🔨", style=discord.ButtonStyle.secondary, row=2)
+    async def moderation(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_message("Moderation tools and case/punishment settings are being added in this security feature branch. This button is reserved until their permissions and persistence are fully functional 💗", ephemeral=True)
+
+    @discord.ui.button(label="Whitelist", emoji="🧾", style=discord.ButtonStyle.secondary, row=2)
+    async def whitelist(self, interaction: discord.Interaction, button: discord.ui.Button):
+        guild = interaction.guild
+        if guild is None:
+            return await interaction.response.send_message("Use this panel inside a server 💗", ephemeral=True)
+        from security_whitelist_ui import WhitelistPanel
+        await interaction.response.send_message(
+            content="Choose a category, then add/remove a member or role by Discord ID, or view current entries. 💗",
+            view=WhitelistPanel(guild.id, interaction.user.id), ephemeral=True,
+        )
+
+    @discord.ui.button(label="Staff Permissions", emoji="👥", style=discord.ButtonStyle.primary, row=3)
+    async def staff_permissions(self, interaction: discord.Interaction, button: discord.ui.Button):
+        guild = interaction.guild
+        if guild is None or guild.owner_id != interaction.user.id:
+            return await interaction.response.send_message("Only the server owner can configure CUTIE staff permission profiles 💗", ephemeral=True)
+        await interaction.response.send_message(
+            embed=discord.Embed(title="👥 CUTIE • Staff Permission Manager",
+                description="Choose a role or member, select Low / Medium / Melium / High, then Save or Remove. Changes are owner-only and audit-logged. Unknown permissions are denied by default.",
+                color=discord.Color(0xECA9D2)),
+            view=StaffPermissionManager(guild.id, guild.owner_id), ephemeral=True)
+
+
+async def setup(bot: commands.Bot):
+    await init_db()
+    from security_antinuke_events import register_antinuke_listeners
+    register_antinuke_listeners(bot)
+
+
+@commands.guild_only()
+@app_commands.checks.has_permissions(manage_guild=True)
+async def security_command(interaction: discord.Interaction):
+    if interaction.guild is None:
+        return await interaction.response.send_message("Use /security inside a server 💗", ephemeral=True)
+    await interaction.response.send_message(
+        embed=security_embed(interaction.guild), view=SecurityPanel(interaction.guild_id), ephemeral=True
+    )
+
+
+def register_command(bot: commands.Bot):
+    bot.tree.add_command(app_commands.Command(name="security", description="Open CUTIE Security Control Center", callback=security_command))

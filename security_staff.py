@@ -1,0 +1,161 @@
+"""Owner-only CUTIE Staff Permission Manager UI and persisted assignments."""
+import json
+import logging
+
+import aiosqlite
+import discord
+
+from config import DB_PATH
+from security_permissions import LOW, MEDIUM, MELIUM, HIGH, PERMISSIONS
+
+log = logging.getLogger("cutie.security.staff")
+PROFILE_CHOICES = (
+    discord.SelectOption(label="Low", value=LOW, description="Basic logs, monitor, warn and view-only"),
+    discord.SelectOption(label="Medium", value=MEDIUM, description="Low + timeout and case management"),
+    discord.SelectOption(label="Melium", value=MELIUM, description="Medium + kick, Automod and whitelist configuration"),
+    discord.SelectOption(label="High", value=HIGH, description="Highest staff tier; owner safeguards remain"),
+)
+
+
+async def init_staff_db():
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS cutie_security_staff_access (
+                guild_id INTEGER NOT NULL,
+                target_type TEXT NOT NULL CHECK(target_type IN ('role','member')),
+                target_id INTEGER NOT NULL,
+                profile TEXT NOT NULL CHECK(profile IN ('low','medium','melium','high')),
+                custom_allow_json TEXT NOT NULL DEFAULT '[]',
+                custom_deny_json TEXT NOT NULL DEFAULT '[]',
+                updated_by INTEGER NOT NULL,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(guild_id, target_type, target_id)
+            )
+        """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS cutie_security_audit (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                guild_id INTEGER NOT NULL,
+                actor_id INTEGER NOT NULL,
+                action TEXT NOT NULL,
+                target_type TEXT,
+                target_id INTEGER,
+                details TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        await db.commit()
+
+
+async def save_staff_assignment(guild_id: int, target_type: str, target_id: int,
+                                profile: str, actor_id: int,
+                                custom_allow: set[str] | None = None,
+                                custom_deny: set[str] | None = None):
+    if target_type not in {"role", "member"}:
+        raise ValueError("Target must be a Discord role or member.")
+    if profile not in {LOW, MEDIUM, MELIUM, HIGH}:
+        raise ValueError("Unknown profile; assignment denied.")
+    custom_allow = set(custom_allow or ())
+    custom_deny = set(custom_deny or ())
+    if not custom_allow <= PERMISSIONS or not custom_deny <= PERMISSIONS:
+        raise ValueError("Unknown permission keys are not allowed.")
+    # Deny wins over allow, even if a key accidentally appears in both sets.
+    custom_allow -= custom_deny
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("""
+            INSERT INTO cutie_security_staff_access
+                (guild_id,target_type,target_id,profile,custom_allow_json,custom_deny_json,updated_by,updated_at)
+            VALUES (?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+            ON CONFLICT(guild_id,target_type,target_id) DO UPDATE SET
+                profile=excluded.profile,
+                custom_allow_json=excluded.custom_allow_json,
+                custom_deny_json=excluded.custom_deny_json,
+                updated_by=excluded.updated_by,
+                updated_at=CURRENT_TIMESTAMP
+        """, (guild_id, target_type, target_id, profile,
+              json.dumps(sorted(custom_allow)), json.dumps(sorted(custom_deny)), actor_id))
+        await db.execute("""
+            INSERT INTO cutie_security_audit(guild_id,actor_id,action,target_type,target_id,details)
+            VALUES (?,?,?,?,?,?)
+        """, (guild_id, actor_id, "staff_profile_saved", target_type, target_id,
+              json.dumps({"profile": profile, "allow": sorted(custom_allow), "deny": sorted(custom_deny)})))
+        await db.commit()
+
+
+async def get_staff_assignment(guild_id: int, target_type: str, target_id: int):
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT * FROM cutie_security_staff_access WHERE guild_id=? AND target_type=? AND target_id=?",
+            (guild_id, target_type, target_id))
+        row = await cur.fetchone()
+    return dict(row) if row else None
+
+
+async def remove_staff_assignment(guild_id: int, target_type: str, target_id: int, actor_id: int):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("DELETE FROM cutie_security_staff_access WHERE guild_id=? AND target_type=? AND target_id=?",
+                         (guild_id, target_type, target_id))
+        await db.execute("""
+            INSERT INTO cutie_security_audit(guild_id,actor_id,action,target_type,target_id,details)
+            VALUES (?,?,?,?,?,?)
+        """, (guild_id, actor_id, "staff_profile_removed", target_type, target_id, "{}"))
+        await db.commit()
+
+
+class StaffPermissionManager(discord.ui.View):
+    """Private owner-only panel; selecting a target and profile saves an assignment."""
+    def __init__(self, guild_id: int, owner_id: int):
+        super().__init__(timeout=300)
+        self.guild_id = guild_id
+        self.owner_id = owner_id
+        self.target_type = None
+        self.target_id = None
+        self.profile = MEDIUM
+        self.custom_allow = set()
+        self.custom_deny = set()
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.guild_id != self.guild_id:
+            await interaction.response.send_message("This panel belongs to another server 💗", ephemeral=True)
+            return False
+        if interaction.user.id != self.owner_id or interaction.user.id != interaction.guild.owner_id:
+            await interaction.response.send_message("Only the server owner can change CUTIE staff access 💗", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.select(cls=discord.ui.RoleSelect, placeholder="Choose a staff role…", min_values=1, max_values=1, row=0)
+    async def role_select(self, interaction: discord.Interaction, select: discord.ui.RoleSelect):
+        self.target_type, self.target_id = "role", select.values[0].id
+        await interaction.response.send_message(f"Selected role: {select.values[0].mention}. Choose a profile and Save 💗", ephemeral=True)
+
+    @discord.ui.select(cls=discord.ui.UserSelect, placeholder="Or choose one staff member…", min_values=1, max_values=1, row=1)
+    async def member_select(self, interaction: discord.Interaction, select: discord.ui.UserSelect):
+        self.target_type, self.target_id = "member", select.values[0].id
+        await interaction.response.send_message(f"Selected member: {select.values[0].mention}. Choose a profile and Save 💗", ephemeral=True)
+
+    @discord.ui.select(placeholder="Choose permission tier…", options=list(PROFILE_CHOICES), min_values=1, max_values=1, row=2)
+    async def profile_select(self, interaction: discord.Interaction, select: discord.ui.Select):
+        self.profile = select.values[0]
+        await interaction.response.send_message(f"Profile selected: **{self.profile.title()}**. Save to apply 💗", ephemeral=True)
+
+    @discord.ui.button(label="Save Assignment", emoji="💾", style=discord.ButtonStyle.success, row=3)
+    async def save_assignment(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not self.target_type or not self.target_id:
+            return await interaction.response.send_message("First select a role or member 💗", ephemeral=True)
+        await save_staff_assignment(self.guild_id, self.target_type, self.target_id,
+                                    self.profile, interaction.user.id,
+                                    self.custom_allow, self.custom_deny)
+        target = interaction.guild.get_role(self.target_id) if self.target_type == "role" else interaction.guild.get_member(self.target_id)
+        target_label = target.mention if target else f"{self.target_type} ID {self.target_id}"
+        await interaction.response.send_message(
+            f"🎀 Saved **{self.profile.title()}** profile for {target_label}.\n"
+            "Permission assignment is stored and audit-logged. Bot action handlers must call the permission guard before granting any action 💗",
+            ephemeral=True)
+
+    @discord.ui.button(label="Remove Assignment", emoji="🗑️", style=discord.ButtonStyle.danger, row=3)
+    async def remove_assignment(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not self.target_type or not self.target_id:
+            return await interaction.response.send_message("First select a role or member 💗", ephemeral=True)
+        await remove_staff_assignment(self.guild_id, self.target_type, self.target_id, interaction.user.id)
+        await interaction.response.send_message("Assignment removed and recorded in the security audit log 💗", ephemeral=True)

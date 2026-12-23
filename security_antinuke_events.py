@@ -1,0 +1,156 @@
+"""Audit-log based AntiNuke detection with conservative automatic responses."""
+from __future__ import annotations
+import logging
+import time
+import discord
+from security_antinuke import RULES, get_rule_config, record_event_and_check_threshold
+from security_staff import staff_permission_allowed
+
+log = logging.getLogger("cutie.security.antinuke.events")
+AUDIT_ACTIONS = {
+    "channel_delete": discord.AuditLogAction.channel_delete,
+    "channel_create": discord.AuditLogAction.channel_create,
+    "role_delete": discord.AuditLogAction.role_delete,
+    "role_create": discord.AuditLogAction.role_create,
+    "member_ban": discord.AuditLogAction.ban,
+    "member_kick": discord.AuditLogAction.kick,
+    "webhook_create": discord.AuditLogAction.webhook_create,
+    "bot_add": discord.AuditLogAction.bot_add,
+    "dangerous_role": discord.AuditLogAction.member_role_update,
+    "server_update": discord.AuditLogAction.guild_update,
+}
+AUTO_ACTIONS = {"alert", "warn", "timeout", "quarantine"}
+HIGH_IMPACT_MANUAL = {"kick", "tempban", "ban", "strip_roles"}
+
+
+async def _send_alert(guild: discord.Guild, config: dict, message: str):
+    channel = guild.get_channel(config.get("alert_channel_id")) if config.get("alert_channel_id") else None
+    if channel is None:
+        from security import get_security_settings, LOG_CHANNEL_NAME
+        settings = await get_security_settings(guild.id)
+        channel = guild.get_channel(settings.get("log_channel_id")) if settings.get("log_channel_id") else None
+        if channel is None:
+            channel = discord.utils.get(guild.text_channels, name=LOG_CHANNEL_NAME)
+    if isinstance(channel, discord.TextChannel):
+        try:
+            await channel.send(message[:1900], allowed_mentions=discord.AllowedMentions.none())
+        except (discord.Forbidden, discord.HTTPException):
+            log.exception("Could not send AntiNuke alert for guild %s", guild.id)
+
+
+async def _recent_audit_actor(guild: discord.Guild, action: discord.AuditLogAction,
+                              target_id: int | None, created_after: float):
+    try:
+        async for entry in guild.audit_logs(limit=6, action=action):
+            if entry.created_at.timestamp() < created_after - 8:
+                continue
+            if target_id is not None and getattr(entry.target, "id", None) != target_id:
+                continue
+            if entry.user is None:
+                continue
+            return entry.user, entry
+    except (discord.Forbidden, discord.HTTPException):
+        log.warning("Cannot read guild audit log for AntiNuke in guild %s", guild.id)
+    return None, None
+
+
+async def handle_detected_event(guild: discord.Guild, rule_key: str,
+                                target_id: int | None, happened_at: float | None = None):
+    config = await get_rule_config(guild.id, rule_key)
+    if not config["enabled"]:
+        return
+    bot_member = guild.me
+    if bot_member is None:
+        return
+    actor, audit_entry = await _recent_audit_actor(
+        guild, AUDIT_ACTIONS[rule_key], target_id, happened_at or time.time())
+    if actor is None or audit_entry is None:
+        await _send_alert(guild, config,
+            f"⚠️ AntiNuke detected {RULES[rule_key]}, but audit actor couldn't be verified. No punishment applied.")
+        return
+    if actor.id == guild.owner_id or actor.id == bot_member.id:
+        return
+    if actor.id in config["exempt_member_ids"] or any(
+        role.id in config["exempt_role_ids"] for role in getattr(actor, "roles", [])
+    ):
+        return
+    triggered, count, config = await record_event_and_check_threshold(
+        guild.id, rule_key, actor.id, happened_at or time.time())
+    if not triggered:
+        return
+    authorized = await staff_permission_allowed(
+        guild.id, actor.id, guild.owner_id,
+        {role.id for role in getattr(actor, "roles", [])}, "antinuke.execute_response")
+    if authorized:
+        await _send_alert(guild, config,
+            f"🛡️ AntiNuke threshold reached for trusted staff {actor} (ID {actor.id}) on {RULES[rule_key]} ({count}/{config['threshold']}). No automatic punishment.")
+        return
+    selected = set(config["punishments"])
+    requested = selected & AUTO_ACTIONS
+    manual = selected & HIGH_IMPACT_MANUAL
+    await _send_alert(
+        guild, config,
+        f"🚨 CUTIE AntiNuke alert\nRule: {RULES[rule_key]}\nActor: {actor.mention} (ID {actor.id})\n"
+        f"Threshold: {count}/{config['threshold']} in {config['window_seconds']}s\n"
+        f"Selected automatic actions: {', '.join(sorted(requested)) or 'alert only'}\n"
+        f"Manual-review actions: {', '.join(sorted(manual)) or 'none'}\n"
+        "Kick/ban/role-strip are never auto-executed from this event-only signal."
+    )
+    if "timeout" in requested and isinstance(actor, discord.Member):
+        if not bot_member.guild_permissions.moderate_members:
+            await _send_alert(guild, config, "⚠️ CUTIE lacks Moderate Members; timeout skipped.")
+            return
+        try:
+            duration = min(max(config["timeout_seconds"], 60), 2419200)
+            await actor.timeout(discord.utils.utcnow() + __import__("datetime").timedelta(seconds=duration),
+                                reason=f"CUTIE AntiNuke threshold: {rule_key}")
+        except (discord.Forbidden, discord.HTTPException):
+            log.exception("AntiNuke timeout failed for actor %s in guild %s", actor.id, guild.id)
+            await _send_alert(guild, config, "⚠️ Timeout action failed; check bot role hierarchy.")
+    if "quarantine" in requested:
+        from security import get_security_settings, QUARANTINE_ROLE_NAME
+        settings = await get_security_settings(guild.id)
+        role = guild.get_role(settings.get("quarantine_role_id")) if settings.get("quarantine_role_id") else discord.utils.get(guild.roles, name=QUARANTINE_ROLE_NAME)
+        if role is None:
+            await _send_alert(guild, config, "⚠️ Quarantine role is missing; no role was added.")
+        elif isinstance(actor, discord.Member) and role not in actor.roles:
+            try:
+                await actor.add_roles(role, reason=f"CUTIE AntiNuke threshold: {rule_key}")
+            except (discord.Forbidden, discord.HTTPException):
+                log.exception("AntiNuke quarantine failed for actor %s", actor.id)
+                await _send_alert(guild, config, "⚠️ Quarantine role couldn't be assigned; check role hierarchy.")
+
+
+async def on_channel_delete(channel: discord.abc.GuildChannel):
+    await handle_detected_event(channel.guild, "channel_delete", channel.id)
+async def on_channel_create(channel: discord.abc.GuildChannel):
+    await handle_detected_event(channel.guild, "channel_create", channel.id)
+async def on_role_delete(role: discord.Role):
+    await handle_detected_event(role.guild, "role_delete", role.id)
+async def on_role_create(role: discord.Role):
+    await handle_detected_event(role.guild, "role_create", role.id)
+async def on_member_ban(guild: discord.Guild, user: discord.User):
+    await handle_detected_event(guild, "member_ban", user.id)
+async def on_member_join(member: discord.Member):
+    if member.bot:
+        await handle_detected_event(member.guild, "bot_add", member.id)
+async def on_member_update(before: discord.Member, after: discord.Member):
+    if {r.id for r in after.roles} - {r.id for r in before.roles}:
+        await handle_detected_event(after.guild, "dangerous_role", after.id)
+async def on_guild_update(before: discord.Guild, after: discord.Guild):
+    if before.name != after.name or before.verification_level != after.verification_level:
+        await handle_detected_event(after, "server_update", after.id)
+async def on_webhooks_update(channel: discord.abc.GuildChannel):
+    await handle_detected_event(channel.guild, "webhook_create", channel.id)
+
+
+def register_antinuke_listeners(bot):
+    bot.add_listener(on_channel_delete, "on_guild_channel_delete")
+    bot.add_listener(on_channel_create, "on_guild_channel_create")
+    bot.add_listener(on_role_delete, "on_guild_role_delete")
+    bot.add_listener(on_role_create, "on_guild_role_create")
+    bot.add_listener(on_member_ban, "on_member_ban")
+    bot.add_listener(on_member_join, "on_member_join")
+    bot.add_listener(on_member_update, "on_member_update")
+    bot.add_listener(on_guild_update, "on_guild_update")
+    bot.add_listener(on_webhooks_update, "on_webhooks_update")

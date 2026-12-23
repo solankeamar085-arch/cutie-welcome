@@ -63,6 +63,30 @@ async def _execute_actions(message, rule, cfg):
         try:
             if action == "alert":
                 log.warning("Automod match guild=%s user=%s rule=%s", guild.id, member.id, rule)
+                try:
+                    # Import lazily to avoid coupling runtime imports to setup.
+                    from security import get_security_settings
+                    settings = await get_security_settings(guild.id)
+                    channel_id = settings.get("log_channel_id")
+                    channel = guild.get_channel(int(channel_id)) if channel_id else None
+                    if isinstance(channel, discord.TextChannel):
+                        embed = discord.Embed(
+                            title="CUTIE • Automod Alert",
+                            description="A configured Automod rule matched a message.",
+                            color=discord.Color.orange(),
+                            timestamp=discord.utils.utcnow(),
+                        )
+                        embed.add_field(name="Rule", value=str(rule), inline=True)
+                        embed.add_field(name="Member", value=f"{member} (ID: {member.id})", inline=True)
+                        embed.add_field(name="Channel", value=f"#{message.channel.name}", inline=True)
+                        embed.set_footer(text="CUTIE Security • Automod")
+                        await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+                    else:
+                        log.info("Automod alert not posted: security log channel is not configured")
+                except (discord.Forbidden, discord.HTTPException):
+                    log.exception("Automod alert could not be sent to security log channel")
+                except Exception:
+                    log.exception("Automod alert logging-channel lookup failed")
             elif action == "delete_message":
                 if me and me.guild_permissions.manage_messages:
                     await message.delete()

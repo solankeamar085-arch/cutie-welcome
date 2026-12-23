@@ -5,6 +5,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from config import DB_PATH, DATA_DIR
+from security_staff import StaffPermissionManager, init_staff_db
 
 log = logging.getLogger("cutie.security")
 LOG_CATEGORY_NAME = "CUTIE SECURITY"
@@ -46,6 +47,7 @@ async def init_db():
             if name not in columns:
                 await db.execute(f"ALTER TABLE cutie_security_settings ADD COLUMN {name} {definition}")
         await db.commit()
+    await init_staff_db()
 
 
 async def get_security_settings(guild_id: int) -> dict:
@@ -289,7 +291,14 @@ class SecurityPanel(discord.ui.View):
 
     @discord.ui.button(label="Staff Permissions", emoji="👥", style=discord.ButtonStyle.primary, row=3)
     async def staff_permissions(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_message("Low / Medium / Melium / High role and member permission profiles are being added here with backend-enforced checks and audit logs 💗", ephemeral=True)
+        guild = interaction.guild
+        if guild is None or guild.owner_id != interaction.user.id:
+            return await interaction.response.send_message("Only the server owner can configure CUTIE staff permission profiles 💗", ephemeral=True)
+        await interaction.response.send_message(
+            embed=discord.Embed(title="👥 CUTIE • Staff Permission Manager",
+                description="Choose a role or member, select Low / Medium / Melium / High, then Save or Remove. Changes are owner-only and audit-logged. Unknown permissions are denied by default.",
+                color=discord.Color(0xECA9D2)),
+            view=StaffPermissionManager(guild.id, guild.owner_id), ephemeral=True)
 
 
 async def setup(bot: commands.Bot):

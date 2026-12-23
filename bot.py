@@ -1,4 +1,5 @@
 import logging
+import time
 
 import discord
 from discord import app_commands
@@ -34,6 +35,7 @@ class CutieBot(commands.Bot):
         log.info("Synced %d application commands.", len(synced))
 
 bot = CutieBot(command_prefix="!", intents=intents)
+BOT_STARTED_AT = time.monotonic()
 
 @bot.event
 async def on_ready():
@@ -129,6 +131,39 @@ async def on_raw_reaction_remove(payload: discord.RawReactionActionEvent):
         await role_react.handle_raw_reaction(bot, payload, False)
     except Exception:
         log.exception("CUTIE reaction-role remove handler failed")
+
+
+cute_group = app_commands.Group(name="cute", description="CUTIE bot utilities")
+
+@cute_group.command(name="ping", description="Check CUTIE status, gateway latency, response time and uptime")
+@app_commands.guild_only()
+async def cute_ping(interaction: discord.Interaction):
+    started = time.monotonic()
+    embed = discord.Embed(
+        title="💗 CUTIE • Ping & System Status",
+        description="Checking bot connection and response status…",
+        color=discord.Color(0xECA9D2),
+    )
+    embed.add_field(name="🟢 Status", value="Online", inline=True)
+    embed.add_field(name="🌐 Gateway", value="Measuring…", inline=True)
+    embed.add_field(name="⚡ Response", value="Measuring…", inline=True)
+    embed.add_field(name="⏱️ Uptime", value="Calculating…", inline=True)
+    embed.set_footer(text="CUTIE • Bot Health")
+    await interaction.response.send_message(embed=embed)
+    response_ms = (time.monotonic() - started) * 1000
+    gateway_ms = bot.latency * 1000 if bot.latency is not None else None
+    uptime_seconds = max(0, int(time.monotonic() - BOT_STARTED_AT))
+    days, remainder = divmod(uptime_seconds, 86400)
+    hours, remainder = divmod(remainder, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    uptime = f"{days}d {hours}h {minutes}m {seconds}s" if days else f"{hours}h {minutes}m {seconds}s"
+    embed.description = "All core bot checks completed."
+    embed.set_field_at(1, name="🌐 Gateway", value=f"{gateway_ms:.1f} ms" if gateway_ms is not None else "Unavailable", inline=True)
+    embed.set_field_at(2, name="⚡ Response", value=f"{response_ms:.1f} ms", inline=True)
+    embed.set_field_at(3, name="⏱️ Uptime", value=uptime, inline=True)
+    await interaction.edit_original_response(embed=embed)
+
+bot.tree.add_command(cute_group)
 
 hex_group = app_commands.Group(name="hex", description="CUTIE welcome and goodbye card color controls")
 

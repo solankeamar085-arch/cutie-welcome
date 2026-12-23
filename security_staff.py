@@ -289,13 +289,20 @@ class StaffPermissionManager(discord.ui.View):
     async def save_assignment(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not self.target_type or not self.target_id:
             return await interaction.response.send_message("First select a role or member 💗", ephemeral=True)
-        await save_staff_assignment(self.guild_id, self.target_type, self.target_id,
-                                    self.profile, interaction.user.id,
-                                    self.custom_allow, self.custom_deny)
+        try:
+            await save_staff_assignment(self.guild_id, self.target_type, self.target_id,
+                                        self.profile, interaction.user.id,
+                                        self.custom_allow, self.custom_deny)
+        except (aiosqlite.Error, OSError):
+            log.exception("Failed to save staff permission assignment for guild %s target %s:%s",
+                          self.guild_id, self.target_type, self.target_id)
+            return await interaction.response.send_message(
+                "Couldn't save the staff assignment because the database is unavailable. No success was recorded; check host logs and retry after resolving the issue 💗",
+                ephemeral=True)
         target = interaction.guild.get_role(self.target_id) if self.target_type == "role" else interaction.guild.get_member(self.target_id)
         target_label = target.mention if target else f"{self.target_type} ID {self.target_id}"
         await interaction.response.send_message(
-            f"🎀 Saved **{self.profile.title()}** profile for {target_label}.\n"
+            f"🎀 Saved **{self.profile.title()}** profile for {target_label}.\\n"
             "Permission assignment is stored and audit-logged. Bot action handlers must call the permission guard before granting any action 💗",
             ephemeral=True)
 
@@ -303,5 +310,12 @@ class StaffPermissionManager(discord.ui.View):
     async def remove_assignment(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not self.target_type or not self.target_id:
             return await interaction.response.send_message("First select a role or member 💗", ephemeral=True)
-        await remove_staff_assignment(self.guild_id, self.target_type, self.target_id, interaction.user.id)
+        try:
+            await remove_staff_assignment(self.guild_id, self.target_type, self.target_id, interaction.user.id)
+        except (aiosqlite.Error, OSError):
+            log.exception("Failed to remove staff permission assignment for guild %s target %s:%s",
+                          self.guild_id, self.target_type, self.target_id)
+            return await interaction.response.send_message(
+                "Couldn't remove the staff assignment because the database is unavailable. No success was recorded; check host logs and retry after resolving the issue 💗",
+                ephemeral=True)
         await interaction.response.send_message("Assignment removed and recorded in the security audit log 💗", ephemeral=True)

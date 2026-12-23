@@ -1287,5 +1287,84 @@ class ModerateCommandFailureTests(unittest.TestCase):
         asyncio.run(run())
 
 
+    def test_moderate_validation_and_permission_errors_after_defer_are_private_and_no_success(self):
+        async def run():
+            for error in (ValueError("Invalid timeout duration"), PermissionError("Role hierarchy denied")):
+                interaction = MagicMock()
+                interaction.guild.id = 123
+                interaction.guild.owner_id = 1
+                interaction.user.id = 55
+                interaction.user.roles = []
+                interaction.response.send_message = AsyncMock()
+                interaction.response.defer = AsyncMock()
+                interaction.followup.send = AsyncMock()
+                target = MagicMock()
+                target.mention = "<@77>"
+
+                with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                     patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
+                     patch("security_moderation.execute_member_action", AsyncMock(side_effect=error)) as execute:
+                    await security.moderate_member.callback(interaction, target, "timeout", "Test reason", 600)
+
+                execute.assert_awaited_once()
+                interaction.response.send_message.assert_not_awaited()
+                interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+                interaction.followup.send.assert_awaited_once_with(str(error), ephemeral=True)
+                response = interaction.followup.send.await_args.args[0]
+                self.assertNotIn("Action applied", response)
+                self.assertNotIn("Case:", response)
+                self.assertNotIn(target.mention, response)
+        asyncio.run(run())
+
+
+    def test_moderate_timeout_uses_safe_default_when_duration_omitted(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.guild.owner_id = 1
+            interaction.user.id = 55
+            interaction.user.roles = []
+            interaction.response.defer = AsyncMock()
+            interaction.followup.send = AsyncMock()
+            target = MagicMock()
+            target.mention = "<@77>"
+
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
+                 patch("security_moderation.execute_member_action", AsyncMock(return_value=19)) as execute:
+                await security.moderate_member.callback(interaction, target, "timeout", "Test reason")
+
+            execute.assert_awaited_once_with(interaction.guild, target, interaction.user, "timeout", "Test reason", 600)
+            interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+            interaction.followup.send.assert_awaited_once()
+            self.assertIn("Action applied: **timeout**", interaction.followup.send.await_args.args[0])
+        asyncio.run(run())
+
+
+    def test_moderate_case_logging_failure_is_explicitly_not_retryable(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.guild.owner_id = 1
+            interaction.user.id = 55
+            interaction.user.roles = []
+            interaction.response.defer = AsyncMock()
+            interaction.followup.send = AsyncMock()
+            target = MagicMock()
+
+            failure = ActionAppliedCaseLoggingError("kick applied; case insert failed")
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
+                 patch("security_moderation.execute_member_action", AsyncMock(side_effect=failure)):
+                await security.moderate_member.callback(interaction, target, "kick", "Test reason")
+
+            interaction.followup.send.assert_awaited_once()
+            message = interaction.followup.send.await_args.args[0]
+            self.assertIn("action was applied", message.lower())
+            self.assertIn("do not retry automatically", message.lower())
+            self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

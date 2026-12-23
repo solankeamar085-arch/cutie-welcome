@@ -121,7 +121,6 @@ class ModerationCaseTests(unittest.TestCase):
         asyncio.run(moderation.create_case(1,5,3,"note","b"))
         self.assertEqual(len(asyncio.run(moderation.list_cases(1,target_id=2))),1)
         with self.assertRaises(ValueError): asyncio.run(moderation.list_cases(1,limit=100))
-if __name__=="__main__": unittest.main()
 
 
     def test_bot_missing_kick_permission_blocks_action(self):
@@ -173,3 +172,5 @@ if __name__=="__main__": unittest.main()
                     guild, target, moderator, "kick", "Moderator membership test")
             self.assertEqual(await moderation.list_cases(84), [])
         asyncio.run(run())
+
+if __name__=="__main__": unittest.main()

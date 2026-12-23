@@ -127,17 +127,50 @@ class StaffPermissionManager(discord.ui.View):
     @discord.ui.select(cls=discord.ui.RoleSelect, placeholder="Choose a staff role…", min_values=1, max_values=1, row=0)
     async def role_select(self, interaction: discord.Interaction, select: discord.ui.RoleSelect):
         self.target_type, self.target_id = "role", select.values[0].id
-        await interaction.response.send_message(f"Selected role: {select.values[0].mention}. Choose a profile and Save 💗", ephemeral=True)
+        existing = await get_staff_assignment(self.guild_id, "role", self.target_id)
+        if existing:
+            self.profile = existing["profile"]
+            self.custom_allow = set(json.loads(existing["custom_allow_json"] or "[]"))
+            self.custom_deny = set(json.loads(existing["custom_deny_json"] or "[]"))
+        await interaction.response.send_message(f"Selected role: {select.values[0].mention}. Existing profile loaded if present. Choose tier/overrides and Save 💗", ephemeral=True)
 
     @discord.ui.select(cls=discord.ui.UserSelect, placeholder="Or choose one staff member…", min_values=1, max_values=1, row=1)
     async def member_select(self, interaction: discord.Interaction, select: discord.ui.UserSelect):
         self.target_type, self.target_id = "member", select.values[0].id
-        await interaction.response.send_message(f"Selected member: {select.values[0].mention}. Choose a profile and Save 💗", ephemeral=True)
+        existing = await get_staff_assignment(self.guild_id, "member", self.target_id)
+        if existing:
+            self.profile = existing["profile"]
+            self.custom_allow = set(json.loads(existing["custom_allow_json"] or "[]"))
+            self.custom_deny = set(json.loads(existing["custom_deny_json"] or "[]"))
+        await interaction.response.send_message(f"Selected member: {select.values[0].mention}. Existing profile loaded if present. Choose tier/overrides and Save 💗", ephemeral=True)
 
     @discord.ui.select(placeholder="Choose permission tier…", options=list(PROFILE_CHOICES), min_values=1, max_values=1, row=2)
     async def profile_select(self, interaction: discord.Interaction, select: discord.ui.Select):
         self.profile = select.values[0]
         await interaction.response.send_message(f"Profile selected: **{self.profile.title()}**. Save to apply 💗", ephemeral=True)
+
+    @discord.ui.select(placeholder="Choose one individual permission override…", options=[discord.SelectOption(label=p, value=p) for p in sorted(PERMISSIONS)], min_values=1, max_values=1, row=3)
+    async def permission_select(self, interaction: discord.Interaction, select: discord.ui.Select):
+        self.selected_permission = select.values[0]
+        await interaction.response.send_message(f"Selected override: `{self.selected_permission}`. Choose Allow or Deny below; deny takes priority 💗", ephemeral=True)
+
+    @discord.ui.button(label="Allow Selected", emoji="✅", style=discord.ButtonStyle.success, row=4)
+    async def allow_selected(self, interaction: discord.Interaction, button: discord.ui.Button):
+        permission = getattr(self, "selected_permission", None)
+        if not permission:
+            return await interaction.response.send_message("Select a permission first 💗", ephemeral=True)
+        self.custom_allow.add(permission)
+        self.custom_deny.discard(permission)
+        await interaction.response.send_message(f"Added explicit Allow for `{permission}` (remember to Save Assignment) 💗", ephemeral=True)
+
+    @discord.ui.button(label="Deny Selected", emoji="⛔", style=discord.ButtonStyle.danger, row=4)
+    async def deny_selected(self, interaction: discord.Interaction, button: discord.ui.Button):
+        permission = getattr(self, "selected_permission", None)
+        if not permission:
+            return await interaction.response.send_message("Select a permission first 💗", ephemeral=True)
+        self.custom_deny.add(permission)
+        self.custom_allow.discard(permission)
+        await interaction.response.send_message(f"Added explicit Deny for `{permission}` (remember to Save Assignment) 💗", ephemeral=True)
 
     @discord.ui.button(label="Save Assignment", emoji="💾", style=discord.ButtonStyle.success, row=3)
     async def save_assignment(self, interaction: discord.Interaction, button: discord.ui.Button):

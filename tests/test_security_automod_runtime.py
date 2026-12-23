@@ -1,0 +1,53 @@
+import unittest
+from types import SimpleNamespace
+
+from security_automod_runtime import detect_rule, _windows
+
+
+class AutomodDetectorTests(unittest.TestCase):
+    def setUp(self):
+        self.key = (123, 456)
+        _windows.pop(self.key, None)
+        self.cfg = {
+            "threshold": 5, "window_seconds": 10, "max_mentions": 3,
+            "max_caps_percent": 80, "words": ["badword"],
+            "allowed_domains": ["trusted.example"],
+        }
+
+    def message(self, mentions=0, role_mentions=0, attachments=None):
+        return SimpleNamespace(
+            mentions=[None] * mentions,
+            role_mentions=[None] * role_mentions,
+            attachments=attachments or [],
+        )
+
+    def test_mentions_threshold(self):
+        self.assertFalse(detect_rule("mentions", self.message(2), "", self.cfg, 1, self.key))
+        self.assertTrue(detect_rule("mentions", self.message(3), "", self.cfg, 1, self.key))
+
+    def test_word_filter_case_insensitive(self):
+        self.assertTrue(detect_rule("bad_words", self.message(), "A BADWORD!", self.cfg, 1, self.key))
+        self.assertFalse(detect_rule("bad_words", self.message(), "safe text", self.cfg, 1, self.key))
+
+    def test_caps_uses_configured_percent(self):
+        self.assertTrue(detect_rule("caps", self.message(), "THIS IS ALL CAPS", self.cfg, 1, self.key))
+        self.assertFalse(detect_rule("caps", self.message(), "This is mixed Case", self.cfg, 1, self.key))
+
+    def test_allowed_domain_matches_hostname_not_url_substring(self):
+        self.assertFalse(detect_rule("links", self.message(), "https://trusted.example/path", self.cfg, 1, self.key))
+        self.assertTrue(detect_rule("links", self.message(), "https://trusted.example.evil.test/path", self.cfg, 1, self.key))
+        self.assertTrue(detect_rule("links", self.message(), "https://evil.test", self.cfg, 1, self.key))
+
+    def test_invite_and_attachment_detection(self):
+        self.assertTrue(detect_rule("invite_links", self.message(), "Join discord.gg/abcdef", self.cfg, 1, self.key))
+        self.assertTrue(detect_rule("attachments", self.message(attachments=[object()]), "", self.cfg, 1, self.key))
+        self.assertFalse(detect_rule("attachments", self.message(), "", self.cfg, 1, self.key))
+
+    def test_spam_requires_repeated_messages_in_window(self):
+        _windows[self.key].extend([(1, "same"), (2, "same"), (3, "same"), (4, "same"), (5, "same")])
+        self.assertTrue(detect_rule("spam", self.message(), "same", self.cfg, 5, self.key))
+        self.assertFalse(detect_rule("spam", self.message(), "different", self.cfg, 20, self.key))
+
+
+if __name__ == "__main__":
+    unittest.main()

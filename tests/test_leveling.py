@@ -212,7 +212,7 @@ class LevelingTests(unittest.TestCase):
         self.assertIn("async def weekly_leaderboard_scheduler(bot)", source)
         self.assertIn("ZoneInfo", source)
         self.assertIn("Asia/Kolkata", source)
-        self.assertIn("now.weekday() == 6 and now.hour == 9", source)
+        self.assertIn("now.weekday() == 6 and now.hour >= 9", source)
         self.assertIn("weekly_leaderboard_last_post", source)
         self.assertIn("leveling.weekly_leaderboard_scheduler(self)", Path(__file__).parents[1].joinpath("bot.py").read_text(encoding="utf-8"))
 

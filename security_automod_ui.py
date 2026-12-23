@@ -23,6 +23,8 @@ class AutomodConfigModal(discord.ui.Modal):
         guild = interaction.guild
         if guild is None or interaction.guild_id != self.panel.guild_id:
             return await interaction.response.send_message("This Automod panel belongs to another server.", ephemeral=True)
+        if interaction.user.id != self.panel.user_id:
+            return await interaction.response.send_message("Only the staff member who opened this Automod panel can submit its settings.", ephemeral=True)
         if not interaction.user.guild_permissions.manage_guild:
             return await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
         allowed = await staff_permission_allowed(

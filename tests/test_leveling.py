@@ -157,7 +157,8 @@ class LevelingTests(unittest.TestCase):
         self.assertIn("class RankedBannerUploadModal", source)
         self.assertIn("discord.ui.FileUpload", source)
         self.assertIn('label="Upload Banner"', source)
-        self.assertNotIn('banner = discord.ui.TextInput(label="Banner image URL', source)
+        card_modal = source[source.index("class RankedCardModal"):source.index("class XPSettingsModal")]
+        self.assertNotIn("Banner image URL", card_modal)
 
 if __name__ == "__main__":
     unittest.main()

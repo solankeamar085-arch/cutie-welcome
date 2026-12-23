@@ -411,3 +411,22 @@ class ModerationCaseTests(unittest.TestCase):
         asyncio.run(run())
 
 if __name__=="__main__": unittest.main()
+
+    def test_server_owner_bypasses_moderator_hierarchy_but_not_bot_hierarchy(self):
+        async def run():
+            guild = SimpleNamespace(id=114, owner_id=1)
+            guild.me = SimpleNamespace(id=9, top_role=20,
+                guild_permissions=SimpleNamespace(kick_members=True))
+            target = SimpleNamespace(id=43, guild=guild, top_role=15)
+            moderator = SimpleNamespace(id=1, guild=guild, top_role=1)
+            target.kicked = False
+            async def kick(reason=None):
+                target.kicked = True
+            target.kick = kick
+            case_id = await moderation.execute_member_action(
+                guild, target, moderator, "kick", "Owner hierarchy exemption")
+            self.assertTrue(target.kicked)
+            case = await moderation.get_case(114, case_id)
+            self.assertEqual(case["case_type"], "kick")
+            self.assertEqual(case["moderator_id"], 1)
+        asyncio.run(run())

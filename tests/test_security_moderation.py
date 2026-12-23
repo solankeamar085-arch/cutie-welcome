@@ -79,6 +79,23 @@ class ModerationCaseTests(unittest.TestCase):
             self.assertTrue(target.kicked, "Discord action should have happened before DB failure")
         asyncio.run(run())
 
+
+    def test_discord_action_failure_does_not_create_case(self):
+        async def run():
+            guild = SimpleNamespace(id=80, owner_id=1)
+            guild.me = SimpleNamespace(id=9, top_role=20, guild_permissions=SimpleNamespace(kick_members=True))
+            target = SimpleNamespace(id=22, guild=guild, top_role=10)
+            moderator = SimpleNamespace(id=33, guild=guild, top_role=15)
+            async def failed_kick(reason=None):
+                raise RuntimeError("simulated Discord action failure")
+            target.kick = failed_kick
+            with self.assertRaisesRegex(RuntimeError, "simulated Discord action failure"):
+                await moderation.execute_member_action(
+                    guild, target, moderator, "kick", "Test Discord failure")
+            self.assertEqual(await moderation.list_cases(80), [],
+                             "failed Discord action must not be recorded as successful")
+        asyncio.run(run())
+
     def test_list_filters_and_limit(self):
         asyncio.run(moderation.create_case(1,2,3,"warn","a"))
         asyncio.run(moderation.create_case(1,5,3,"note","b"))

@@ -60,6 +60,32 @@ class LevelingTests(unittest.TestCase):
         self.assertIsNone(second)
         self.assertEqual(asyncio.run(leveling.get_member_xp(1, 2)), 100)
 
+    def test_concurrent_messages_cannot_bypass_xp_cooldown(self):
+        async def run():
+            results = await asyncio.gather(*[
+                leveling.add_message_xp(1, 2, 10, 60) for _ in range(8)
+            ])
+            awarded = [result for result in results if result is not None]
+            self.assertEqual(len(awarded), 1)
+            self.assertEqual(await leveling.get_member_xp(1, 2), 10)
+        asyncio.run(run())
+
+    def test_format_card_escapes_user_and_server_markdown(self):
+        class FakeGuild:
+            name = "Server_*_Name"
+        class FakeMember:
+            mention = "<@123>"
+            name = "user_*_name"
+            display_name = "display_*_name"
+            guild = FakeGuild()
+        rendered = leveling.format_card(
+            "{user} | {username} | {display_name} | {server}", FakeMember(), 1, "Bronze", 100
+        )
+        self.assertIn("<@123>", rendered)
+        self.assertIn(r"user\\_\\*\\_name", rendered)
+        self.assertIn(r"display\\_\\*\\_name", rendered)
+        self.assertIn(r"Server\\_\\*\\_Name", rendered)
+
     def test_xp_can_be_awarded_after_cooldown_expires(self):
         async def run():
             with patch("leveling.time.time", return_value=1000):

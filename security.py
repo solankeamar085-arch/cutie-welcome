@@ -332,6 +332,8 @@ class SecurityPanel(discord.ui.View):
 
 async def setup(bot: commands.Bot):
     await init_db()
+    from security_antinuke_events import register_antinuke_listeners
+    register_antinuke_listeners(bot)
 
 
 @commands.guild_only()

@@ -98,6 +98,14 @@ class AutomodActionSafetyTests(unittest.IsolatedAsyncioTestCase):
         await _execute_actions(message, "spam", {"punishments": ["ban"], "timeout_seconds": 300})
         message.delete.assert_not_awaited()
 
+    async def test_timeout_skips_member_at_or_above_bot_hierarchy(self):
+        member = SimpleNamespace(id=42, top_role=10, timeout=AsyncMock())
+        bot_member = SimpleNamespace(id=99, top_role=10, guild_permissions=SimpleNamespace(moderate_members=True))
+        guild = SimpleNamespace(id=7, owner=SimpleNamespace(id=1), me=bot_member)
+        message = SimpleNamespace(guild=guild, author=member)
+        await _execute_actions(message, "spam", {"punishments": ["timeout"], "timeout_seconds": 300})
+        member.timeout.assert_not_awaited()
+
 
 if __name__ == "__main__":
     unittest.main()

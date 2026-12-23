@@ -157,6 +157,45 @@ async def on_app_command_error(interaction: discord.Interaction, error: app_comm
         message = "You need the Manage Server permission to configure CUTIE."
     elif isinstance(error, app_commands.NoPrivateMessage):
         message = "This command can only be used inside a Discord server."
+    elif isinstance(error, app_commands.CommandSignatureMismatch):
+        command_path = interaction.command.qualified_name if interaction.command else "unknown"
+        log.error(
+            "Command schema mismatch for %s (Discord command ID: %s; incoming option keys: %s)",
+            command_path,
+            interaction.command_id,
+            list((interaction.data or {}).get("options", [])),
+        )
+        try:
+            if interaction.guild is not None:
+                if not interaction.response.is_done():
+                    await interaction.response.defer(ephemeral=True)
+                bot.tree.copy_global_to(guild=interaction.guild)
+                synced = await bot.tree.sync(guild=interaction.guild)
+                log.warning(
+                    "Mismatch recovery refreshed guild %s command IDs: %s",
+                    interaction.guild.id,
+                    [(cmd.name, cmd.id) for cmd in synced],
+                )
+                await interaction.followup.send(
+                    "CUTIE refreshed this server's command definitions. Please run the command again. 💗",
+                    ephemeral=True,
+                )
+            else:
+                message = "This command's schema is out of date. Please run it again in your server."
+                if interaction.response.is_done():
+                    await interaction.followup.send(message, ephemeral=True)
+                else:
+                    await interaction.response.send_message(message, ephemeral=True)
+        except Exception:
+            log.exception("Automatic command schema recovery failed for %s", command_path)
+            try:
+                if interaction.response.is_done():
+                    await interaction.followup.send("Command sync failed. Please check the bot host logs.", ephemeral=True)
+                else:
+                    await interaction.response.send_message("Command sync failed. Please check the bot host logs.", ephemeral=True)
+            except discord.HTTPException:
+                log.warning("Could not send command recovery error response.")
+        return
     else:
         command_path = interaction.command.qualified_name if interaction.command else "unknown"
         log.exception("Application command failed for %s (command ID: %s)", command_path, interaction.command_id, exc_info=error)

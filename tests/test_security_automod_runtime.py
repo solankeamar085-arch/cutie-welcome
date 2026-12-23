@@ -1,7 +1,7 @@
 import unittest
 from types import SimpleNamespace
 
-from security_automod_runtime import detect_rule, _windows
+from security_automod_runtime import detect_rule, _windows, _record_message, MAX_TRACKED_KEYS
 
 
 class AutomodDetectorTests(unittest.TestCase):
@@ -20,6 +20,14 @@ class AutomodDetectorTests(unittest.TestCase):
             role_mentions=[None] * role_mentions,
             attachments=attachments or [],
         )
+
+    def test_tracking_history_is_bounded(self):
+        _windows.clear()
+        for i in range(MAX_TRACKED_KEYS):
+            _record_message((1, i), i, "hello")
+        _record_message((1, MAX_TRACKED_KEYS + 1), MAX_TRACKED_KEYS, "new")
+        self.assertLessEqual(len(_windows), MAX_TRACKED_KEYS)
+        self.assertIn((1, MAX_TRACKED_KEYS + 1), _windows)
 
     def test_mentions_threshold(self):
         self.assertFalse(detect_rule("mentions", self.message(2), "", self.cfg, 1, self.key))

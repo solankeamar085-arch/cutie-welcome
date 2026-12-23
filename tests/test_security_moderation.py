@@ -204,7 +204,7 @@ class ModerationCaseTests(unittest.TestCase):
             "case_type": "note", "status": "open", "reason": "Test reason",
         }], page=0)
         field_value = embed.fields[0].value
-        self.assertIn("\\nTest reason", field_value)
+        self.assertIn("\nTest reason", field_value)
         self.assertNotIn("\\\\nTest reason", field_value)
 
     def test_case_list_renderer_limits_reason_preview(self):

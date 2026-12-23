@@ -122,6 +122,22 @@ class SecuritySettingsTests(unittest.TestCase):
         self.assertEqual(saved["log_category_id"], dedicated_category.id)
         self.assertEqual(saved["log_channel_id"], log_channel.id)
 
+    def test_saved_role_ids_use_the_correct_database_columns(self):
+        self.assertEqual(security.ROLE_SETTING_KEYS, {
+            "quarantine": "quarantine_role_id",
+            "prime": "prime_security_role_id",
+            "unbypassable": "unbypassable_security_role_id",
+        })
+        settings = {
+            "quarantine_role_id": 404,
+            "prime_security_role_id": 405,
+            "unbypassable_security_role_id": 406,
+        }
+        self.assertEqual(
+            {key: settings[column] for key, column in security.ROLE_SETTING_KEYS.items()},
+            {"quarantine": 404, "prime": 405, "unbypassable": 406},
+        )
+
     def test_role_names_are_exact_and_safe_defaults_are_documented(self):
         self.assertEqual(security.QUARANTINE_ROLE_NAME, "[ Z+Cutie's Quarantine ]")
         self.assertEqual(security.PRIME_SECURITY_ROLE_NAME, "Cutie Prime Security™")

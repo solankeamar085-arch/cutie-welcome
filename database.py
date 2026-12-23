@@ -39,9 +39,9 @@ async def init_db():
             "goodbye_footer":"TEXT NOT NULL DEFAULT 'See you again • {server}'",
             "goodbye_color":"INTEGER NOT NULL DEFAULT 12102132",
             "auto_member_enabled":"INTEGER NOT NULL DEFAULT 0",
-            "auto_member_role_ids":"TEXT NOT NULL DEFAULT '';",
+            "auto_member_role_ids":"TEXT NOT NULL DEFAULT ''",
             "auto_bot_enabled":"INTEGER NOT NULL DEFAULT 0",
-            "auto_bot_role_ids":"TEXT NOT NULL DEFAULT '';",
+            "auto_bot_role_ids":"TEXT NOT NULL DEFAULT ''",
         }
         for name,definition in migrations.items():
             if name not in columns:

@@ -130,6 +130,31 @@ class StaffAssignmentTests(unittest.TestCase):
         self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
             1, 55, 1, {22}, "moderation.timeout")))
 
+    def test_panel_state_loader_handles_corrupt_json_without_crashing(self):
+        profile, allow, deny = security_staff._decode_assignment_state({
+            "profile": "high", "custom_allow_json": "not-json", "custom_deny_json": "[]"
+        })
+        self.assertEqual(profile, "medium")
+        self.assertEqual(allow, set())
+        self.assertEqual(deny, set())
+
+    def test_panel_state_loader_rejects_unknown_override_key(self):
+        profile, allow, deny = security_staff._decode_assignment_state({
+            "profile": "high", "custom_allow_json": '["not.real"]', "custom_deny_json": "[]"
+        })
+        self.assertEqual(profile, "medium")
+        self.assertEqual(allow, set())
+        self.assertEqual(deny, set())
+
+    def test_panel_state_loader_preserves_valid_saved_assignment(self):
+        profile, allow, deny = security_staff._decode_assignment_state({
+            "profile": "melium", "custom_allow_json": '["moderation.ban"]',
+            "custom_deny_json": '["moderation.kick"]'
+        })
+        self.assertEqual(profile, "melium")
+        self.assertEqual(allow, {"moderation.ban"})
+        self.assertEqual(deny, {"moderation.kick"})
+
 
 if __name__ == "__main__":
     unittest.main()

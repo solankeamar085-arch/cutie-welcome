@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import discord
 from pathlib import Path
 
@@ -393,8 +394,7 @@ class HomePanel(discord.ui.View):
         except Exception:
             b.disabled=False
             b.label="Refresh"
-            log = __import__("logging").getLogger("cutie.panel")
-            log.exception("Home panel refresh failed for guild %s", self.guild_id)
+            logging.getLogger("cutie.panel").exception("Home panel refresh failed for guild %s", self.guild_id)
             try:
                 await i.followup.send("Refresh failed unexpectedly. Please run /setup again; your saved settings are unchanged 💗", ephemeral=True)
             except discord.HTTPException:

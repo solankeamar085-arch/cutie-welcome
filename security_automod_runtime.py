@@ -2,6 +2,7 @@
 import logging
 import re
 import time
+from datetime import timedelta
 from collections import defaultdict, deque
 
 import discord
@@ -19,9 +20,7 @@ async def handle_message(message: discord.Message):
         return
     guild, member = message.guild, message.author
     try:
-        if await is_whitelisted(guild.id, "automod", "member", member.id):
-            return
-        if any(await is_whitelisted(guild.id, "automod", "role", role.id) for role in member.roles):
+        if await is_whitelisted(guild.id, "automod", member.id, {role.id for role in member.roles}):
             return
     except Exception:
         log.exception("Automod whitelist lookup failed; message enforcement skipped fail-closed")
@@ -85,7 +84,7 @@ async def _execute_actions(message, rule, cfg):
                 if member == guild.owner or member == me or member.top_role >= me.top_role:
                     log.warning("Automod timeout skipped due to hierarchy/owner")
                     continue
-                await member.timeout(discord.utils.utcnow() + discord.timedelta(seconds=cfg["timeout_seconds"]), reason=f"CUTIE Automod: {rule}")
+                await member.timeout(discord.utils.utcnow() + timedelta(seconds=cfg["timeout_seconds"]), reason=f"CUTIE Automod: {rule}")
             else:
                 log.warning("Automod action '%s' is config-only and not executed; rule=%s", action, rule)
         except discord.Forbidden:

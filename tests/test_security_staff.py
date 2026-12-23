@@ -179,5 +179,51 @@ class StaffAssignmentTests(unittest.TestCase):
         self.assertEqual(deny, {"moderation.kick"})
 
 
+    def test_save_panel_callback_reports_database_failure_without_success(self):
+        from unittest.mock import AsyncMock, SimpleNamespace
+        import aiosqlite
+
+        async def run():
+            view = security_staff.StaffPermissionManager(1, 9)
+            view.target_type, view.target_id, view.profile = "role", 22, "high"
+            interaction = SimpleNamespace(
+                user=SimpleNamespace(id=9),
+                guild=SimpleNamespace(get_role=lambda _id: None, get_member=lambda _id: None),
+                response=SimpleNamespace(send_message=AsyncMock()),
+            )
+            button = SimpleNamespace()
+            with patch.object(security_staff, "save_staff_assignment",
+                              side_effect=aiosqlite.OperationalError("disk unavailable")):
+                await view.save_assignment.callback(view, interaction, button)
+            interaction.response.send_message.assert_awaited_once()
+            message = interaction.response.send_message.await_args.args[0]
+            self.assertIn("Couldn't save", message)
+            self.assertIn("No success was recorded", message)
+            self.assertNotIn("Saved **High**", message)
+        asyncio.run(run())
+
+    def test_remove_panel_callback_reports_database_failure_without_success(self):
+        from unittest.mock import AsyncMock, SimpleNamespace
+        import aiosqlite
+
+        async def run():
+            view = security_staff.StaffPermissionManager(1, 9)
+            view.target_type, view.target_id = "member", 55
+            interaction = SimpleNamespace(
+                user=SimpleNamespace(id=9),
+                response=SimpleNamespace(send_message=AsyncMock()),
+            )
+            button = SimpleNamespace()
+            with patch.object(security_staff, "remove_staff_assignment",
+                              side_effect=aiosqlite.OperationalError("disk unavailable")):
+                await view.remove_assignment.callback(view, interaction, button)
+            interaction.response.send_message.assert_awaited_once()
+            message = interaction.response.send_message.await_args.args[0]
+            self.assertIn("Couldn't remove", message)
+            self.assertIn("No success was recorded", message)
+            self.assertNotIn("Assignment removed", message)
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

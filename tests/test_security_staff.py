@@ -2,7 +2,8 @@ import asyncio
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock
+from types import SimpleNamespace
 
 import security_staff
 
@@ -180,7 +181,6 @@ class StaffAssignmentTests(unittest.TestCase):
 
 
     def test_save_panel_callback_reports_database_failure_without_success(self):
-        from unittest.mock import AsyncMock, SimpleNamespace
         import aiosqlite
 
         async def run():
@@ -203,7 +203,6 @@ class StaffAssignmentTests(unittest.TestCase):
         asyncio.run(run())
 
     def test_remove_panel_callback_reports_database_failure_without_success(self):
-        from unittest.mock import AsyncMock, SimpleNamespace
         import aiosqlite
 
         async def run():

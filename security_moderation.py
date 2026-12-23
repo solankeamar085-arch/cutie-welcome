@@ -74,6 +74,8 @@ async def list_cases(guild_id: int, target_id: int | None = None, status: str | 
         raise ValueError("Unknown case status.")
     if type(limit) is not int or not 1 <= limit <= 25:
         raise ValueError("Limit must be between 1 and 25.")
+    if type(offset) is not int or offset < 0:
+        raise ValueError("Offset must be a non-negative integer.")
     query = "SELECT * FROM cutie_moderation_cases WHERE guild_id=?"
     params = [guild_id]
     if target_id is not None:

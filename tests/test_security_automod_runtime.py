@@ -41,6 +41,9 @@ class AutomodDetectorTests(unittest.TestCase):
         self.assertTrue(detect_rule("caps", self.message(), "THIS IS ALL CAPS", self.cfg, 1, self.key))
         self.assertFalse(detect_rule("caps", self.message(), "This is mixed Case", self.cfg, 1, self.key))
 
+    def test_malformed_url_is_not_trusted_by_domain_allowlist(self):
+        self.assertTrue(detect_rule("links", self.message(), "https://[malformed", self.cfg, 1, self.key))
+
     def test_allowed_domain_matches_hostname_not_url_substring(self):
         self.assertFalse(detect_rule("links", self.message(), "https://trusted.example/path", self.cfg, 1, self.key))
         self.assertTrue(detect_rule("links", self.message(), "https://trusted.example.evil.test/path", self.cfg, 1, self.key))

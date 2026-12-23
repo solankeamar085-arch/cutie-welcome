@@ -5,6 +5,7 @@ import time
 import discord
 from security_antinuke import RULES, get_rule_config, record_event_and_check_threshold
 from security_staff import staff_permission_allowed
+from security_whitelist import is_whitelisted
 
 log = logging.getLogger("cutie.security.antinuke.events")
 AUDIT_ACTIONS = {
@@ -98,6 +99,10 @@ async def handle_detected_event(guild: discord.Guild, rule_key: str,
         return
     actor_role_ids = {role.id for role in actor_member.roles}
     if actor.id in config["exempt_member_ids"] or actor_role_ids.intersection(config["exempt_role_ids"]):
+        return
+    # Category whitelist exemptions are guild-scoped and checked before counters
+    # or response actions. Database/lookup errors are not converted to grants.
+    if await is_whitelisted(guild.id, "antinuke", actor.id, actor_role_ids):
         return
     triggered, count, config = await record_event_and_check_threshold(
         guild.id, rule_key, actor.id, happened_at or time.time())

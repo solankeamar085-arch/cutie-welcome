@@ -69,7 +69,9 @@ def validate_rule_config(rule_key: str, config: dict) -> dict:
     if type(merged["tempban_seconds"]) is not int or not 60 <= merged["tempban_seconds"] <= 2592000:
         raise ValueError("Temporary ban duration must be 60 seconds to 30 days.")
     actions = merged["punishments"]
-    if not isinstance(actions, list) or not actions or any(a not in PUNISHMENTS for a in actions):
+    if (not isinstance(actions, list) or not actions
+            or any(not isinstance(action, str) or action not in PUNISHMENTS
+                   for action in actions)):
         raise ValueError("Choose one or more supported punishment actions.")
     # Keep ordering while removing duplicates; always ensure alert is included.
     actions = list(dict.fromkeys(actions))

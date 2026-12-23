@@ -116,5 +116,57 @@ class AntiNukeConfigTests(unittest.TestCase):
             self.assertEqual(later[1], 3)
         asyncio.run(scenario())
 
+    def test_event_at_exact_window_cutoff_is_counted(self):
+        async def scenario():
+            config = {"enabled": True, "threshold": 2, "window_seconds": 10}
+            await security_antinuke.save_rule_config(1, "channel_delete", config, 99)
+            first = await security_antinuke.record_event_and_check_threshold(
+                1, "channel_delete", 7, 100
+            )
+            # At t=110 the event from t=100 is exactly on the inclusive cutoff.
+            second = await security_antinuke.record_event_and_check_threshold(
+                1, "channel_delete", 7, 110
+            )
+            self.assertFalse(first[0])
+            self.assertTrue(second[0])
+            self.assertEqual(second[1], 2)
+        asyncio.run(scenario())
+
+    def test_events_from_different_rules_do_not_share_threshold(self):
+        async def scenario():
+            config = {"enabled": True, "threshold": 2, "window_seconds": 10}
+            await security_antinuke.save_rule_config(1, "channel_delete", config, 99)
+            await security_antinuke.save_rule_config(1, "role_delete", config, 99)
+            channel_event = await security_antinuke.record_event_and_check_threshold(
+                1, "channel_delete", 7, 100
+            )
+            role_event = await security_antinuke.record_event_and_check_threshold(
+                1, "role_delete", 7, 101
+            )
+            channel_second = await security_antinuke.record_event_and_check_threshold(
+                1, "channel_delete", 7, 102
+            )
+            self.assertFalse(channel_event[0])
+            self.assertFalse(role_event[0])
+            self.assertTrue(channel_second[0])
+            self.assertEqual(channel_second[1], 2)
+        asyncio.run(scenario())
+
+    def test_event_just_outside_window_is_expired(self):
+        async def scenario():
+            config = {"enabled": True, "threshold": 2, "window_seconds": 10}
+            await security_antinuke.save_rule_config(1, "channel_delete", config, 99)
+            first = await security_antinuke.record_event_and_check_threshold(
+                1, "channel_delete", 7, 100
+            )
+            second = await security_antinuke.record_event_and_check_threshold(
+                1, "channel_delete", 7, 110.001
+            )
+            self.assertFalse(first[0])
+            self.assertFalse(second[0])
+            self.assertEqual(second[1], 1)
+        asyncio.run(scenario())
+
+
 if __name__ == "__main__":
     unittest.main()

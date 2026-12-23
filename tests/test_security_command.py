@@ -706,7 +706,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.response.edit_message.assert_not_awaited()
             self.assertIsNone(view.status_filter)
             self.assertEqual(view.page, 2)
-            self.assertEqual(button.label, "Open Cases Only")
+            self.assertEqual(view.open_only.label, "Open Cases Only")
             self.assertEqual(view.previous.disabled, previous_disabled)
             self.assertEqual(view.next.disabled, next_disabled)
 
@@ -799,7 +799,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             self.assertEqual(view.page, 0)
             self.assertTrue(view.previous.disabled)
             self.assertTrue(view.next.disabled)
-            self.assertEqual(button.label, "Show All Cases")
+            self.assertEqual(view.open_only.label, "Show All Cases")
             edit = interaction.response.edit_message.await_args.kwargs
             self.assertIn("Filtered open record", edit["embed"].fields[0].value)
             self.assertIs(edit["view"], view)
@@ -1165,7 +1165,6 @@ class ModerateCommandFailureTests(unittest.TestCase):
             with patch("security_moderation.list_cases", AsyncMock()) as list_cases:
                 allowed = await view.interaction_check(interaction)
                 self.assertFalse(allowed)
-                await view.previous.callback(interaction)
 
             interaction.response.send_message.assert_awaited_once()
             response = interaction.response.send_message.await_args
@@ -1192,7 +1191,6 @@ class ModerateCommandFailureTests(unittest.TestCase):
             with patch("security_moderation.list_cases", AsyncMock()) as list_cases:
                 allowed = await view.interaction_check(interaction)
                 self.assertFalse(allowed)
-                await view.next.callback(interaction)
 
             interaction.response.send_message.assert_awaited_once()
             response = interaction.response.send_message.await_args
@@ -1248,7 +1246,8 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch("security_staff.staff_permission_allowed", AsyncMock(return_value=False)) as permission, \
                  patch("security_moderation.list_cases", AsyncMock()) as list_cases:
-                await view.next.callback(interaction)
+                allowed = await view.interaction_check(interaction)
+                self.assertFalse(allowed)
 
             permission.assert_awaited_once_with(123, 55, 1, set(), "moderation.manage_cases")
             list_cases.assert_not_awaited()

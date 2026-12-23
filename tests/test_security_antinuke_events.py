@@ -464,5 +464,22 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
         asyncio.run(scenario())
 
 
+    def test_security_cog_setup_initializes_db_and_registers_antinuke_listeners(self):
+        import asyncio
+        from unittest.mock import AsyncMock, MagicMock, patch
+        import security
+
+        bot = MagicMock()
+
+        async def scenario():
+            with patch.object(security, "init_db", AsyncMock()) as init_db, \
+                 patch("security_antinuke_events.register_antinuke_listeners") as register:
+                await security.setup(bot)
+                init_db.assert_awaited_once()
+                register.assert_called_once_with(bot)
+
+        asyncio.run(scenario())
+
+
 if __name__ == "__main__":
     unittest.main()

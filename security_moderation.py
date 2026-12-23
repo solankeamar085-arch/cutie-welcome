@@ -139,10 +139,13 @@ async def execute_member_action(guild, target, moderator, action: str, reason: s
         raise RuntimeError("CUTIE's bot member is unavailable.")
     if target.id == me.id:
         raise ValueError("CUTIE cannot moderate itself.")
-    if target.top_role >= moderator.top_role and moderator.id != guild.owner_id:
-        raise PermissionError("Your highest role must be above the target's highest role.")
-    if target.top_role >= me.top_role:
-        raise PermissionError("CUTIE's highest role must be above the target's highest role.")
+    # Warn is a case-only record, not a Discord moderation API action, so
+    # hierarchy checks should not prevent staff from documenting an incident.
+    if action != "warn":
+        if target.top_role >= moderator.top_role and moderator.id != guild.owner_id:
+            raise PermissionError("Your highest role must be above the target's highest role.")
+        if target.top_role >= me.top_role:
+            raise PermissionError("CUTIE's highest role must be above the target's highest role.")
     if action == "warn":
         return await create_case(guild.id, target.id, moderator.id, "warn", reason)
     if action == "timeout":

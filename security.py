@@ -402,6 +402,17 @@ class SecurityPanel(discord.ui.View):
         guild = interaction.guild
         if guild is None:
             return await interaction.response.send_message("Use this panel inside a server 💗", ephemeral=True)
+        from security_staff import staff_permission_allowed
+        allowed = await staff_permission_allowed(
+            guild.id, interaction.user.id, guild.owner_id,
+            {role.id for role in getattr(interaction.user, "roles", [])},
+            "automod.configure",
+        )
+        if not allowed:
+            return await interaction.response.send_message(
+                "Your CUTIE staff profile does not allow Automod configuration. Server owner or assigned Melium/High access is required 💗",
+                ephemeral=True,
+            )
         from security_automod_ui import AutomodConfigPanel
         await interaction.response.send_message(
             content="Choose a rule to configure its enabled state, threshold, time window, timeout and punishment actions. Settings are saved with an audit entry. Enabled message rules are enforced by CUTIE Automod; alert, delete-message and timeout actions depend on bot permissions and role hierarchy. Unsupported actions remain log-only. 💗",
@@ -427,6 +438,17 @@ class SecurityPanel(discord.ui.View):
         guild = interaction.guild
         if guild is None:
             return await interaction.response.send_message("Use this panel inside a server 💗", ephemeral=True)
+        from security_staff import staff_permission_allowed
+        allowed = await staff_permission_allowed(
+            guild.id, interaction.user.id, guild.owner_id,
+            {role.id for role in getattr(interaction.user, "roles", [])},
+            "whitelist.manage",
+        )
+        if not allowed:
+            return await interaction.response.send_message(
+                "Your CUTIE staff profile does not allow whitelist management. Server owner or assigned Melium/High access is required 💗",
+                ephemeral=True,
+            )
         from security_whitelist_ui import WhitelistPanel
         await interaction.response.send_message(
             content="Choose a category, then add/remove a member or role by Discord ID, or view current entries. 💗",

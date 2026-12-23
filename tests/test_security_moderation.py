@@ -416,3 +416,19 @@ class ModerationCaseTests(unittest.TestCase):
 
 
 if __name__=="__main__": unittest.main()
+
+    def test_bot_missing_moderate_members_permission_blocks_timeout_before_api(self):
+        async def run():
+            guild = SimpleNamespace(id=115, owner_id=1)
+            guild.me = SimpleNamespace(id=9, top_role=20,
+                guild_permissions=SimpleNamespace(moderate_members=False))
+            target = SimpleNamespace(id=44, guild=guild, top_role=10)
+            moderator = SimpleNamespace(id=63, guild=guild, top_role=15)
+            async def forbidden_timeout(duration, reason=None):
+                raise AssertionError("timeout API must not run without Moderate Members")
+            target.timeout = forbidden_timeout
+            with self.assertRaisesRegex(PermissionError, "Moderate Members"):
+                await moderation.execute_member_action(
+                    guild, target, moderator, "timeout", "Missing timeout permission test", 600)
+            self.assertEqual(await moderation.list_cases(115), [])
+        asyncio.run(run())

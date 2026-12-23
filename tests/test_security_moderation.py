@@ -181,7 +181,6 @@ class ModerationCaseTests(unittest.TestCase):
             "status": "open~",
             "reason": "abuse **formatting** and @everyone",
         }
-        line = moderation.discord.utils.escape_markdown  # discord.py escaping is used by security.py
         from security import _format_case_list_line
         rendered = _format_case_list_line(case)
         self.assertIn("warn\\*\\_", rendered)

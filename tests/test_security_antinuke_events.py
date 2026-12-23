@@ -47,7 +47,9 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
 
     def test_auto_actions_are_conservative(self):
         self.assertEqual(security_antinuke_events.AUTO_ACTIONS,
-                         {"alert", "timeout", "quarantine"})
+                         {"alert", "timeout"})
+        self.assertIn("quarantine", security_antinuke_events.MANUAL_REVIEW_ACTIONS)
+        self.assertNotIn("quarantine", security_antinuke_events.AUTO_ACTIONS)
 
     def test_audit_actor_match_rejects_stale_and_future_entries(self):
         import asyncio

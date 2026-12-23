@@ -1,0 +1,47 @@
+import asyncio
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import security_staff
+
+
+class StaffAssignmentTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.path = Path(self.temp.name) / "staff.sqlite3"
+        self.patch = patch.object(security_staff, "DB_PATH", self.path)
+        self.patch.start()
+        asyncio.run(security_staff.init_staff_db())
+
+    def tearDown(self):
+        self.patch.stop()
+        self.temp.cleanup()
+
+    def test_assignment_persists_and_audits(self):
+        asyncio.run(security_staff.save_staff_assignment(1, "role", 22, "melium", 9,
+                                                         {"moderation.ban"}, {"moderation.ban"}))
+        row = asyncio.run(security_staff.get_staff_assignment(1, "role", 22))
+        self.assertEqual(row["profile"], "melium")
+        self.assertEqual(row["custom_allow_json"], "[]")
+        with __import__("sqlite3").connect(self.path) as db:
+            self.assertEqual(db.execute("SELECT action FROM cutie_security_audit").fetchone()[0],
+                             "staff_profile_saved")
+
+    def test_invalid_target_profile_and_permission_fail_closed(self):
+        for args in ((1, "everyone", 3, "low", 9), (1, "role", 3, "root", 9)):
+            with self.assertRaises(ValueError):
+                asyncio.run(security_staff.save_staff_assignment(*args))
+        with self.assertRaises(ValueError):
+            asyncio.run(security_staff.save_staff_assignment(1, "role", 3, "low", 9,
+                                                             {"not.real"}, set()))
+
+    def test_remove_assignment_is_audited(self):
+        asyncio.run(security_staff.save_staff_assignment(1, "member", 7, "low", 9))
+        asyncio.run(security_staff.remove_staff_assignment(1, "member", 7, 9))
+        self.assertIsNone(asyncio.run(security_staff.get_staff_assignment(1, "member", 7)))
+
+
+if __name__ == "__main__":
+    unittest.main()

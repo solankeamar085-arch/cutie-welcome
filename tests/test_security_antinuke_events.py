@@ -42,6 +42,37 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
         self.assertIn("on_member_remove", registered)
         self.assertIn("on_member_ban", registered)
 
+    def test_member_join_only_counts_bot_accounts(self):
+        import asyncio
+        from unittest.mock import AsyncMock, patch, MagicMock
+
+        async def scenario():
+            human = MagicMock()
+            human.bot = False
+            human.guild = MagicMock()
+            human.id = 101
+            bot_user = MagicMock()
+            bot_user.bot = True
+            bot_user.guild = MagicMock()
+            bot_user.id = 202
+            with patch.object(security_antinuke_events, "handle_detected_event",
+                              AsyncMock()) as handle:
+                await security_antinuke_events.on_member_join(human)
+                handle.assert_not_awaited()
+                await security_antinuke_events.on_member_join(bot_user)
+                handle.assert_awaited_once_with(bot_user.guild, "bot_add", 202)
+
+        asyncio.run(scenario())
+
+    def test_register_antinuke_listeners_includes_bot_add_join(self):
+        from unittest.mock import MagicMock
+
+        bot = MagicMock()
+        security_antinuke_events.register_antinuke_listeners(bot)
+        registered = {call.args[1] for call in bot.add_listener.call_args_list}
+        self.assertIn("on_member_join", registered)
+        self.assertIn("on_member_remove", registered)
+
     def test_audit_actions_cover_configured_detection_rules(self):
         self.assertEqual(set(security_antinuke_events.AUDIT_ACTIONS),
                          set(__import__("security_antinuke").RULES))

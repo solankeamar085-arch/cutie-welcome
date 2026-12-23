@@ -71,6 +71,25 @@ def home_embed(guild, settings):
     return e
 
 
+def configured_auto_roles(guild, settings, kind):
+    """Return only roles that still exist and are assignable by CUTIE."""
+    role_key = "auto_member_role_ids" if kind == "member" else "auto_bot_role_ids"
+    raw_ids = str(settings.get(role_key) or "").split(",")
+    me = guild.me if guild else None
+    roles = []
+    invalid_count = 0
+    for raw_id in raw_ids:
+        raw_id = raw_id.strip()
+        if not raw_id:
+            continue
+        role = guild.get_role(int(raw_id)) if raw_id.isdigit() else None
+        if role is None or role.is_default() or role.managed or me is None or role >= me.top_role:
+            invalid_count += 1
+            continue
+        roles.append(role)
+    return roles, invalid_count
+
+
 def section_embed(guild, settings, section):
     colors={"welcome":0xF4A7C7,"goodbye":0xB9A7F4,"banner":0xA7D8F4,"auto_member":0xBFE8D0,"auto_bot":0xB8E3F5}
     titles={"welcome":"🌷 Welcome Setup","goodbye":"👋 Goodbye Studio","banner":"🖼️ Banner Studio","auto_member":"👥 Member Roles Studio","auto_bot":"🤖 Bot Role Studio"}
@@ -95,13 +114,14 @@ def section_embed(guild, settings, section):
     elif section in ("auto_member", "auto_bot"):
         key = "auto_member_role_ids" if section == "auto_member" else "auto_bot_role_ids"
         enabled_key = "auto_member_enabled" if section == "auto_member" else "auto_bot_enabled"
-        role_ids = [x for x in str(settings.get(key) or "").split(",") if x]
-        roles = [guild.get_role(int(x)) for x in role_ids if x.isdigit()]
-        roles = [r for r in roles if r is not None]
-        label = "Member" if section == "auto_member" else "Bot"
-        e.add_field(name=f"✨ {label} Auto Role", value=f"{status(settings.get(enabled_key, 0))} • {len(roles)} role(s) configured", inline=False)
-        e.add_field(name="🏷️ Selected roles", value="\n".join(r.mention for r in roles)[:1000] or "No roles selected yet — use Select Roles below.", inline=False)
-        e.add_field(name="⚙️ How it works", value=f"New {'human members' if section == 'auto_member' else 'bot accounts'} joining this server will receive the selected roles automatically. CUTIE needs **Manage Roles**, and its top role must be above the selected roles.", inline=False)
+        kind = "member" if section == "auto_member" else "bot"
+        roles, invalid_count = configured_auto_roles(guild, settings, kind)
+        label = "Member" if kind == "member" else "Bot"
+        e.add_field(name=f"✨ {label} Auto Role", value=f"{status(settings.get(enabled_key, 0))} • {len(roles)} valid role(s) configured", inline=False)
+        e.add_field(name="🏷️ Selected roles", value="\n".join(r.mention for r in roles)[:1000] or "No valid roles selected yet — use Select Roles below.", inline=False)
+        if invalid_count:
+            e.add_field(name="⚠️ Roles needing attention", value=f"{invalid_count} saved role(s) are missing or no longer assignable. Re-select roles to update the list.", inline=False)
+        e.add_field(name="⚙️ How it works", value=f"New {'human members' if kind == 'member' else 'bot accounts'} joining this server will receive the selected roles automatically. CUTIE needs **Manage Roles**, and its top role must be above the selected roles.", inline=False)
     e.set_footer(text="Made with love for your community • CUTIE ♡")
     return e
 
@@ -408,7 +428,9 @@ class AutoRoleSelect(discord.ui.RoleSelect):
         label = "Member" if self.kind == "member" else "Bot"
         result = ("Role list cleared and Auto Role switched off." if not selected
                   else f"{len(selected)} role(s) will be assigned to new {'members' if self.kind == 'member' else 'bots'} 💗")
-        await send_success(i, f"{label} Auto Roles Saved!", result, 0xBFE8D0, "🏷️  ◌  🌷  ◌  💚")
+        # Refresh the studio itself so its role count/status never stays stale.
+        await i.response.edit_message(embed=section_embed(i.guild, await get_settings(i.guild_id), self.view.section), view=self.view)
+        await send_followup_success(i, f"{label} Auto Roles Saved!", result, 0xBFE8D0, "🏷️  ◌  🌷  ◌  💚")
 
 
 class AutoRolePanel(BasePanel):
@@ -422,8 +444,16 @@ class AutoRolePanel(BasePanel):
         settings = await get_settings(self.guild_id)
         key = "auto_member_enabled" if self.kind == "member" else "auto_bot_enabled"
         role_key = "auto_member_role_ids" if self.kind == "member" else "auto_bot_role_ids"
-        if not str(settings.get(role_key) or "").strip():
-            return await i.response.send_message("Select at least one role first, then enable Auto Role 🌷", ephemeral=True)
+        roles, invalid_count = configured_auto_roles(i.guild, settings, self.kind)
+        if not i.guild.me or not i.guild.me.guild_permissions.manage_roles:
+            return await i.response.send_message("CUTIE needs Manage Roles permission before Auto Role can be enabled 💗", ephemeral=True)
+        if not roles:
+            settings[key] = 0
+            settings[role_key] = ""
+            await save_settings(self.guild_id, settings)
+            return await i.response.send_message("No valid assignable roles remain. Please select roles again, then enable Auto Role 🌷", ephemeral=True)
+        # Discard stale role IDs before toggling so the saved status matches what can actually be assigned.
+        settings[role_key] = ",".join(str(role.id) for role in roles)
         settings[key] = 0 if settings.get(key) else 1
         await save_settings(self.guild_id, settings)
         await i.response.edit_message(embed=section_embed(i.guild, await get_settings(self.guild_id), self.section), view=self)

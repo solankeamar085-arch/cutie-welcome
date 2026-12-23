@@ -43,7 +43,10 @@ async def _recent_audit_actor(guild: discord.Guild, action: discord.AuditLogActi
                               target_id: int | None, created_after: float):
     try:
         async for entry in guild.audit_logs(limit=6, action=action):
-            if entry.created_at.timestamp() < created_after - 8:
+            entry_timestamp = entry.created_at.timestamp()
+            # Audit logs can arrive a few seconds after the gateway event, but
+            # never accept an arbitrarily newer entry as its supposed cause.
+            if entry_timestamp < created_after - 8 or entry_timestamp > created_after + 5:
                 continue
             if target_id is not None and getattr(entry.target, "id", None) != target_id:
                 continue

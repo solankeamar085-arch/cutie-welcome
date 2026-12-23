@@ -81,7 +81,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction = MagicMock()
             interaction.guild.id = 123
             interaction.response.send_message = AsyncMock()
-            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \
                  patch("security_moderation.list_cases", AsyncMock()) as list_cases:
                 await security.case_list(interaction)
             permission.assert_awaited_once()
@@ -94,7 +94,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction = MagicMock()
             interaction.guild.id = 123
             interaction.response.send_message = AsyncMock()
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.list_cases", AsyncMock(side_effect=RuntimeError("db unavailable"))):
                 await security.case_list(interaction)
             interaction.response.send_message.assert_awaited_once()
@@ -110,7 +110,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.guild.id = 123
             interaction.user.id = 55
             interaction.response.send_message = AsyncMock()
-            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \
                  patch("security_moderation.resolve_case", AsyncMock()) as resolve_case:
                 await security.case_resolve(interaction, 7)
             permission.assert_awaited_once()
@@ -124,7 +124,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.guild.id = 123
             interaction.user.id = 55
             interaction.response.send_message = AsyncMock()
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_moderation.resolve_case", AsyncMock(side_effect=RuntimeError("db unavailable"))):
                 await security.case_resolve(interaction, 7)
             interaction.response.send_message.assert_awaited_once()

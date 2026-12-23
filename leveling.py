@@ -549,6 +549,8 @@ class LeaderboardChannelSelect(discord.ui.ChannelSelect):
 class LeaderboardStudio(discord.ui.View):
     def __init__(self, guild_id):
         super().__init__(timeout=300); self.guild_id = guild_id
+        # The channel picker must be mounted in the Studio view, not merely defined.
+        self.add_item(LeaderboardChannelSelect(guild_id))
 
     async def interaction_check(self, i):
         if i.guild_id != self.guild_id or not i.user.guild_permissions.manage_guild:
@@ -567,6 +569,19 @@ class LeaderboardStudio(discord.ui.View):
     @discord.ui.button(label="Preview Leaderboard", emoji="👀", style=discord.ButtonStyle.secondary, row=0)
     async def preview(self, i, b):
         await i.response.send_message(embed=await leaderboard_embed(i.guild, await get_config(self.guild_id)), ephemeral=True)
+
+    @discord.ui.button(label="Post Test", emoji="🧪", style=discord.ButtonStyle.success, row=3)
+    async def post_test(self, i, b):
+        cfg = await get_config(self.guild_id)
+        channel_id = cfg.get("weekly_leaderboard_channel_id")
+        channel = i.guild.get_channel(int(channel_id)) if channel_id else None
+        if not isinstance(channel, discord.TextChannel):
+            return await i.response.send_message("Choose a leaderboard channel from the dropdown first 💗", ephemeral=True)
+        try:
+            await channel.send(embed=await leaderboard_embed(i.guild, cfg), allowed_mentions=discord.AllowedMentions.none())
+        except discord.Forbidden:
+            return await i.response.send_message("I need View Channel, Send Messages and Embed Links permissions there 💗", ephemeral=True)
+        await i.response.send_message(f"Test leaderboard posted in {channel.mention} 🎀", ephemeral=True)
 
     @discord.ui.button(label="Weekly Auto-Post", emoji="🗓️", style=discord.ButtonStyle.primary, row=2)
     async def weekly_toggle(self, i, b):

@@ -122,6 +122,30 @@ class ModerationCaseTests(unittest.TestCase):
         self.assertEqual(len(asyncio.run(moderation.list_cases(1,target_id=2))),1)
         with self.assertRaises(ValueError): asyncio.run(moderation.list_cases(1,limit=100))
 
+    def test_list_cases_true_sql_pagination_and_open_filter(self):
+        async def run():
+            ids = []
+            for target, status, reason in ((10, "open", "first"), (11, "open", "second"),
+                                           (12, "resolved", "third"), (13, "open", "fourth")):
+                case_id = await moderation.create_case(120, target, 90, "note", reason)
+                if status == "resolved":
+                    await moderation.resolve_case(120, case_id, 91, "done")
+                ids.append(case_id)
+            all_cases = await moderation.list_cases(120, limit=2, offset=0)
+            next_page = await moderation.list_cases(120, limit=2, offset=2)
+            open_page = await moderation.list_cases(120, status="open", limit=2, offset=0)
+            self.assertEqual([row["case_id"] for row in all_cases], ids[-1::-1][:2])
+            self.assertEqual([row["case_id"] for row in next_page], ids[-1::-1][2:4])
+            self.assertTrue(all(row["status"] == "open" for row in open_page))
+            self.assertEqual([row["reason"] for row in open_page], ["fourth", "second"])
+        asyncio.run(run())
+
+    def test_list_cases_rejects_invalid_offset(self):
+        for offset in (-1, True, 1.5, "1", None):
+            with self.subTest(offset=offset):
+                with self.assertRaises(ValueError):
+                    asyncio.run(moderation.list_cases(1, offset=offset))
+
 
     def test_bot_missing_kick_permission_blocks_action(self):
         async def run():

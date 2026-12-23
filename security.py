@@ -436,6 +436,14 @@ async def case_add(interaction: discord.Interaction, target: discord.Member, cas
         "This command records the case only; it has not executed a punishment. 💗",
         ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
+
+def _format_case_list_line(case: dict) -> str:
+    """Render untrusted case fields safely for Discord Markdown output."""
+    case_type = discord.utils.escape_markdown(str(case["case_type"]))
+    status = discord.utils.escape_markdown(str(case["status"]))
+    reason = discord.utils.escape_markdown(str(case["reason"])[:120])
+    return f"**#{case['case_id']}** · <@{case['target_id']}> · {case_type} · {status} · {reason}"
+
 @app_commands.guild_only()
 @app_commands.command(name="case-list", description="List recent CUTIE moderation cases")
 @app_commands.describe(target="Optional member filter")
@@ -445,10 +453,7 @@ async def case_list(interaction: discord.Interaction, target: discord.Member | N
     cases = await list_cases(interaction.guild.id, target.id if target else None, limit=10)
     if not cases:
         return await interaction.response.send_message("No moderation cases found for this server/filter 💗", ephemeral=True)
-    lines = [
-        f"**#{c['case_id']}** · <@{c['target_id']}> · {discord.utils.escape_markdown(str(c['case_type']))} · {discord.utils.escape_markdown(str(c['status']))} · {discord.utils.escape_markdown(str(c['reason'])[:120])}"
-        for c in cases
-    ]
+    lines = [_format_case_list_line(c) for c in cases]
     await interaction.response.send_message(
         "**Recent CUTIE Cases**\n" + "\n".join(lines), ephemeral=True,
         allowed_mentions=discord.AllowedMentions.none())

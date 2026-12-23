@@ -37,8 +37,6 @@ class WhitelistTargetModal(discord.ui.Modal):
         guild = interaction.guild
         if guild is None:
             return await interaction.response.send_message("Use this inside a server.", ephemeral=True)
-        if not interaction.user.guild_permissions.manage_guild:
-            return await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
         allowed = await staff_permission_allowed(
             guild.id, interaction.user.id, guild.owner_id,
             {role.id for role in getattr(interaction.user, "roles", [])}, "whitelist.manage",
@@ -86,9 +84,6 @@ class WhitelistPanel(discord.ui.View):
             await interaction.response.send_message("This whitelist panel belongs to another server.", ephemeral=True)
             return False
         if interaction.user.id != self.user_id and not interaction.user.guild_permissions.manage_guild:
-            await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
-            return False
-        if not interaction.user.guild_permissions.manage_guild:
             await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
             return False
         allowed = await staff_permission_allowed(

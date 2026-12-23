@@ -64,6 +64,14 @@ class AutomodDetectorTests(unittest.TestCase):
         self.assertTrue(detect_rule("attachments", self.message(attachments=[object()]), "", self.cfg, 1, self.key))
         self.assertFalse(detect_rule("attachments", self.message(), "", self.cfg, 1, self.key))
 
+    def test_spam_does_not_flag_distinct_messages(self):
+        _windows[self.key].extend([(1, "one"), (2, "two"), (3, "three"), (4, "four"), (5, "five")])
+        self.assertFalse(detect_rule("spam", self.message(), "five", self.cfg, 5, self.key))
+
+    def test_spam_does_not_flag_below_threshold(self):
+        _windows[self.key].extend([(1, "same"), (2, "same"), (3, "same"), (4, "same")])
+        self.assertFalse(detect_rule("spam", self.message(), "same", self.cfg, 4, self.key))
+
     def test_spam_requires_repeated_messages_in_window(self):
         _windows[self.key].extend([(1, "same"), (2, "same"), (3, "same"), (4, "same"), (5, "same")])
         self.assertTrue(detect_rule("spam", self.message(), "same", self.cfg, 5, self.key))

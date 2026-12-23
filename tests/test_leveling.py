@@ -97,7 +97,7 @@ class LevelingTests(unittest.TestCase):
             "{user} | {username} | {display_name} | {server}", FakeMember(), 1, "Bronze", 100
         )
         self.assertNotIn("<@123>", rendered)
-        self.assertIn(r"display\\_\\*\\_name", rendered)
+        self.assertIn(r"display\_\*\_name", rendered)
         self.assertIn(r"user\_\*\_name", rendered)
         self.assertIn(r"display\_\*\_name", rendered)
         self.assertIn(r"Server\_\*\_Name", rendered)

@@ -248,7 +248,7 @@ def level_up_announcement_embed(member, level, rank, total_xp, message_text, cfg
         description=message_text,
         color=ACCENT,
     )
-    embed.add_field(name="📊 Level Growth", value=f"**{progress:,} / {needed:,} XP**\\n{current_level} → {current_level + 1}  •  Total XP: {total_xp:,}", inline=False)
+    embed.add_field(name="📊 Level Growth", value=f"**{progress:,} / {needed:,} XP**\n{current_level} → {current_level + 1}  •  Total XP: {total_xp:,}", inline=False)
     embed.add_field(name="🏆 Ranked Tier", value=f"**{rank_emblem(rank)} {rank}**", inline=False)
     embed.set_thumbnail(url=member.display_avatar.url)
     if cfg.get("rank_banner_url"):
@@ -361,9 +361,11 @@ class LevelStudio(discord.ui.View):
         sample_level, sample_rank, sample_xp = 1, "Bronze", 100
         template = cfg.get("level_message") or DEFAULT_LEVEL_MESSAGE
         message_text = format_card(template, i.user, sample_level, sample_rank, sample_xp)
+        announcement = level_up_announcement_embed(i.user, sample_level, sample_rank, sample_xp, message_text, cfg)
         try:
             await channel.send(
-                content=i.user.mention + "\n" + message_text,
+                content=i.user.mention,
+                embed=announcement,
                 allowed_mentions=discord.AllowedMentions(users=[i.user], roles=False, everyone=False),
             )
         except discord.HTTPException:

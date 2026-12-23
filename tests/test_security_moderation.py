@@ -350,4 +350,26 @@ class ModerationCaseTests(unittest.TestCase):
             self.assertEqual(await moderation.list_cases(96), [])
         asyncio.run(run())
 
+    def test_missing_timeout_and_ban_permissions_block_before_api_and_case(self):
+        async def run():
+            for action, permission, api_name in (
+                ("timeout", "moderate_members", "timeout"),
+                ("ban", "ban_members", "ban"),
+            ):
+                guild = SimpleNamespace(id=110 if action == "timeout" else 111, owner_id=1)
+                guild.me = SimpleNamespace(id=9, top_role=20,
+                    guild_permissions=SimpleNamespace(moderate_members=False, ban_members=False))
+                target = SimpleNamespace(id=40, guild=guild, top_role=10)
+                moderator = SimpleNamespace(id=60, guild=guild, top_role=15)
+                async def forbidden_api(*args, **kwargs):
+                    raise AssertionError(f"{api_name} API must not be called without permission")
+                setattr(target, api_name, forbidden_api)
+                with self.subTest(action=action):
+                    with self.assertRaises(PermissionError):
+                        await moderation.execute_member_action(
+                            guild, target, moderator, action, "Missing permission regression",
+                            600 if action == "timeout" else None)
+                    self.assertEqual(await moderation.list_cases(guild.id), [])
+        asyncio.run(run())
+
 if __name__=="__main__": unittest.main()

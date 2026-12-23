@@ -604,7 +604,7 @@ async def level_setup(interaction: discord.Interaction):
     cfg = await get_config(interaction.guild_id)
     home = level_home_embed(cfg)
     home.add_field(name="Ranked Card Banner", value="Configured" if cfg.get("rank_banner_url") else "Not set", inline=True)
-    home.add_field(name="Banner Customization", value="Use Ranked Studio → Customize Card to set or change the banner URL.", inline=False)
+    home.add_field(name="Banner Customization", value="Use Ranked Studio → Upload Banner to add or replace the card image.", inline=False)
     await interaction.response.send_message(embed=home, view=LevelHome(interaction.guild_id), ephemeral=True)
 
 

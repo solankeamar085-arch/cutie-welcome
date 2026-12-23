@@ -8,7 +8,6 @@ from pathlib import Path
 import aiosqlite
 import discord
 from discord import app_commands
-from discord.ext import commands
 
 from config import DB_PATH
 
@@ -539,30 +538,34 @@ class LevelHome(discord.ui.View):
 level_group = app_commands.Group(name="levelranked", description="CUTIE Level, Ranked & Leaderboard Control Center")
 
 
-class LevelCog(commands.Cog):
-    def __init__(self, bot): self.bot = bot
-    @level_group.command(name="setup", description="Open the all-in-one Level, Ranked & Leaderboard Control Center")
-    @app_commands.guild_only()
-    @app_commands.checks.has_permissions(manage_guild=True)
-    async def level_setup(self, i):
-        cfg = await get_config(i.guild_id)
-        home = level_home_embed(cfg)
-        home.add_field(name="Ranked Card Banner", value="Configured" if cfg.get("rank_banner_url") else "Not set", inline=True)
-        home.add_field(name="Banner Customization", value="Use Ranked Studio → Customize Card to set or change the banner URL.", inline=False)
-        await i.response.send_message(embed=home, view=LevelHome(i.guild_id), ephemeral=True)
-    @level_group.command(name="rank", description="Show your or another member's CUTIE rank card")
-    @app_commands.guild_only()
-    async def rank(self, i, member: discord.Member = None):
-        member = member or i.user
-        cfg = await get_config(i.guild_id); xp = await get_member_xp(i.guild_id, member.id)
-        await i.response.send_message(embed=level_embed(member, xp, cfg))
-    @level_group.command(name="leaderboard", description="Show the top 10 CUTIE level members")
-    @app_commands.guild_only()
-    async def leaderboard(self, i):
-        await i.response.send_message(embed=await leaderboard_embed(i.guild, await get_config(i.guild_id)))
+@level_group.command(name="setup", description="Open the all-in-one Level, Ranked & Leaderboard Control Center")
+@app_commands.guild_only()
+@app_commands.checks.has_permissions(manage_guild=True)
+async def level_setup(interaction: discord.Interaction):
+    cfg = await get_config(interaction.guild_id)
+    home = level_home_embed(cfg)
+    home.add_field(name="Ranked Card Banner", value="Configured" if cfg.get("rank_banner_url") else "Not set", inline=True)
+    home.add_field(name="Banner Customization", value="Use Ranked Studio → Customize Card to set or change the banner URL.", inline=False)
+    await interaction.response.send_message(embed=home, view=LevelHome(interaction.guild_id), ephemeral=True)
+
+
+@level_group.command(name="rank", description="Show your or another member's CUTIE rank card")
+@app_commands.guild_only()
+async def rank(interaction: discord.Interaction, member: discord.Member = None):
+    member = member or interaction.user
+    cfg = await get_config(interaction.guild_id)
+    xp = await get_member_xp(interaction.guild_id, member.id)
+    await interaction.response.send_message(embed=level_embed(member, xp, cfg))
+
+
+@level_group.command(name="leaderboard", description="Show the top 10 CUTIE level members")
+@app_commands.guild_only()
+async def leaderboard(interaction: discord.Interaction):
+    await interaction.response.send_message(
+        embed=await leaderboard_embed(interaction.guild, await get_config(interaction.guild_id))
+    )
 
 
 async def setup(bot):
     await init_db()
-    await bot.add_cog(LevelCog(bot))
     bot.tree.add_command(level_group)

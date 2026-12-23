@@ -181,13 +181,8 @@ async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextC
                 reason="CUTIE Security Auto Setup — create least-privilege security role",
             )
             created_roles.append(role_name)
-        else:
-            # Ensure a reused role cannot carry accidental Administrator powers.
-            if role.permissions != discord.Permissions.none():
-                await role.edit(
-                    permissions=discord.Permissions.none(),
-                    reason="CUTIE Security Auto Setup — reset role to safe least-privilege defaults",
-                )
+        # Existing server roles may already have owner-configured permissions;
+        # never silently rewrite their permission sets during an idempotent setup.
         role_ids[key] = role.id
 
     await save_log_setup(guild.id, channel.id, category.id, role_ids)
@@ -267,6 +262,12 @@ class SecurityPanel(discord.ui.View):
             log.exception("Security Auto Setup failed for guild %s", guild.id)
             await interaction.followup.send(
                 f"Auto Setup couldn't finish: {str(exc)[:700]}\nCheck CUTIE's channel/role permissions and try again 💗",
+                ephemeral=True,
+            )
+        except Exception:
+            log.exception("Unexpected Security Auto Setup error for guild %s", guild.id)
+            await interaction.followup.send(
+                "Auto Setup hit an unexpected error. No success was reported; check the host logs and retry after fixing the issue 💗",
                 ephemeral=True,
             )
 

@@ -175,7 +175,7 @@ class OverviewView(discord.ui.View):
 @app_commands.guild_only()
 async def overview_command(interaction: discord.Interaction):
     await interaction.response.send_message(
-        embed=await build_overview(interaction.guild),
+        embed=await build_overview(interaction.guild, interaction.client),
         view=OverviewView(interaction.guild_id),
         ephemeral=True,
     )

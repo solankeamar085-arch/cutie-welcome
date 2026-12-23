@@ -243,7 +243,7 @@ class WelcomePanel(BasePanel):
         s=await get_settings(self.guild_id); ch=i.guild.get_channel(s["channel_id"]) if s["channel_id"] else None
         if not isinstance(ch,discord.TextChannel): return await i.response.send_message("Choose a welcome channel first 🌷",ephemeral=True)
         await i.response.defer(ephemeral=True,thinking=True); e,f,_=await build_welcome(i.user)
-        try: await ch.send(embed=e,file=f,allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
+        try: await ch.send(content=i.user.mention,embed=e,file=f,allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
         finally:
             if f: f.close()
         await send_followup_success(i,"Welcome Preview Sent!","Your test welcome card has landed in the selected channel 🌷",0xF4A7C7,"🌷  ✧  💌  ✧  🌷")
@@ -276,7 +276,7 @@ class GoodbyePanel(BasePanel):
         if s.get("goodbye_footer"):
             e.set_footer(text=format_message(s["goodbye_footer"],i.user))
         await i.response.defer(ephemeral=True,thinking=True)
-        await ch.send(embed=e,allowed_mentions=discord.AllowedMentions.none())
+        await ch.send(content=i.user.mention,embed=e,allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
         await send_followup_success(i,"Goodbye Preview Sent!","Your test goodbye card has arrived in the selected channel 🌙",0xB9A7F4,"🌙  ✧  👋  ✧  🌙")
 
 

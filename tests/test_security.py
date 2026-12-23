@@ -54,6 +54,31 @@ class SecuritySettingsTests(unittest.TestCase):
         self.assertEqual(updated["prime_security_role_id"], 405)
         self.assertEqual(updated["unbypassable_security_role_id"], 406)
 
+    def test_shared_category_is_not_reused_for_security_acl(self):
+        existing_log = MagicMock()
+        existing_log.id = 10
+        unrelated_channel = MagicMock()
+        unrelated_channel.id = 11
+        category = MagicMock()
+        category.channels = [existing_log, unrelated_channel]
+        self.assertTrue(security._category_has_other_channels(category, existing_log))
+
+    def test_category_with_only_security_log_can_be_reused(self):
+        existing_log = MagicMock()
+        existing_log.id = 10
+        category = MagicMock()
+        category.channels = [existing_log]
+        self.assertFalse(security._category_has_other_channels(category, existing_log))
+
+    def test_empty_category_can_be_reused(self):
+        category = MagicMock()
+        category.channels = []
+        self.assertFalse(security._category_has_other_channels(category, None))
+
+    def test_missing_category_does_not_trigger_shared_category_guard(self):
+        self.assertFalse(security._category_has_other_channels(None, None))
+
+
     def test_role_names_are_exact_and_safe_defaults_are_documented(self):
         self.assertEqual(security.QUARANTINE_ROLE_NAME, "[ Z+Cutie's Quarantine ]")
         self.assertEqual(security.PRIME_SECURITY_ROLE_NAME, "Cutie Prime Security™")

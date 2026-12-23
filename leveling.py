@@ -225,7 +225,7 @@ async def handle_message(message):
 
 
 def format_card(template, member, level, rank, xp):
-    replacements = {"user": member.mention,
+    replacements = {"user": discord.utils.escape_markdown(member.display_name),\n                    "mention": discord.utils.escape_markdown(member.display_name),\n                    "member": discord.utils.escape_markdown(member.display_name),
                     "username": discord.utils.escape_markdown(member.name),
                     "display_name": discord.utils.escape_markdown(member.display_name),
                     "level": str(level), "rank": rank, "xp": str(xp),

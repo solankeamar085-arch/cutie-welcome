@@ -445,7 +445,10 @@ async def case_list(interaction: discord.Interaction, target: discord.Member | N
     cases = await list_cases(interaction.guild.id, target.id if target else None, limit=10)
     if not cases:
         return await interaction.response.send_message("No moderation cases found for this server/filter 💗", ephemeral=True)
-    lines = [f"**#{c['case_id']}** · <@{c['target_id']}> · {c['case_type']} · {c['status']} · {c['reason'][:120]}" for c in cases]
+    lines = [
+        f"**#{c['case_id']}** · <@{c['target_id']}> · {discord.utils.escape_markdown(str(c['case_type']))} · {discord.utils.escape_markdown(str(c['status']))} · {discord.utils.escape_markdown(str(c['reason'])[:120])}"
+        for c in cases
+    ]
     await interaction.response.send_message(
         "**Recent CUTIE Cases**\n" + "\n".join(lines), ephemeral=True,
         allowed_mentions=discord.AllowedMentions.none())

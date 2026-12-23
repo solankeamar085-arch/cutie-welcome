@@ -31,8 +31,6 @@ class AutomodConfigModal(discord.ui.Modal):
                 self.add_item(item)
 
     async def on_submit(self, interaction):
-        # Re-check access when the modal is submitted: permissions may have
-        # changed since the panel was opened, and a modal can outlive its view.
         guild = interaction.guild
         if guild is None or interaction.guild_id != self.panel.guild_id:
             return await interaction.response.send_message("This Automod panel belongs to another server.", ephemeral=True)
@@ -112,16 +110,23 @@ class AutomodConfigPanel(discord.ui.View):
             ephemeral=True,
         )
 
-    @discord.ui.button(label="Basic Settings", style=discord.ButtonStyle.primary, row=1)
-    async def basic_settings(self, interaction, button):
+    async def _open_settings_modal(self, interaction, section):
         if not self.selected_rule:
             return await interaction.response.send_message("Choose an Automod rule first.", ephemeral=True)
-        cfg = await get_automod_config(self.guild_id, self.selected_rule)
-        await interaction.response.send_modal(AutomodConfigModal(self, self.selected_rule, cfg, "basic"))
+        try:
+            cfg = await get_automod_config(self.guild_id, self.selected_rule)
+        except Exception:
+            log.exception("Automod settings load failed for guild=%s rule=%s", self.guild_id, self.selected_rule)
+            return await interaction.response.send_message(
+                "Automod settings couldn't be loaded. Check host/database logs; no settings were changed.",
+                ephemeral=True,
+            )
+        await interaction.response.send_modal(AutomodConfigModal(self, self.selected_rule, cfg, section))
+
+    @discord.ui.button(label="Basic Settings", style=discord.ButtonStyle.primary, row=1)
+    async def basic_settings(self, interaction, button):
+        await self._open_settings_modal(interaction, "basic")
 
     @discord.ui.button(label="Advanced Settings", style=discord.ButtonStyle.secondary, row=1)
     async def advanced_settings(self, interaction, button):
-        if not self.selected_rule:
-            return await interaction.response.send_message("Choose an Automod rule first.", ephemeral=True)
-        cfg = await get_automod_config(self.guild_id, self.selected_rule)
-        await interaction.response.send_modal(AutomodConfigModal(self, self.selected_rule, cfg, "advanced"))
+        await self._open_settings_modal(interaction, "advanced")

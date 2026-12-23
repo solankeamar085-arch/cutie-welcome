@@ -296,10 +296,33 @@ class ModerationCaseHistoryView(discord.ui.View):
 
     @discord.ui.button(label="Open Cases Only", emoji="🔎", style=discord.ButtonStyle.primary, row=1)
     async def open_only(self, interaction: discord.Interaction, button: discord.ui.Button):
+        previous_filter = self.status_filter
+        previous_page = self.page
+        previous_label = button.label
         self.status_filter = None if self.status_filter == "open" else "open"
         self.page = 0
         button.label = "Show All Cases" if self.status_filter == "open" else "Open Cases Only"
-        await self.refresh_page(interaction, 0)
+        from security_moderation import list_cases
+        try:
+            cases = await list_cases(self.guild_id, status=self.status_filter, limit=10, offset=0)
+        except Exception:
+            self.status_filter = previous_filter
+            self.page = previous_page
+            button.label = previous_label
+            log.exception("Unable to change moderation case history filter for guild %s", self.guild_id)
+            return await interaction.response.send_message(
+                "Couldn't load case history. Check host/database logs; no records were changed. 💗",
+                ephemeral=True,
+            )
+        if not cases:
+            self.status_filter = previous_filter
+            self.page = previous_page
+            button.label = previous_label
+            return await interaction.response.send_message(
+                "No moderation cases found for that filter. 💗", ephemeral=True)
+        self.previous.disabled = True
+        self.next.disabled = len(cases) < 10
+        await interaction.response.edit_message(embed=moderation_cases_embed(cases, 0), view=self)
 
 
 class SecurityPanel(discord.ui.View):

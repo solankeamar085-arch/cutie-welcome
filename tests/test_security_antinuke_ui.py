@@ -29,7 +29,7 @@ class AntiNukePanelGuardTests(unittest.IsolatedAsyncioTestCase):
         interaction = SimpleNamespace(response=SimpleNamespace(send_message=AsyncMock()))
         # discord.py's callback reads values from the actual Select component
         # attached to the view, not from a separate mock object.
-        view.rule_select.values = ["channel_delete"]
+        view.rule_select._values = ["channel_delete"]
         with patch("security_antinuke.get_rule_config", new=AsyncMock(side_effect=RuntimeError("db offline"))):
             await view.rule_select.callback(interaction)
         interaction.response.send_message.assert_awaited_once()

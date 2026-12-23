@@ -48,7 +48,7 @@ class WhitelistTargetModal(discord.ui.Modal):
                 changed = await remove_whitelist_entry(guild.id, self.parent_panel.category, target_type, target_id, interaction.user.id)
                 result = "Removed from whitelist" if changed else "No matching whitelist entry found"
             await interaction.response.send_message(f"**{CATEGORY_LABELS[self.parent_panel.category]}** • {result} 💗", ephemeral=True)
-        except (ValueError, Exception) as exc:
+        except Exception as exc:
             log.exception("Whitelist UI operation failed")
             if not interaction.response.is_done():
                 await interaction.response.send_message(f"Whitelist operation failed safely: {str(exc)[:300]}", ephemeral=True)

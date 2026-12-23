@@ -46,8 +46,11 @@ async def on_ready():
         for guild in bot.guilds:
             try:
                 bot.tree.clear_commands(guild=guild)
-                await bot.tree.sync(guild=guild)
-                log.info("Cleared stale guild command copies for guild %s", guild.id)
+                # Publish current global definitions as guild commands too.
+                # Guild sync is immediate and avoids stale schema mismatch during global propagation.
+                bot.tree.copy_global_to(guild=guild)
+                synced_guild = await bot.tree.sync(guild=guild)
+                log.info("Refreshed guild command definitions for guild %s (%d commands)", guild.id, len(synced_guild))
             except discord.HTTPException:
                 log.exception("Failed to clear stale guild command copies for guild %s", guild.id)
         bot._cleared_stale_guild_commands = True
@@ -155,7 +158,8 @@ async def on_app_command_error(interaction: discord.Interaction, error: app_comm
     elif isinstance(error, app_commands.NoPrivateMessage):
         message = "This command can only be used inside a Discord server."
     else:
-        log.exception("Application command failed", exc_info=error)
+        command_path = interaction.command.qualified_name if interaction.command else "unknown"
+        log.exception("Application command failed for %s (command ID: %s)", command_path, interaction.command_id, exc_info=error)
         message = "Something went wrong. Please check the bot host logs."
     try:
         if interaction.response.is_done():

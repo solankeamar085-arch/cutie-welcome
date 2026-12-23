@@ -499,6 +499,17 @@ async def moderate_member(interaction: discord.Interaction, target: discord.Memb
             interaction.guild, target, interaction.user, action, reason, duration_seconds)
     except (ValueError, PermissionError) as exc:
         return await interaction.followup.send(str(exc), ephemeral=True)
+    except Exception as exc:
+        from security_moderation import ActionAppliedCaseLoggingError
+        if isinstance(exc, ActionAppliedCaseLoggingError):
+            log.critical("Moderation action succeeded but case persistence failed in guild %s; notify owner and inspect logs.", interaction.guild.id)
+            return await interaction.followup.send(
+                "⚠️ **The Discord action was applied, but CUTIE could not save its moderation case.** Do not retry automatically; notify the server owner and check host/database logs. 💗",
+                ephemeral=True)
+        log.exception("Unexpected moderation action error in guild %s", interaction.guild.id)
+        return await interaction.followup.send(
+            "Unexpected moderation error. Check host logs before retrying to avoid duplicate action. 💗",
+            ephemeral=True)
     except discord.Forbidden:
         return await interaction.followup.send(
             "Discord rejected this action. Check CUTIE's permissions and role hierarchy; no success was reported. 💗",

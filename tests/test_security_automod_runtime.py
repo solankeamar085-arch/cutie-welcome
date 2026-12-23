@@ -22,6 +22,7 @@ class AutomodDetectorTests(unittest.TestCase):
         return SimpleNamespace(
             mentions=[None] * mentions,
             role_mentions=[None] * role_mentions,
+            mention_everyone=False,
             attachments=attachments or [],
         )
 
@@ -36,6 +37,17 @@ class AutomodDetectorTests(unittest.TestCase):
     def test_mentions_threshold(self):
         self.assertFalse(detect_rule("mentions", self.message(2), "", self.cfg, 1, self.key))
         self.assertTrue(detect_rule("mentions", self.message(3), "", self.cfg, 1, self.key))
+
+    def test_everyone_here_broadcast_is_counted_as_a_mention(self):
+        message = self.message(mentions=2)
+        message.mention_everyone = True  # Discord uses this for @everyone and @here
+        self.assertTrue(detect_rule("mentions", message, "", self.cfg, 1, self.key))
+
+    def test_broadcast_mention_alone_respects_configured_threshold(self):
+        message = self.message()
+        message.mention_everyone = True
+        self.cfg["max_mentions"] = 1
+        self.assertTrue(detect_rule("mentions", message, "", self.cfg, 1, self.key))
 
     def test_word_filter_case_insensitive(self):
         self.assertTrue(detect_rule("bad_words", self.message(), "A BADWORD!", self.cfg, 1, self.key))

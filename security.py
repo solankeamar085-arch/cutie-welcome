@@ -239,6 +239,62 @@ def security_embed(guild: discord.Guild) -> discord.Embed:
     return embed
 
 
+def moderation_cases_embed(cases: list[dict], page: int) -> discord.Embed:
+    embed = discord.Embed(
+        title="📚 CUTIE • Recent Moderation Cases",
+        description=f"Page {page + 1} • 10 server-scoped records per page. Open a case with /case-view and resolve open records with /case-resolve.",
+        color=discord.Color(0xECA9D2))
+    for case in cases:
+        reason = discord.utils.escape_markdown(str(case["reason"])[:160])
+        label = f"#{case['case_id']} · {case['case_type']} · {case['status']}"
+        value = f"Target ID: {case['target_id']}  •  Staff ID: {case['moderator_id']}\\n{reason}"
+        embed.add_field(name=discord.utils.escape_markdown(label)[:256],
+                        value=value[:1024] or "—", inline=False)
+    embed.set_footer(text="Private panel • Guild-isolated records • Viewing never triggers moderation")
+    return embed
+
+
+class ModerationCaseHistoryView(discord.ui.View):
+    def __init__(self, guild_id: int, user_id: int, page: int = 0):
+        super().__init__(timeout=180)
+        self.guild_id = guild_id
+        self.user_id = user_id
+        self.page = page
+        self.previous.disabled = page == 0
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.guild_id != self.guild_id or interaction.user.id != self.user_id:
+            await interaction.response.send_message("This private case-history panel belongs to its original staff member and server. 💗", ephemeral=True)
+            return False
+        if not await _case_permission(interaction):
+            return False
+        return True
+
+    async def refresh_page(self, interaction: discord.Interaction, page: int):
+        from security_moderation import list_cases
+        try:
+            cases = await list_cases(self.guild_id, limit=25)
+        except Exception:
+            log.exception("Unable to page moderation history for guild %s", self.guild_id)
+            return await interaction.response.send_message("Couldn't load case history. Check host/database logs; no records were changed. 💗", ephemeral=True)
+        start = page * 10
+        selected = cases[start:start + 10]
+        if not selected:
+            return await interaction.response.send_message("No more moderation cases on that page. 💗", ephemeral=True)
+        self.page = page
+        self.previous.disabled = page == 0
+        self.next.disabled = len(cases) <= start + 10
+        await interaction.response.edit_message(embed=moderation_cases_embed(selected, page), view=self)
+
+    @discord.ui.button(label="Previous", emoji="⬅️", style=discord.ButtonStyle.secondary)
+    async def previous(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.refresh_page(interaction, max(0, self.page - 1))
+
+    @discord.ui.button(label="Next", emoji="➡️", style="secondary")
+    async def next(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.refresh_page(interaction, self.page + 1)
+
+
 class SecurityPanel(discord.ui.View):
     def __init__(self, guild_id: int):
         super().__init__(timeout=300)
@@ -388,19 +444,10 @@ class SecurityPanel(discord.ui.View):
         if not cases:
             return await interaction.response.send_message(
                 "📚 No moderation cases have been recorded for this server yet. 💗", ephemeral=True)
-        embed = discord.Embed(
-            title="📚 CUTIE • Recent Moderation Cases",
-            description="Latest 10 server-scoped records. Open a case with /case-view and resolve open records with /case-resolve.",
-            color=discord.Color(0xECA9D2))
-        for case in cases:
-            reason = discord.utils.escape_markdown(str(case["reason"])[:160])
-            label = f"#{case['case_id']} · {case['case_type']} · {case['status']}"
-            value = f"Target ID: {case['target_id']}  •  Staff ID: {case['moderator_id']}\\n{reason}"
-            embed.add_field(name=discord.utils.escape_markdown(label)[:256],
-                            value=value[:1024] or "—", inline=False)
-        embed.set_footer(text="Private panel • Guild-isolated records • No actions are triggered by viewing")
         await interaction.response.send_message(
-            embed=embed, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+            embed=moderation_cases_embed(cases, page=0),
+            view=ModerationCaseHistoryView(guild.id, interaction.user.id, page=0),
+            ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
     @discord.ui.button(label="Staff Permissions", emoji="👥", style=discord.ButtonStyle.primary, row=3)
     async def staff_permissions(self, interaction: discord.Interaction, button: discord.ui.Button):

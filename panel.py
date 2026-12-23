@@ -401,9 +401,14 @@ class AutoRoleSelect(discord.ui.RoleSelect):
         if any(r >= me.top_role for r in selected):
             return await i.response.send_message("Move CUTIE’s bot role above every selected role, then select them again 🌷", ephemeral=True)
         settings[key] = ",".join(str(r.id) for r in selected)
+        enabled_key = "auto_member_enabled" if self.kind == "member" else "auto_bot_enabled"
+        if not selected:
+            settings[enabled_key] = 0
         await save_settings(i.guild_id, settings)
         label = "Member" if self.kind == "member" else "Bot"
-        await send_success(i, f"{label} Auto Roles Saved!", f"{len(selected)} role(s) will be assigned to new {'members' if self.kind == 'member' else 'bots'} 💗", 0xBFE8D0, "🏷️  ◌  🌷  ◌  💚")
+        result = ("Role list cleared and Auto Role switched off." if not selected
+                  else f"{len(selected)} role(s) will be assigned to new {'members' if self.kind == 'member' else 'bots'} 💗")
+        await send_success(i, f"{label} Auto Roles Saved!", result, 0xBFE8D0, "🏷️  ◌  🌷  ◌  💚")
 
 
 class AutoRolePanel(BasePanel):

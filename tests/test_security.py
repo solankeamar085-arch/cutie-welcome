@@ -31,15 +31,30 @@ class SecuritySettingsTests(unittest.TestCase):
         self.assertEqual(settings["auto_setup_completed"], 0)
 
     def test_log_channel_settings_persist_and_update(self):
-        asyncio.run(security.save_log_setup(101, 202, 303))
+        asyncio.run(security.save_log_setup(101, 202, 303, {
+            "quarantine": 404, "prime": 405, "unbypassable": 406,
+        }))
         settings = asyncio.run(security.get_security_settings(101))
         self.assertEqual(settings["log_channel_id"], 202)
         self.assertEqual(settings["log_category_id"], 303)
         self.assertEqual(settings["auto_setup_completed"], 1)
+        self.assertEqual(settings["quarantine_role_id"], 404)
+        self.assertEqual(settings["prime_security_role_id"], 405)
+        self.assertEqual(settings["unbypassable_security_role_id"], 406)
         asyncio.run(security.save_log_setup(101, 204, 304))
         updated = asyncio.run(security.get_security_settings(101))
         self.assertEqual(updated["log_channel_id"], 204)
         self.assertEqual(updated["log_category_id"], 304)
+        # A channel-only update must not erase previously persisted role IDs.
+        self.assertEqual(updated["quarantine_role_id"], 404)
+        self.assertEqual(updated["prime_security_role_id"], 405)
+        self.assertEqual(updated["unbypassable_security_role_id"], 406)
+
+    def test_role_names_are_exact_and_safe_defaults_are_documented(self):
+        self.assertEqual(security.QUARANTINE_ROLE_NAME, "[ Z+Cutie's Quarantine ]")
+        self.assertEqual(security.PRIME_SECURITY_ROLE_NAME, "Cutie Prime Security™")
+        self.assertEqual(security.UNBYPASSABLE_SECURITY_ROLE_NAME, "Cutie Unbypassable Security™")
+        self.assertEqual(len(security.SECURITY_ROLE_NAMES), 3)
 
     def test_panel_includes_auto_setup_control(self):
         view = security.SecurityPanel(101)

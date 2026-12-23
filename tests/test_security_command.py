@@ -900,5 +900,36 @@ class ModerateCommandFailureTests(unittest.TestCase):
         asyncio.run(run())
 
 
+    def test_case_history_next_page_preserves_filter_and_sets_pagination_controls(self):
+        async def run():
+            from security import ModerationCaseHistoryView
+            interaction = MagicMock()
+            interaction.response.send_message = AsyncMock()
+            interaction.response.edit_message = AsyncMock()
+            cases = [{
+                "case_id": 60 + index, "target_id": 77, "moderator_id": 55,
+                "case_type": "warn", "status": "open", "reason": f"Open page-two record {index}",
+            } for index in range(10)]
+            view = ModerationCaseHistoryView(guild_id=123, user_id=55, page=0)
+            view.status_filter = "open"
+            view.previous.disabled = True
+            view.next.disabled = True
+
+            with patch("security_moderation.list_cases", AsyncMock(return_value=cases)) as list_cases:
+                await view.next.callback(view, interaction, MagicMock())
+
+            list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=10)
+            interaction.response.edit_message.assert_awaited_once()
+            interaction.response.send_message.assert_not_awaited()
+            self.assertEqual(view.page, 1)
+            self.assertFalse(view.previous.disabled)
+            self.assertFalse(view.next.disabled)
+            edit = interaction.response.edit_message.await_args.kwargs
+            self.assertIn("Open page-two record 0", edit["embed"].fields[0].value)
+            self.assertIs(edit["view"], view)
+
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

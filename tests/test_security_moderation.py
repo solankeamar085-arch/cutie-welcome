@@ -173,4 +173,20 @@ class ModerationCaseTests(unittest.TestCase):
             self.assertEqual(await moderation.list_cases(84), [])
         asyncio.run(run())
 
+    def test_case_list_renderer_escapes_untrusted_markdown_fields(self):
+        case = {
+            "case_id": 12,
+            "target_id": 456,
+            "case_type": "warn*_",
+            "status": "open~",
+            "reason": "abuse **formatting** and @everyone",
+        }
+        line = moderation.discord.utils.escape_markdown  # discord.py escaping is used by security.py
+        from security import _format_case_list_line
+        rendered = _format_case_list_line(case)
+        self.assertIn("warn\\*\\_", rendered)
+        self.assertIn("open\\~", rendered)
+        self.assertIn("abuse \\*\\*formatting\\*\\*", rendered)
+        self.assertIn("<@456>", rendered)
+
 if __name__=="__main__": unittest.main()

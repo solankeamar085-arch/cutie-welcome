@@ -141,6 +141,9 @@ async def get_top(guild_id, limit=10):
 async def add_message_xp(guild_id, user_id, amount, cooldown):
     now = time.time()
     async with aiosqlite.connect(DB_PATH) as db:
+        # Acquire SQLite write lock before reading cooldown/XP so concurrent messages
+        # cannot both pass the cooldown and overwrite each other's XP update.
+        await db.execute("BEGIN IMMEDIATE")
         await db.execute("INSERT OR IGNORE INTO cutie_levels(guild_id,user_id) VALUES(?,?)", (guild_id,user_id))
         row = await (await db.execute("SELECT xp,last_message FROM cutie_levels WHERE guild_id=? AND user_id=?",
                                       (guild_id,user_id))).fetchone()
@@ -222,8 +225,11 @@ async def handle_message(message):
 
 
 def format_card(template, member, level, rank, xp):
-    replacements = {"user": member.mention, "username": member.name, "display_name": member.display_name,
-                    "level": str(level), "rank": rank, "xp": str(xp), "server": member.guild.name}
+    replacements = {"user": member.mention,
+                    "username": discord.utils.escape_markdown(member.name),
+                    "display_name": discord.utils.escape_markdown(member.display_name),
+                    "level": str(level), "rank": rank, "xp": str(xp),
+                    "server": discord.utils.escape_markdown(member.guild.name)}
     for key, value in replacements.items():
         template = template.replace("{" + key + "}", value)
     return template

@@ -6,7 +6,7 @@ from discord.ext import commands
 
 from config import DB_PATH, DATA_DIR
 from security_staff import StaffPermissionManager, init_staff_db
-from security_antinuke import init_antinuke_db, AntiNukeConfigView
+from security_antinuke import init_antinuke_db, AntiNukeConfigView\nfrom security_whitelist import init_whitelist_db
 
 log = logging.getLogger("cutie.security")
 LOG_CATEGORY_NAME = "CUTIE SECURITY"
@@ -54,7 +54,7 @@ async def init_db():
                 await db.execute(f"ALTER TABLE cutie_security_settings ADD COLUMN {name} {definition}")
         await db.commit()
     await init_staff_db()
-    await init_antinuke_db()
+    await init_antinuke_db()\n    await init_whitelist_db()
 
 
 async def get_security_settings(guild_id: int) -> dict:

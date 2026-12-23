@@ -218,8 +218,11 @@ async def handle_message(message):
     template = cfg.get("level_message") or DEFAULT_LEVEL_MESSAGE
     rank = rank_for_level(new_level)
     text = format_card(template, message.author, new_level, rank, total_xp)
+    announcement = level_up_announcement_embed(message.author, new_level, rank, total_xp, text, cfg)
     try:
-        await target.send(content=message.author.mention + "\n" + text, allowed_mentions=discord.AllowedMentions(users=[message.author], roles=False, everyone=False))
+        # One combined embed for level, XP growth and ranked tier; one actual ping in content.
+        await target.send(content=message.author.mention, embed=announcement,
+                          allowed_mentions=discord.AllowedMentions(users=[message.author], roles=False, everyone=False))
     except discord.HTTPException:
         log.exception("Failed to send level-up announcement in guild %s", message.guild.id)
 
@@ -235,6 +238,23 @@ def format_card(template, member, level, rank, xp):
     for key, value in replacements.items():
         template = template.replace("{" + key + "}", value)
     return template
+
+
+def level_up_announcement_embed(member, level, rank, total_xp, message_text, cfg):
+    """Build one compact announcement containing level-up copy, XP progress and rank."""
+    current_level, progress, needed = level_from_xp(total_xp)
+    embed = discord.Embed(
+        title=f"🎉 {discord.utils.escape_markdown(member.display_name)} reached Level {level}!",
+        description=message_text,
+        color=ACCENT,
+    )
+    embed.add_field(name="📊 Level Growth", value=f"**{progress:,} / {needed:,} XP**\\n{current_level} → {current_level + 1}  •  Total XP: {total_xp:,}", inline=False)
+    embed.add_field(name="🏆 Ranked Tier", value=f"**{rank_emblem(rank)} {rank}**", inline=False)
+    embed.set_thumbnail(url=member.display_avatar.url)
+    if cfg.get("rank_banner_url"):
+        embed.set_image(url=cfg["rank_banner_url"])
+    embed.set_footer(text=cfg.get("rank_footer") or DEFAULT_RANK_FOOTER)
+    return embed
 
 
 def level_embed(member, xp, cfg):

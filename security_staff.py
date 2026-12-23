@@ -53,13 +53,18 @@ async def save_staff_assignment(guild_id: int, target_type: str, target_id: int,
                                 custom_deny: set[str] | None = None):
     if target_type not in {"role", "member"}:
         raise ValueError("Target must be a Discord role or member.")
-    if not all(isinstance(value, int) and value > 0 for value in (guild_id, target_id, actor_id)):
+    if any(not isinstance(value, int) or isinstance(value, bool) or value <= 0
+           for value in (guild_id, target_id, actor_id)):
         raise ValueError("Guild, target and actor IDs must be positive integers.")
-    if profile not in {LOW, MEDIUM, MELIUM, HIGH}:
+    if not isinstance(profile, str) or profile not in {LOW, MEDIUM, MELIUM, HIGH}:
         raise ValueError("Unknown profile; assignment denied.")
+    if (custom_allow is not None and not isinstance(custom_allow, (set, frozenset))
+            or custom_deny is not None and not isinstance(custom_deny, (set, frozenset))):
+        raise ValueError("Custom permission overrides must be sets of permission keys.")
     custom_allow = set(custom_allow or ())
     custom_deny = set(custom_deny or ())
-    if not custom_allow <= PERMISSIONS or not custom_deny <= PERMISSIONS:
+    if (any(not isinstance(key, str) for key in custom_allow | custom_deny)
+            or not custom_allow <= PERMISSIONS or not custom_deny <= PERMISSIONS):
         raise ValueError("Unknown permission keys are not allowed.")
     # Deny wins over allow, even if a key accidentally appears in both sets.
     custom_allow -= custom_deny
@@ -97,7 +102,8 @@ async def get_staff_assignment(guild_id: int, target_type: str, target_id: int):
 async def remove_staff_assignment(guild_id: int, target_type: str, target_id: int, actor_id: int):
     if target_type not in {"role", "member"}:
         raise ValueError("Target must be a Discord role or member.")
-    if not all(isinstance(value, int) and value > 0 for value in (guild_id, target_id, actor_id)):
+    if any(not isinstance(value, int) or isinstance(value, bool) or value <= 0
+           for value in (guild_id, target_id, actor_id)):
         raise ValueError("Guild, target and actor IDs must be positive integers.")
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("DELETE FROM cutie_security_staff_access WHERE guild_id=? AND target_type=? AND target_id=?",

@@ -536,7 +536,14 @@ def _format_case_list_line(case: dict) -> str:
 async def case_list(interaction: discord.Interaction, target: discord.Member | None = None):
     if not await _case_permission(interaction): return
     from security_moderation import list_cases
-    cases = await list_cases(interaction.guild.id, target.id if target else None, limit=10)
+    try:
+        cases = await list_cases(interaction.guild.id, target.id if target else None, limit=10)
+    except Exception:
+        log.exception("Unable to list moderation cases for guild %s", interaction.guild.id)
+        return await interaction.response.send_message(
+            "CUTIE couldn't load moderation cases. Check host/database logs; no records were changed. 💗",
+            ephemeral=True,
+        )
     if not cases:
         return await interaction.response.send_message("No moderation cases found for this server/filter 💗", ephemeral=True)
     lines = [_format_case_list_line(c) for c in cases]

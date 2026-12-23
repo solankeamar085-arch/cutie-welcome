@@ -210,4 +210,22 @@ class ModerationCaseTests(unittest.TestCase):
             self.assertEqual(rows, [("case_created", 34), ("case_resolved", 56)])
         asyncio.run(run())
 
+    def test_case_audit_details_json_contains_expected_values(self):
+        async def run():
+            case_id = await moderation.create_case(92, 23, 45, "warn", "Check details")
+            async with __import__('aiosqlite').connect(moderation.DB_PATH) as db:
+                cur = await db.execute(
+                    "SELECT details FROM cutie_moderation_case_audit "
+                    "WHERE guild_id=? AND case_id=? AND action='case_created'", (92, case_id))
+                details = __import__('json').loads((await cur.fetchone())[0])
+            self.assertEqual(details, {"target_id": 23, "case_type": "warn", "reason": "Check details"})
+            self.assertTrue(await moderation.resolve_case(92, case_id, 67, "Closed after review"))
+            async with __import__('aiosqlite').connect(moderation.DB_PATH) as db:
+                cur = await db.execute(
+                    "SELECT details FROM cutie_moderation_case_audit "
+                    "WHERE guild_id=? AND case_id=? AND action='case_resolved'", (92, case_id))
+                details = __import__('json').loads((await cur.fetchone())[0])
+            self.assertEqual(details, {"note": "Closed after review"})
+        asyncio.run(run())
+
 if __name__=="__main__": unittest.main()

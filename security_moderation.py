@@ -65,7 +65,7 @@ async def get_case(guild_id: int, case_id: int):
         row = await cur.fetchone()
     return dict(row) if row else None
 
-async def list_cases(guild_id: int, target_id: int | None = None, status: str | None = None, limit: int = 10):
+async def list_cases(guild_id: int, target_id: int | None = None, status: str | None = None, limit: int = 10, offset: int = 0):
     if type(guild_id) is not int or guild_id <= 0:
         raise ValueError("Invalid guild ID.")
     if target_id is not None and (type(target_id) is not int or target_id <= 0):
@@ -80,7 +80,7 @@ async def list_cases(guild_id: int, target_id: int | None = None, status: str | 
         query += " AND target_id=?"; params.append(target_id)
     if status is not None:
         query += " AND status=?"; params.append(status)
-    query += " ORDER BY case_id DESC LIMIT ?"; params.append(limit)
+    query += " ORDER BY case_id DESC LIMIT ? OFFSET ?"; params.extend((limit, offset))
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         cur = await db.execute(query, params)

@@ -135,27 +135,27 @@ async def on_raw_reaction_remove(payload: discord.RawReactionActionEvent):
 
 cute_group = app_commands.Group(name="cute", description="CUTIE bot utilities")
 
-@cute_group.command(name="ping", description="Check CUTIE status, gateway latency, response time and uptime")
+@cute_group.command(name="ping", description="Check CUTIE health, gateway, response, uptime and server stats")
 @app_commands.guild_only()
 async def cute_ping(interaction: discord.Interaction):
     started = time.monotonic()
     embed = discord.Embed(
-        title="୨୧  CUTIE  •  Bot Health",
-        description=(
-            "♡ **Hey! I'm up and running.**\n"
-            "Here's a little status check for you.\n\n"
-            "╭・**LIVE STATUS**・╮"
-        ),
+        title="୨୧ CUTIE • Ping",
+        description="♡ **I'm awake & ready to help!**\n> 🌷 **Status:** Online • All systems purring",
         color=discord.Color(0xF4B8D7),
         timestamp=discord.utils.utcnow(),
     )
-    embed.set_author(name="CUTIE SYSTEM • PING", icon_url=bot.user.display_avatar.url if bot.user else discord.Embed.Empty)
-    embed.add_field(name="🌷・Status", value="> 🟢 **Online**\n> All systems ready", inline=True)
-    embed.add_field(name="🌐・Gateway", value="> **Checking…**\n> Discord connection", inline=True)
-    embed.add_field(name="⚡・Response", value="> **Checking…**\n> Interaction speed", inline=True)
-    embed.add_field(name="⏳・Uptime", value="> **Checking…**\n> Since last startup", inline=True)
-    embed.set_footer(text="made with ♡ by CUTIE  •  live bot diagnostics", icon_url=bot.user.display_avatar.url if bot.user else discord.Embed.Empty)
+    avatar = bot.user.display_avatar.url if bot.user else discord.Embed.Empty
+    embed.set_author(name="CUTIE SYSTEM", icon_url=avatar)
+    embed.add_field(name="📡 Gateway", value="**Checking…**", inline=True)
+    embed.add_field(name="⚡ Response", value="**Checking…**", inline=True)
+    embed.add_field(name="⏳ Uptime", value="**Checking…**", inline=True)
+    embed.add_field(name="🏡 Servers", value=f"**{len(bot.guilds):,}**", inline=True)
+    member_total = sum((guild.member_count or 0) for guild in bot.guilds)
+    embed.add_field(name="👥 Members", value=f"**{member_total:,}**", inline=True)
+    embed.set_footer(text="₊˚⊹♡ All systems are purring! ♡ CUTIE", icon_url=avatar)
     await interaction.response.send_message(embed=embed)
+
     response_ms = (time.monotonic() - started) * 1000
     gateway_ms = bot.latency * 1000 if bot.latency is not None else None
     uptime_seconds = max(0, int(time.monotonic() - BOT_STARTED_AT))
@@ -171,16 +171,15 @@ async def cute_ping(interaction: discord.Interaction):
         uptime_parts.append(f"{minutes}m")
     uptime_parts.append(f"{seconds}s")
     uptime = " ".join(uptime_parts)
-    gateway_value = f"🟢 **{gateway_ms:.1f} ms**\n> Smooth connection" if gateway_ms is not None and gateway_ms < 150 else (f"🟡 **{gateway_ms:.1f} ms**\n> Slightly busy" if gateway_ms is not None else "🔴 **Unavailable**\n> Connection check")
-    response_value = f"💗 **{response_ms:.1f} ms**\n> Command answered"
-    embed.description = (
-        "♡ **Hey! I'm up and running.**\n"
-        "Here's a little status check for you.\n\n"
-        "╭・**LIVE STATUS**・╮"
+    gateway_value = (
+        f"🟢 **{gateway_ms:.1f} ms**" if gateway_ms is not None and gateway_ms < 150
+        else f"🟡 **{gateway_ms:.1f} ms**" if gateway_ms is not None
+        else "🔴 **Unavailable**"
     )
-    embed.set_field_at(1, name="🌐・Gateway", value=gateway_value, inline=True)
-    embed.set_field_at(2, name="⚡・Response", value=response_value, inline=True)
-    embed.set_field_at(3, name="⏳・Uptime", value=f"🌸 **{uptime}**\n> Since last startup", inline=True)
+    response_value = f"💗 **{response_ms:.1f} ms**"
+    embed.set_field_at(0, name="📡 Gateway", value=gateway_value, inline=True)
+    embed.set_field_at(1, name="⚡ Response", value=response_value, inline=True)
+    embed.set_field_at(2, name="⏳ Uptime", value=f"🌸 **{uptime}**", inline=True)
     await interaction.edit_original_response(embed=embed)
 
 bot.tree.add_command(cute_group)

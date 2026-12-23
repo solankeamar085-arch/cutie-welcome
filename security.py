@@ -461,8 +461,65 @@ async def case_resolve(interaction: discord.Interaction, case_id: int, note: str
         return await interaction.response.send_message("Case not found in this server or already resolved 💗", ephemeral=True)
     await interaction.response.send_message(f"Resolved case **#{case_id}** and wrote an audit record 💗", ephemeral=True)
 
+@app_commands.guild_only()
+@app_commands.command(name="moderate", description="Apply a checked CUTIE moderation action and create a case")
+@app_commands.describe(target="Member to moderate", action="Action to apply", reason="Reason", duration_seconds="Timeout length (seconds; timeout only)")
+@app_commands.choices(action=[
+    app_commands.Choice(name="Warn (record only)", value="warn"),
+    app_commands.Choice(name="Timeout", value="timeout"),
+    app_commands.Choice(name="Kick", value="kick"),
+    app_commands.Choice(name="Ban", value="ban"),
+])
+async def moderate_member(interaction: discord.Interaction, target: discord.Member,
+                         action: str, reason: str, duration_seconds: int | None = None):
+    if not await _case_permission(interaction):
+        return
+    permission_key = {
+        "warn": "moderation.warn",
+        "timeout": "moderation.timeout",
+        "kick": "moderation.kick",
+        "ban": "moderation.ban",
+    }.get(action)
+    if permission_key is None:
+        return await interaction.response.send_message("Unsupported action; denied safely 💗", ephemeral=True)
+    from security_staff import staff_permission_allowed
+    allowed = await staff_permission_allowed(
+        interaction.guild.id, interaction.user.id, interaction.guild.owner_id,
+        {role.id for role in getattr(interaction.user, "roles", [])}, permission_key,
+    )
+    if not allowed:
+        return await interaction.response.send_message(
+            f"Your CUTIE staff profile does not allow **{action}**. 💗", ephemeral=True)
+    from security_moderation import execute_member_action
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        case_id = await execute_member_action(
+            interaction.guild, target, interaction.user, action, reason, duration_seconds)
+    except (ValueError, PermissionError) as exc:
+        return await interaction.followup.send(str(exc), ephemeral=True)
+    except discord.Forbidden:
+        return await interaction.followup.send(
+            "Discord rejected this action. Check CUTIE's permissions and role hierarchy; no success was reported. 💗",
+            ephemeral=True)
+    except discord.HTTPException:
+        log.exception("Discord moderation action failed in guild %s", interaction.guild.id)
+        return await interaction.followup.send(
+            "Discord returned an error while applying the moderation action. Check server logs and the target's current state. 💗",
+            ephemeral=True)
+    except Exception:
+        log.exception("Unexpected moderation action error in guild %s", interaction.guild.id)
+        return await interaction.followup.send(
+            "Unexpected moderation error. Check host logs before retrying to avoid duplicate action. 💗",
+            ephemeral=True)
+    result = "Warning recorded (no timeout/kick/ban applied)." if action == "warn" else f"Action applied: **{action}**."
+    await interaction.followup.send(
+        f"{result}\nTarget: {target.mention}\nCase: **#{case_id}**\nReason: {reason[:500]} 💗",
+        ephemeral=True)
+
+
 def register_command(bot: commands.Bot):
     bot.tree.add_command(app_commands.Command(name="security", description="Open CUTIE Security Control Center", callback=security_command))
     bot.tree.add_command(case_add)
     bot.tree.add_command(case_list)
     bot.tree.add_command(case_resolve)
+    bot.tree.add_command(moderate_member)

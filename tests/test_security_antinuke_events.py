@@ -556,6 +556,55 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
                 self.assertIsNone(actor)
                 self.assertIsNone(matched)
 
+    def test_guild_update_audit_actor_is_never_inferred_from_ambiguous_target(self):
+        import asyncio
+        from datetime import datetime, timezone
+        from unittest.mock import MagicMock
+
+        guild = MagicMock()
+        entry = MagicMock()
+        entry.created_at = datetime.fromtimestamp(100.0, tz=timezone.utc)
+        entry.target.id = 1
+        entry.user = MagicMock(id=456)
+
+        async def audit_logs(**kwargs):
+            yield entry
+
+        guild.audit_logs = audit_logs
+        actor, matched = asyncio.run(security_antinuke_events._recent_audit_actor(
+            guild, discord.AuditLogAction.guild_update, 1, 100.0
+        ))
+        self.assertIsNone(actor)
+        self.assertIsNone(matched)
+
+    def test_webhook_audit_extra_channel_must_match_exact_target(self):
+        import asyncio
+        from datetime import datetime, timezone
+        from unittest.mock import MagicMock
+
+        async def scenario(channel_id):
+            guild = MagicMock()
+            entry = MagicMock()
+            entry.created_at = datetime.fromtimestamp(100.0, tz=timezone.utc)
+            entry.target.id = 999
+            entry.extra.channel.id = channel_id
+            entry.user = MagicMock(id=456)
+
+            async def audit_logs(**kwargs):
+                yield entry
+
+            guild.audit_logs = audit_logs
+            return await security_antinuke_events._recent_audit_actor(
+                guild, discord.AuditLogAction.webhook_create, 123, 100.0
+            )
+
+        actor, entry = asyncio.run(scenario(123))
+        self.assertIsNotNone(actor)
+        self.assertIsNotNone(entry)
+        actor, entry = asyncio.run(scenario(124))
+        self.assertIsNone(actor)
+        self.assertIsNone(entry)
+
 
 if __name__ == "__main__":
     unittest.main()

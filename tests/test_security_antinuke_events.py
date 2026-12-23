@@ -323,7 +323,8 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
                     guild, "channel_delete", 456, 100.0
                 )
                 actor_member.timeout.assert_not_awaited()
-                alert.assert_awaited()
+                # Owner events are exempt entirely; no alert, counter or punishment.
+                alert.assert_not_awaited()
 
         asyncio.run(scenario())
 

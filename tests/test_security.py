@@ -176,7 +176,7 @@ class SecuritySettingsTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch.object(security_staff, "staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(return_value=42)):
-                await security.moderate_member(interaction, target, "warn", reason)
+                await security.moderate_member.callback(interaction, target, "warn", reason)
             interaction.followup.send.assert_awaited_once()
             sent = interaction.followup.send.await_args
             self.assertIn(discord.utils.escape_markdown(reason[:500]), sent.args[0])

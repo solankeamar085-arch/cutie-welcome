@@ -96,13 +96,13 @@ async def handle_detected_event(guild: discord.Guild, rule_key: str,
         f"Manual-review actions: {', '.join(sorted(manual)) or 'none'}\n"
         "Kick/ban/role-strip are never auto-executed from this event-only signal."
     )
-    if "timeout" in requested and isinstance(actor, discord.Member):
+    if "timeout" in requested and actor_member is not None:
         if not bot_member.guild_permissions.moderate_members:
             await _send_alert(guild, config, "⚠️ CUTIE lacks Moderate Members; timeout skipped.")
             return
         try:
             duration = min(max(config["timeout_seconds"], 60), 2419200)
-            await actor.timeout(discord.utils.utcnow() + __import__("datetime").timedelta(seconds=duration),
+            await actor_member.timeout(discord.utils.utcnow() + __import__("datetime").timedelta(seconds=duration),
                                 reason=f"CUTIE AntiNuke threshold: {rule_key}")
         except (discord.Forbidden, discord.HTTPException):
             log.exception("AntiNuke timeout failed for actor %s in guild %s", actor.id, guild.id)
@@ -113,9 +113,9 @@ async def handle_detected_event(guild: discord.Guild, rule_key: str,
         role = guild.get_role(settings.get("quarantine_role_id")) if settings.get("quarantine_role_id") else discord.utils.get(guild.roles, name=QUARANTINE_ROLE_NAME)
         if role is None:
             await _send_alert(guild, config, "⚠️ Quarantine role is missing; no role was added.")
-        elif isinstance(actor, discord.Member) and role not in actor.roles:
+        elif actor_member is not None and role not in actor_member.roles:
             try:
-                await actor.add_roles(role, reason=f"CUTIE AntiNuke threshold: {rule_key}")
+                await actor_member.add_roles(role, reason=f"CUTIE AntiNuke threshold: {rule_key}")
             except (discord.Forbidden, discord.HTTPException):
                 log.exception("AntiNuke quarantine failed for actor %s", actor.id)
                 await _send_alert(guild, config, "⚠️ Quarantine role couldn't be assigned; check role hierarchy.")

@@ -655,6 +655,12 @@ async def case_view(interaction: discord.Interaction, case_id: int):
         case = await get_case(interaction.guild.id, case_id)
     except ValueError as exc:
         return await interaction.response.send_message(str(exc), ephemeral=True)
+    except Exception:
+        log.exception("Unable to load moderation case %s for guild %s", case_id, interaction.guild.id)
+        return await interaction.response.send_message(
+            "CUTIE couldn't load this case. Check host/database logs; no records were changed. 💗",
+            ephemeral=True,
+        )
     if case is None:
         return await interaction.response.send_message(
             "Case not found in this server 💗", ephemeral=True)

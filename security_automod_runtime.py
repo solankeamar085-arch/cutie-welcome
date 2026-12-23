@@ -21,7 +21,7 @@ def _record_message(key, now, text):
     if key not in _windows and len(_windows) >= MAX_TRACKED_KEYS:
         for stale_key in list(_windows)[:max(1, len(_windows) - MAX_TRACKED_KEYS + 1)]:
             _windows.pop(stale_key, None)
-    _windows[key].append((now, text.casefold()))
+    _record_message(key, now, text)
 INVITE_RE = re.compile(r"(?:discord\.gg/|discord(?:app)?\.com/invite/)", re.I)
 URL_RE = re.compile(r"https?://[^\s<>]+", re.I)
 
@@ -96,7 +96,13 @@ def detect_rule(rule, message, text, cfg, now, key):
         allowed = {domain.casefold().strip(".") for domain in cfg["allowed_domains"]}
         if not allowed:
             return True
-        hosts = [urlparse(url).hostname or "" for url in urls]
+        hosts = []
+        for url in urls:
+            try:
+                hosts.append((urlparse(url).hostname or "").casefold().rstrip("."))
+            except ValueError:
+                # Malformed URLs are treated as untrusted links, never as an allowlist match.
+                hosts.append("")
         return any(not any(host == domain or host.endswith("." + domain) for domain in allowed) for host in hosts)
     if rule == "invite_links":
         return bool(INVITE_RE.search(text))

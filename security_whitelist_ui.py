@@ -1,0 +1,109 @@
+"""Discord UI for managing CUTIE's category-scoped security whitelist."""
+from __future__ import annotations
+
+import logging
+
+import discord
+from security_whitelist import (
+    add_whitelist_entry, list_whitelist_entries, remove_whitelist_entry,
+    WHITELIST_CATEGORIES if False else validate_category,
+)
+from security_antinuke import WHITELIST_CATEGORIES
+from security_staff import staff_permission_allowed
+
+log = logging.getLogger("cutie.security.whitelist.ui")
+CATEGORY_LABELS = {
+    "antinuke": "AntiNuke", "automod": "Automod", "moderation": "Moderation",
+    "antiraid": "AntiRaid", "antispam": "AntiSpam", "link_filter": "Link Filter",
+}
+
+
+class WhitelistTargetModal(discord.ui.Modal):
+    def __init__(self, parent: "WhitelistPanel", operation: str):
+        super().__init__(title=f"Whitelist • {operation.title()} target")
+        self.parent_panel = parent
+        self.operation = operation
+        self.target_id = discord.ui.TextInput(
+            label="Member or Role Discord ID", placeholder="Paste numeric ID", min_length=17,
+            max_length=20, required=True,
+        )
+        self.add_item(self.target_id)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        raw = str(self.target_id.value).strip()
+        if not raw.isdigit() or int(raw) <= 0:
+            return await interaction.response.send_message("Enter a valid positive Discord ID.", ephemeral=True)
+        target_id = int(raw)
+        guild = interaction.guild
+        if guild is None:
+            return await interaction.response.send_message("Use this inside a server.", ephemeral=True)
+        target_type = "member" if guild.get_member(target_id) else "role" if guild.get_role(target_id) else None
+        if target_type is None:
+            return await interaction.response.send_message("That ID isn't a cached member or role in this server. Check the ID and try again.", ephemeral=True)
+        try:
+            if self.operation == "add":
+                changed = await add_whitelist_entry(guild.id, self.parent_panel.category, target_type, target_id, interaction.user.id)
+                result = "Added to whitelist" if changed else "Already whitelisted (no duplicate created)"
+            else:
+                changed = await remove_whitelist_entry(guild.id, self.parent_panel.category, target_type, target_id, interaction.user.id)
+                result = "Removed from whitelist" if changed else "No matching whitelist entry found"
+            await interaction.response.send_message(f"**{CATEGORY_LABELS[self.parent_panel.category]}** • {result} 💗", ephemeral=True)
+        except (ValueError, Exception) as exc:
+            log.exception("Whitelist UI operation failed")
+            if not interaction.response.is_done():
+                await interaction.response.send_message(f"Whitelist operation failed safely: {str(exc)[:300]}", ephemeral=True)
+
+
+class WhitelistPanel(discord.ui.View):
+    def __init__(self, guild_id: int, user_id: int):
+        super().__init__(timeout=300)
+        self.guild_id = guild_id
+        self.user_id = user_id
+        self.category = "antinuke"
+        options = [discord.SelectOption(label=CATEGORY_LABELS[key], value=key) for key in sorted(CATEGORY_LABELS)]
+        self.category_select = discord.ui.Select(placeholder="Choose whitelist category", options=options, row=0)
+        self.category_select.callback = self.select_category
+        self.add_item(self.category_select)
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.guild_id != self.guild_id:
+            await interaction.response.send_message("This whitelist panel belongs to another server.", ephemeral=True)
+            return False
+        if interaction.user.id != self.user_id and not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
+            return False
+        if not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
+            return False
+        allowed = await staff_permission_allowed(
+            self.guild_id, interaction.user.id, interaction.guild.owner_id,
+            {role.id for role in getattr(interaction.user, "roles", [])}, "whitelist.configure",
+        )
+        if not allowed:
+            await interaction.response.send_message("Your CUTIE staff profile doesn't allow whitelist configuration.", ephemeral=True)
+            return False
+        return True
+
+    async def select_category(self, interaction: discord.Interaction):
+        self.category = self.category_select.values[0]
+        await interaction.response.edit_message(content=f"Selected category: **{CATEGORY_LABELS[self.category]}**. Add, remove, or view entries below.", view=self)
+
+    @discord.ui.button(label="Add Member / Role", emoji="➕", style=discord.ButtonStyle.success, row=1)
+    async def add_entry(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_modal(WhitelistTargetModal(self, "add"))
+
+    @discord.ui.button(label="Remove Member / Role", emoji="➖", style=discord.ButtonStyle.danger, row=1)
+    async def remove_entry(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_modal(WhitelistTargetModal(self, "remove"))
+
+    @discord.ui.button(label="View Entries", emoji="📋", style=discord.ButtonStyle.primary, row=2)
+    async def view_entries(self, interaction: discord.Interaction, button: discord.ui.Button):
+        entries = await list_whitelist_entries(self.guild_id, self.category)
+        if not entries:
+            return await interaction.response.send_message(f"**{CATEGORY_LABELS[self.category]}** whitelist is empty.", ephemeral=True)
+        lines = []
+        for item in entries[:40]:
+            target = f"<@{item['target_id']}>" if item["target_type"] == "member" else f"<@&{item['target_id']}>"
+            lines.append(f"• {item['target_type'].title()}: {target} — added by <@{item['added_by']}> ({item['added_at']})")
+        suffix = f"\n…and {len(entries)-40} more." if len(entries) > 40 else ""
+        await interaction.response.send_message(f"**{CATEGORY_LABELS[self.category]} Whitelist**\n" + "\n".join(lines) + suffix, ephemeral=True)

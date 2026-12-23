@@ -140,11 +140,19 @@ async def get_top(guild_id, limit=10):
 
 
 async def add_message_xp(guild_id, user_id, amount, cooldown):
+    """Atomically check cooldown and award XP to avoid concurrent-message races."""
     now = time.time()
-    async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("INSERT OR IGNORE INTO cutie_levels(guild_id,user_id) VALUES(?,?)", (guild_id,user_id))
-        row = await (await db.execute("SELECT xp,last_message FROM cutie_levels WHERE guild_id=? AND user_id=?",
-                                      (guild_id,user_id))).fetchone()
+    async with aiosqlite.connect(DB_PATH, timeout=15) as db:
+        await db.execute("PRAGMA busy_timeout=15000")
+        await db.execute("BEGIN IMMEDIATE")
+        await db.execute(
+            "INSERT OR IGNORE INTO cutie_levels(guild_id,user_id) VALUES(?,?)",
+            (guild_id, user_id),
+        )
+        row = await (await db.execute(
+            "SELECT xp,last_message FROM cutie_levels WHERE guild_id=? AND user_id=?",
+            (guild_id, user_id),
+        )).fetchone()
         if now - float(row[1]) < cooldown:
             await db.commit()
             return None
@@ -152,11 +160,12 @@ async def add_message_xp(guild_id, user_id, amount, cooldown):
         old_level = level_from_xp(old_xp)[0]
         new_xp = old_xp + amount
         new_level = level_from_xp(new_xp)[0]
-        await db.execute("UPDATE cutie_levels SET xp=?,last_message=? WHERE guild_id=? AND user_id=?",
-                         (new_xp,now,guild_id,user_id))
+        await db.execute(
+            "UPDATE cutie_levels SET xp=?,last_message=? WHERE guild_id=? AND user_id=?",
+            (new_xp, now, guild_id, user_id),
+        )
         await db.commit()
     return old_level, new_level, new_xp
-
 
 async def reward_roles(guild_id, level):
     async with aiosqlite.connect(DB_PATH) as db:

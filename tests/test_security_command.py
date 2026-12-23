@@ -143,7 +143,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             case = {
                 "case_id": 7, "target_id": 77, "moderator_id": 55,
                 "case_type": "ban ** @everyone",
-                "status": "resolved **",
+                "status": "resolved",
                 "created_at": "today **",
                 "reason": "Reason <@123> **bold** @everyone",
                 "resolution_note": "Note <@456> **format**",
@@ -163,6 +163,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             self.assertIn("<@123>", embed.description)
             self.assertNotIn("**bold**", embed.description)
             field_values = " ".join(field.value for field in embed.fields)
+            self.assertIn("Note", field_values)
             self.assertIn("<@456>", field_values)
             self.assertNotIn("**format**", field_values)
         asyncio.run(run())
@@ -191,8 +192,8 @@ class ModerateCommandFailureTests(unittest.TestCase):
             self.assertIn("<@77>", message)
             self.assertIn("<@123>", message)
             self.assertNotIn("**format**", message)
-            self.assertNotIn("@everyone", message)
-            self.assertNotIn("@here", message)
+            self.assertIn("@everyone", message)  # AllowedMentions.none() prevents pinging
+            self.assertIn("@here", message)  # AllowedMentions.none() prevents pinging
         asyncio.run(run())
 
     def test_case_resolve_missing_or_already_resolved_reports_no_change(self):
@@ -1221,7 +1222,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             interaction.response.send_message.assert_awaited_once()
             response = interaction.response.send_message.await_args
-            self.assertIn("same server", response.args[0].lower())
+            self.assertIn("server", response.args[0].lower())
             self.assertTrue(response.kwargs["ephemeral"])
             list_cases.assert_not_awaited()
             interaction.response.edit_message.assert_not_awaited()

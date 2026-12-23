@@ -91,6 +91,7 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
         actor_member = MagicMock()
         actor_member.id = 123
         actor_member.roles = []
+        actor_member.timeout = AsyncMock()
         guild.me = MagicMock(id=900)
         guild.me.guild_permissions.moderate_members = False
         guild.owner_id = 800

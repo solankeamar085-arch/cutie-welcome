@@ -264,22 +264,16 @@ class RankedCardModal(discord.ui.Modal, title="🏆 Customize Ranked Card"):
     title_text = discord.ui.TextInput(label="Card title • tags {user} {level} {rank}", max_length=256)
     message = discord.ui.TextInput(label="Card description • tags {level} {rank} {xp}", style=discord.TextStyle.paragraph, max_length=900)
     footer = discord.ui.TextInput(label="Card footer", max_length=200, required=False)
-    banner = discord.ui.TextInput(label="Banner image URL (https://) • blank to remove", max_length=500, required=False)
     def __init__(self, guild_id, cfg):
         super().__init__()
         self.guild_id = guild_id
         self.title_text.default = cfg.get("rank_title") or DEFAULT_RANK_TITLE
         self.message.default = cfg.get("rank_message") or DEFAULT_RANK_MESSAGE
         self.footer.default = cfg.get("rank_footer") or DEFAULT_RANK_FOOTER
-        self.banner.default = cfg.get("rank_banner_url") or ""
     async def on_submit(self, interaction):
-        url = self.banner.value.strip()
-        if url and (not url.startswith(("https://", "http://")) or len(url) > 500):
-            return await interaction.response.send_message("Banner URL must begin with https:// or http:// 💗", ephemeral=True)
         await save_config(self.guild_id, rank_title=self.title_text.value.strip(),
-                          rank_message=self.message.value.strip(), rank_footer=self.footer.value.strip(),
-                          rank_banner_url=url or None)
-        await interaction.response.send_message("Ranked card customization saved 🎨 Use /levelranked rank to preview it.", ephemeral=True)
+                          rank_message=self.message.value.strip(), rank_footer=self.footer.value.strip())
+        await interaction.response.send_message("Ranked card text customization saved 🎨 Use Upload Banner to add an image, then Preview My Card.", ephemeral=True)
 
 
 class XPSettingsModal(discord.ui.Modal, title="⚙️ Level XP Settings"):

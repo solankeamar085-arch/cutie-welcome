@@ -100,3 +100,61 @@ async def resolve_case(guild_id: int, case_id: int, actor_id: int, note: str = "
                 (guild_id,case_id,actor_id,"case_resolved",json.dumps({"note":note})))
         await db.commit()
     return changed
+
+
+# Actual Discord enforcement is deliberately separated from case-only commands.
+ACTION_TYPES = {"warn", "timeout", "kick", "ban"}
+
+def validate_action(action: str, reason: str, duration_seconds: int | None = None):
+    if action not in ACTION_TYPES:
+        raise ValueError("Unsupported moderation action.")
+    if not isinstance(reason, str) or not reason.strip() or len(reason.strip()) > 1000:
+        raise ValueError("Reason must contain 1–1,000 characters.")
+    if action == "timeout":
+        if type(duration_seconds) is not int or not 60 <= duration_seconds <= 2419200:
+            raise ValueError("Timeout must be 60 seconds to 28 days.")
+    elif duration_seconds is not None:
+        raise ValueError("Duration is only valid for timeout.")
+    return reason.strip()
+
+async def execute_member_action(guild, target, moderator, action: str, reason: str,
+                                duration_seconds: int | None = None):
+    """Run a checked Discord action and return its case type.
+
+    This checks server membership, bot permissions, role hierarchy, self/owner
+    protections and duration. Warn only creates a record; timeout/kick/ban call
+    Discord after the checks. Caller should permission-gate the moderator first.
+    """
+    reason = validate_action(action, reason, duration_seconds)
+    if guild is None or getattr(target, "guild", None) is not guild:
+        raise ValueError("Target must be a member of this server.")
+    if getattr(moderator, "guild", None) is not guild:
+        raise ValueError("Moderator must be a member of this server.")
+    if target.id == moderator.id:
+        raise ValueError("You cannot moderate yourself.")
+    if target.id == guild.owner_id:
+        raise ValueError("The server owner is protected from moderation actions.")
+    me = guild.me
+    if me is None:
+        raise RuntimeError("CUTIE's bot member is unavailable.")
+    if target.id == me.id:
+        raise ValueError("CUTIE cannot moderate itself.")
+    if target.top_role >= moderator.top_role and moderator.id != guild.owner_id:
+        raise PermissionError("Your highest role must be above the target's highest role.")
+    if target.top_role >= me.top_role:
+        raise PermissionError("CUTIE's highest role must be above the target's highest role.")
+    if action == "warn":
+        return await create_case(guild.id, target.id, moderator.id, "warn", reason)
+    if action == "timeout":
+        if not me.guild_permissions.moderate_members:
+            raise PermissionError("CUTIE needs Moderate Members permission.")
+        await target.timeout(__import__("datetime").timedelta(seconds=duration_seconds), reason=reason)
+    elif action == "kick":
+        if not me.guild_permissions.kick_members:
+            raise PermissionError("CUTIE needs Kick Members permission.")
+        await target.kick(reason=reason)
+    elif action == "ban":
+        if not me.guild_permissions.ban_members:
+            raise PermissionError("CUTIE needs Ban Members permission.")
+        await target.ban(reason=reason, delete_message_seconds=0)
+    return await create_case(guild.id, target.id, moderator.id, action, reason)

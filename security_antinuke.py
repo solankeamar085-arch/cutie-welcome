@@ -193,7 +193,9 @@ async def record_event_and_check_threshold(guild_id: int, rule_key: str, actor_i
             (guild_id, rule_key, actor_id, cutoff))
         count = (await cur.fetchone())[0]
         await db.commit()
-    return count >= config["threshold"], count, config
+    # Trigger only on the threshold crossing, not every later event in the same
+    # burst. This prevents repeated timeout attempts/alerts for one incident.
+    return count == config["threshold"], count, config
 
 class AntiNukeConfigView(discord.ui.View):
     """Owner/staff-permission guarded configuration UI for individual rules."""

@@ -6,7 +6,7 @@ from welcome import format_message
 
 
 class WelcomeMentionTests(unittest.TestCase):
-    def test_user_tags_render_display_name_in_embed_text(self):
+    def test_user_tags_render_display_name_and_username_safely(self):
         guild = SimpleNamespace(name="Test Server", member_count=2, id=987654321, created_at=None)
         member = SimpleNamespace(
             id=123456789,

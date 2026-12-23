@@ -31,8 +31,9 @@ class AutomodConfigValidationTests(unittest.TestCase):
             validate_config("bad_words", {**DEFAULT, "words": ["x"] * 201})
 
     def test_word_list_total_length_fits_discord_ui_field(self):
+        values = [f"{i}-" + "x" * 90 for i in range(11)]
         with self.assertRaises(ValueError):
-            validate_config("bad_words", {**DEFAULT, "words": ["x" * 100] * 11})
+            validate_config("bad_words", {**DEFAULT, "words": values})
 
     def test_unknown_rule_rejected(self):
         with self.assertRaises(ValueError):

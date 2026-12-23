@@ -9,6 +9,7 @@ import json
 import logging
 
 import aiosqlite
+import discord
 from config import DB_PATH
 
 log = logging.getLogger("cutie.security.antinuke")

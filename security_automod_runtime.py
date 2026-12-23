@@ -4,6 +4,7 @@ import re
 import time
 from datetime import timedelta
 from collections import defaultdict, deque
+from urllib.parse import urlparse
 
 import discord
 from security_automod import RULES, get_automod_config
@@ -27,15 +28,6 @@ async def handle_message(message: discord.Message):
         return
 
     text = message.content or ""
-    checks = {
-        "spam": len(text.strip()) > 0,
-        "mentions": len(message.mentions) + len(message.role_mentions) > 0,
-        "links": bool(URL_RE.search(text)),
-        "invite_links": bool(INVITE_RE.search(text)),
-        "bad_words": False,
-        "caps": len(text) >= 10 and sum(ch.isupper() for ch in text) / max(1, sum(ch.isalpha() for ch in text)) * 100 >= 75,
-        "attachments": bool(message.attachments),
-    }
     now = time.monotonic()
     key = (guild.id, member.id)
     _windows[key].append((now, text.casefold()))
@@ -47,18 +39,7 @@ async def handle_message(message: discord.Message):
             continue
         if not cfg["enabled"]:
             continue
-        matched = checks.get(rule, False)
-        if rule == "spam":
-            recent = [body for stamp, body in _windows[key] if now - stamp <= cfg["window_seconds"]]
-            matched = len(recent) >= cfg["threshold"] and len(set(recent)) <= max(1, len(recent) // 3)
-        elif rule == "mentions":
-            matched = len(message.mentions) + len(message.role_mentions) >= cfg["max_mentions"]
-        elif rule == "bad_words":
-            matched = any(word in text.casefold() for word in cfg["words"])
-        elif rule == "links":
-            urls = URL_RE.findall(text)
-            if cfg["allowed_domains"]:
-                matched = any(not any(domain in url.casefold() for domain in cfg["allowed_domains"]) for url in urls)
+        matched = detect_rule(rule, message, text, cfg, now, key)
         if not matched:
             continue
         await _execute_actions(message, rule, cfg)
@@ -91,3 +72,29 @@ async def _execute_actions(message, rule, cfg):
             log.warning("Automod action forbidden guild=%s user=%s action=%s", guild.id, member.id, action)
         except discord.HTTPException:
             log.exception("Automod Discord API action failed")
+
+def detect_rule(rule, message, text, cfg, now, key):
+    if rule == "spam":
+        recent = [body for stamp, body in _windows[key] if now - stamp <= cfg["window_seconds"]]
+        return len(recent) >= cfg["threshold"] and len(set(recent)) <= max(1, len(recent) // 3)
+    if rule == "mentions":
+        return len(message.mentions) + len(message.role_mentions) >= cfg["max_mentions"]
+    if rule == "links":
+        urls = URL_RE.findall(text)
+        if not urls:
+            return False
+        allowed = {domain.casefold().strip(".") for domain in cfg["allowed_domains"]}
+        if not allowed:
+            return True
+        hosts = [urlparse(url).hostname or "" for url in urls]
+        return any(not any(host == domain or host.endswith("." + domain) for domain in allowed) for host in hosts)
+    if rule == "invite_links":
+        return bool(INVITE_RE.search(text))
+    if rule == "bad_words":
+        return any(word in text.casefold() for word in cfg["words"])
+    if rule == "caps":
+        letters = [ch for ch in text if ch.isalpha()]
+        return len(text) >= 10 and bool(letters) and sum(ch.isupper() for ch in letters) / len(letters) * 100 >= cfg["max_caps_percent"]
+    if rule == "attachments":
+        return bool(message.attachments)
+    return False

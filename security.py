@@ -9,6 +9,14 @@ from config import DB_PATH, DATA_DIR
 log = logging.getLogger("cutie.security")
 LOG_CATEGORY_NAME = "CUTIE SECURITY"
 LOG_CHANNEL_NAME = "cutie-security-logs"
+QUARANTINE_ROLE_NAME = "[ Z+Cutie's Quarantine ]"
+PRIME_SECURITY_ROLE_NAME = "Cutie Prime Security™"
+UNBYPASSABLE_SECURITY_ROLE_NAME = "Cutie Unbypassable Security™"
+SECURITY_ROLE_NAMES = (
+    QUARANTINE_ROLE_NAME,
+    PRIME_SECURITY_ROLE_NAME,
+    UNBYPASSABLE_SECURITY_ROLE_NAME,
+)
 
 
 async def init_db():
@@ -20,10 +28,23 @@ async def init_db():
                 guild_id INTEGER PRIMARY KEY,
                 log_channel_id INTEGER,
                 log_category_id INTEGER,
+                quarantine_role_id INTEGER,
+                prime_security_role_id INTEGER,
+                unbypassable_security_role_id INTEGER,
                 auto_setup_completed INTEGER NOT NULL DEFAULT 0,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        cursor = await db.execute("PRAGMA table_info(cutie_security_settings)")
+        columns = {row[1] for row in await cursor.fetchall()}
+        migrations = {
+            "quarantine_role_id": "INTEGER",
+            "prime_security_role_id": "INTEGER",
+            "unbypassable_security_role_id": "INTEGER",
+        }
+        for name, definition in migrations.items():
+            if name not in columns:
+                await db.execute(f"ALTER TABLE cutie_security_settings ADD COLUMN {name} {definition}")
         await db.commit()
 
 
@@ -37,23 +58,36 @@ async def get_security_settings(guild_id: int) -> dict:
         row = await cursor.fetchone()
     return dict(row) if row else {
         "guild_id": guild_id, "log_channel_id": None, "log_category_id": None,
-        "auto_setup_completed": 0,
+        "quarantine_role_id": None, "prime_security_role_id": None,
+        "unbypassable_security_role_id": None, "auto_setup_completed": 0,
     }
 
 
-async def save_log_setup(guild_id: int, channel_id: int, category_id: int):
+async def save_log_setup(
+    guild_id: int, channel_id: int, category_id: int,
+    role_ids: dict[str, int] | None = None,
+):
     import aiosqlite
     async with aiosqlite.connect(DB_PATH) as db:
+        role_ids = role_ids or {}
         await db.execute("""
             INSERT INTO cutie_security_settings
-                (guild_id, log_channel_id, log_category_id, auto_setup_completed, updated_at)
-            VALUES (?, ?, ?, 1, CURRENT_TIMESTAMP)
+                (guild_id, log_channel_id, log_category_id,
+                 quarantine_role_id, prime_security_role_id, unbypassable_security_role_id,
+                 auto_setup_completed, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP)
             ON CONFLICT(guild_id) DO UPDATE SET
                 log_channel_id=excluded.log_channel_id,
                 log_category_id=excluded.log_category_id,
+                quarantine_role_id=COALESCE(excluded.quarantine_role_id, cutie_security_settings.quarantine_role_id),
+                prime_security_role_id=COALESCE(excluded.prime_security_role_id, cutie_security_settings.prime_security_role_id),
+                unbypassable_security_role_id=COALESCE(excluded.unbypassable_security_role_id, cutie_security_settings.unbypassable_security_role_id),
                 auto_setup_completed=1,
                 updated_at=CURRENT_TIMESTAMP
-        """, (guild_id, channel_id, category_id))
+        """, (
+            guild_id, channel_id, category_id,
+            role_ids.get("quarantine"), role_ids.get("prime"), role_ids.get("unbypassable"),
+        ))
         await db.commit()
 
 
@@ -121,8 +155,46 @@ async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextC
         )
         created = True
 
-    await save_log_setup(guild.id, channel.id, category.id)
-    log.info("Prepared security log channel %s for guild %s (created=%s)", channel.id, guild.id, created)
+    # Create/reuse the three role markers with safe, least-privilege defaults.
+    # Role-based CUTIE permissions will be enforced by the bot's permission layer;
+    # these Discord roles intentionally do not receive Administrator or other
+    # server-wide destructive permissions during setup.
+    role_specs = (
+        ("quarantine", QUARANTINE_ROLE_NAME, discord.Color(0x7D8491)),
+        ("prime", PRIME_SECURITY_ROLE_NAME, discord.Color(0xE8B45B)),
+        ("unbypassable", UNBYPASSABLE_SECURITY_ROLE_NAME, discord.Color(0xD86A83)),
+    )
+    role_ids = {}
+    created_roles = []
+    for key, role_name, role_color in role_specs:
+        saved_id = settings.get(f"{key}_role_id")
+        role = guild.get_role(int(saved_id)) if saved_id else None
+        if role is None:
+            role = discord.utils.get(guild.roles, name=role_name)
+        if role is None:
+            role = await guild.create_role(
+                name=role_name,
+                permissions=discord.Permissions.none(),
+                colour=role_color,
+                hoist=(key == "quarantine"),
+                mentionable=False,
+                reason="CUTIE Security Auto Setup — create least-privilege security role",
+            )
+            created_roles.append(role_name)
+        else:
+            # Ensure a reused role cannot carry accidental Administrator powers.
+            if role.permissions != discord.Permissions.none():
+                await role.edit(
+                    permissions=discord.Permissions.none(),
+                    reason="CUTIE Security Auto Setup — reset role to safe least-privilege defaults",
+                )
+        role_ids[key] = role.id
+
+    await save_log_setup(guild.id, channel.id, category.id, role_ids)
+    log.info(
+        "Prepared security setup for guild %s (channel_created=%s, roles_created=%s)",
+        guild.id, created, created_roles,
+    )
     return channel, created
 
 
@@ -134,7 +206,7 @@ def security_embed(guild: discord.Guild) -> discord.Embed:
             "Configure server protection from one private panel.\n\n"
             "🌋 AntiNuke Setup\n🧹 Automod Setup\n🔨 Moderation Setup\n"
             "🧾 Whitelist Setup\n👥 Staff Permission Manager\n"
-            "📁 Auto Setup — create/reuse a private security logs channel"
+            "📁 Auto Setup — private logs + Quarantine, Prime Security and Unbypassable Security roles"
         ),
         color=discord.Color(0xECA9D2),
     )
@@ -164,18 +236,30 @@ class SecurityPanel(discord.ui.View):
         me = guild.me
         if me is None or not me.guild_permissions.manage_channels or not me.guild_permissions.manage_roles:
             return await interaction.response.send_message(
-                "CUTIE needs **Manage Channels** and **Manage Roles** permissions to create a private logs channel. Please grant them and try again 💗",
+                "CUTIE needs **Manage Channels** and **Manage Roles** permissions to secure the logs channel and create the three security roles. Please grant them and try again 💗",
                 ephemeral=True,
             )
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
             channel, created = await auto_create_security_logs(guild)
-            title = "Security Logs Created!" if created else "Security Logs Already Set!"
+            settings = await get_security_settings(guild.id)
+            role_mentions = []
+            for role_name, key in (
+                (QUARANTINE_ROLE_NAME, "quarantine_role_id"),
+                (PRIME_SECURITY_ROLE_NAME, "prime_security_role_id"),
+                (UNBYPASSABLE_SECURITY_ROLE_NAME, "unbypassable_security_role_id"),
+            ):
+                role = guild.get_role(int(settings[key])) if settings.get(key) else discord.utils.get(guild.roles, name=role_name)
+                role_mentions.append(f"• {role.mention if role else role_name}")
+            title = "Security Auto Setup Complete!"
             description = (
-                f"Private security logs are ready in {channel.mention}.\n"
-                "Members are blocked from viewing the channel; CUTIE and the server owner have access. "
-                "Admin roles with Discord's channel override permissions can also access it.\n"
-                "Setup is saved in the database and repeated Auto Setup won't create duplicates."
+                f"Private security logs: {channel.mention}\n\n"
+                "**Created / Reused Roles**\n" + "\n".join(role_mentions) + "\n\n"
+                "All three roles start with **no Discord server-wide permissions** (no Administrator). "
+                "CUTIE staff privileges will be handled through its permission manager, not by giving roles dangerous global powers.\n"
+                "Members are blocked from viewing the logs; CUTIE and the server owner have access. "
+                "Discord administrators may still bypass channel visibility as Discord's native behavior.\n"
+                "Setup is saved; repeated Auto Setup reuses the channel and roles without duplicates."
             )
             embed = discord.Embed(title=f"🎀 {title}", description=f"✨  ♡  ✦  ♡  ✨\n\n{description}\n\n╰┈➤ **Done with care!** 💗", color=discord.Color(0xBFE8D0))
             await interaction.followup.send(embed=embed, ephemeral=True)

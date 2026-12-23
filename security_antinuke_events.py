@@ -19,8 +19,10 @@ AUDIT_ACTIONS = {
     "dangerous_role": discord.AuditLogAction.member_role_update,
     "server_update": discord.AuditLogAction.guild_update,
 }
-AUTO_ACTIONS = {"alert", "timeout", "quarantine"}
-MANUAL_REVIEW_ACTIONS = {"warn", "kick", "tempban", "ban", "strip_roles"}
+AUTO_ACTIONS = {"alert", "timeout"}
+# Quarantine role assignment is not isolation: channel permission overwrites
+# and role-conflict handling are not implemented, so keep it manual-review.
+MANUAL_REVIEW_ACTIONS = {"warn", "kick", "tempban", "ban", "strip_roles", "quarantine"}
 HIGH_IMPACT_MANUAL = {"kick", "tempban", "ban", "strip_roles"}
 
 
@@ -104,7 +106,7 @@ async def handle_detected_event(guild: discord.Guild, rule_key: str,
         f"Threshold: {count}/{config['threshold']} in {config['window_seconds']}s\n"
         f"Selected automatic actions: {', '.join(sorted(requested)) or 'alert only'}\n"
         f"Manual-review actions: {', '.join(sorted(manual)) or 'none'}\n"
-        "Kick/ban/role-strip are never auto-executed from this event-only signal."
+        "Kick/ban/role-strip and quarantine are manual review only; assigning the quarantine role alone does not isolate a member."
     )
     if "timeout" in requested and actor_member is not None:
         if not bot_member.guild_permissions.moderate_members:
@@ -120,18 +122,7 @@ async def handle_detected_event(guild: discord.Guild, rule_key: str,
             except (discord.Forbidden, discord.HTTPException):
                 log.exception("AntiNuke timeout failed for actor %s in guild %s", actor.id, guild.id)
                 await _send_alert(guild, config, "⚠️ Timeout action failed; check bot role hierarchy.")
-    if "quarantine" in requested:
-        from security import get_security_settings, QUARANTINE_ROLE_NAME
-        settings = await get_security_settings(guild.id)
-        role = guild.get_role(settings.get("quarantine_role_id")) if settings.get("quarantine_role_id") else discord.utils.get(guild.roles, name=QUARANTINE_ROLE_NAME)
-        if role is None:
-            await _send_alert(guild, config, "⚠️ Quarantine role is missing; no role was added.")
-        elif actor_member is not None and role not in actor_member.roles:
-            try:
-                await actor_member.add_roles(role, reason=f"CUTIE AntiNuke threshold: {rule_key}")
-            except (discord.Forbidden, discord.HTTPException):
-                log.exception("AntiNuke quarantine failed for actor %s", actor.id)
-                await _send_alert(guild, config, "⚠️ Quarantine role couldn't be assigned; check role hierarchy.")
+
 
 
 async def on_channel_delete(channel: discord.abc.GuildChannel):

@@ -63,7 +63,14 @@ class AutomodDetectorTests(unittest.TestCase):
         self.assertTrue(detect_rule("links", self.message(), "https://trusted.example.evil.test/path", self.cfg, 1, self.key))
         self.assertTrue(detect_rule("links", self.message(), "https://evil.test", self.cfg, 1, self.key))
 
-    def test_invite_and_attachment_detection(self):
+
+    def test_allowed_subdomain_is_trusted_but_untrusted_link_in_same_message_matches(self):
+        self.assertFalse(detect_rule("links", self.message(), "https://docs.trusted.example/page", self.cfg, 1, self.key))
+        self.assertTrue(detect_rule("links", self.message(), "https://docs.trusted.example/page https://evil.test", self.cfg, 1, self.key))
+
+    def test_allowed_domain_does_not_trust_lookalike_hostname(self):
+        self.assertTrue(detect_rule("links", self.message(), "https://trusted-example/path", self.cfg, 1, self.key))
+\n    def test_invite_and_attachment_detection(self):
         self.assertTrue(detect_rule("invite_links", self.message(), "Join discord.gg/abcdef", self.cfg, 1, self.key))
         self.assertTrue(detect_rule("attachments", self.message(attachments=[object()]), "", self.cfg, 1, self.key))
         self.assertFalse(detect_rule("attachments", self.message(), "", self.cfg, 1, self.key))

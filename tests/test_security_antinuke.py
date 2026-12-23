@@ -103,5 +103,18 @@ class AntiNukeConfigTests(unittest.TestCase):
         asyncio.run(scenario())
 
 
+    def test_threshold_triggers_once_on_crossing_not_every_event_in_burst(self):
+        async def scenario():
+            config = {"enabled": True, "threshold": 2, "window_seconds": 10}
+            await security_antinuke.save_rule_config(1, "channel_delete", config, 99)
+            first = await security_antinuke.record_event_and_check_threshold(1, "channel_delete", 7, 100)
+            crossing = await security_antinuke.record_event_and_check_threshold(1, "channel_delete", 7, 101)
+            later = await security_antinuke.record_event_and_check_threshold(1, "channel_delete", 7, 102)
+            self.assertFalse(first[0])
+            self.assertTrue(crossing[0])
+            self.assertFalse(later[0])
+            self.assertEqual(later[1], 3)
+        asyncio.run(scenario())
+
 if __name__ == "__main__":
     unittest.main()

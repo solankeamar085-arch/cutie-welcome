@@ -109,8 +109,16 @@ async def handle_detected_event(guild: discord.Guild, rule_key: str,
         "Kick/ban/role-strip and quarantine are manual review only; assigning the quarantine role alone does not isolate a member."
     )
     if "timeout" in requested and actor_member is not None:
+        if actor_member.id == guild.owner_id:
+            await _send_alert(guild, config, "⚠️ Timeout skipped: target is the server owner.")
+            return
+        if actor_member.id == bot_member.id:
+            await _send_alert(guild, config, "⚠️ Timeout skipped: target is CUTIE itself.")
+            return
         if not bot_member.guild_permissions.moderate_members:
             await _send_alert(guild, config, "⚠️ CUTIE lacks Moderate Members; timeout skipped. Other configured safe actions will still be checked.")
+        elif bot_member.top_role <= actor_member.top_role:
+            await _send_alert(guild, config, "⚠️ Timeout skipped: CUTIE's highest role must be above the target's highest role.")
         else:
             try:
                 from datetime import timedelta

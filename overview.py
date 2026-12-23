@@ -141,7 +141,7 @@ async def build_overview(guild, bot=None):
 
 
 class CategorySelect(discord.ui.Select):
-    def __init__(self, guild_id):
+    def __init__(self, guild_id=None):
         options = [
             discord.SelectOption(label="Security", value="security", emoji="🛡️", description="Permission checks and protection status"),
             discord.SelectOption(label="Utility", value="utility", emoji="🧰", description="Utility commands and availability"),
@@ -154,20 +154,20 @@ class CategorySelect(discord.ui.Select):
         self.guild_id = guild_id
 
     async def callback(self, interaction: discord.Interaction):
-        if interaction.guild_id != self.guild_id:
+        if self.guild_id is not None and interaction.guild_id != self.guild_id:
             return await interaction.response.send_message("This overview belongs to another server 💗", ephemeral=True)
         await interaction.response.edit_message(embed=await build_category_embed(interaction.guild, self.values[0], interaction.client), view=OverviewView(self.guild_id))
 
 
 class OverviewView(discord.ui.View):
-    def __init__(self, guild_id):
+    def __init__(self, guild_id=None):
         super().__init__(timeout=None)
         self.guild_id = guild_id
         self.add_item(CategorySelect(guild_id))
 
     @discord.ui.button(label="Refresh Overview", emoji="🔄", style=discord.ButtonStyle.primary, row=1, custom_id="cutie:overview:refresh")
     async def refresh(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if interaction.guild_id != self.guild_id:
+        if self.guild_id is not None and interaction.guild_id != self.guild_id:
             return await interaction.response.send_message("This overview belongs to another server 💗", ephemeral=True)
         await interaction.response.edit_message(embed=await build_overview(interaction.guild, interaction.client), view=OverviewView(self.guild_id))
 

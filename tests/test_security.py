@@ -246,6 +246,12 @@ class SecuritySettingsTests(unittest.TestCase):
         # First edits secure the base ACL; later edits add staff role access.
         category_staff_acl = category.edit.await_args_list[-1].kwargs["overwrites"]
         channel_staff_acl = log_channel.edit.await_args_list[-1].kwargs["overwrites"]
+        category_base_acl = category.edit.await_args_list[0].kwargs["overwrites"]
+        channel_base_acl = log_channel.edit.await_args_list[0].kwargs["overwrites"]
+        for acl in (category_base_acl, channel_base_acl):
+            self.assertFalse(acl[guild.default_role].view_channel)
+            self.assertTrue(acl[guild.me].view_channel)
+            self.assertTrue(acl[guild.owner].view_channel)
         for acl in (category_staff_acl, channel_staff_acl):
             self.assertIn(created_roles[1], acl)
             self.assertIn(created_roles[2], acl)

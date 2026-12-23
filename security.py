@@ -55,7 +55,10 @@ async def init_db():
                 await db.execute(f"ALTER TABLE cutie_security_settings ADD COLUMN {name} {definition}")
         await db.commit()
     await init_staff_db()
-    await init_antinuke_db()\n    await init_whitelist_db()\n    from security_automod import init_automod_db\n    await init_automod_db()
+    await init_antinuke_db()
+    await init_whitelist_db()
+    from security_automod import init_automod_db
+    await init_automod_db()
 
 
 async def get_security_settings(guild_id: int) -> dict:

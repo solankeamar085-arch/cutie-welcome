@@ -233,5 +233,25 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_case_view_missing_record_returns_private_not_found_without_embed(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.user.id = 55
+            interaction.response.send_message = AsyncMock()
+
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+                 patch("security_moderation.get_case", AsyncMock(return_value=None)) as get_case:
+                await security.case_view(interaction, 404)
+
+            get_case.assert_awaited_once_with(123, 404)
+            interaction.response.send_message.assert_awaited_once()
+            response = interaction.response.send_message.await_args
+            self.assertIn("case not found", response.args[0].lower())
+            self.assertTrue(response.kwargs["ephemeral"])
+            self.assertNotIn("embed", response.kwargs)
+
+        asyncio.run(run())
+
 if __name__ == "__main__":
     unittest.main()

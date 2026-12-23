@@ -114,7 +114,7 @@ def detect_rule(rule, message, text, cfg, now, key):
                 continue
             # Match whole words/phrases, not accidental substrings inside
             # unrelated words (e.g. "ass" in "class").
-            pattern = r"(?<!\\w)" + r"\\s+".join(re.escape(part) for part in phrase.split()) + r"(?!\\w)"
+            pattern = r"(?<!\w)" + r"\s+".join(re.escape(part) for part in phrase.split()) + r"(?!\w)"
             if re.search(pattern, folded):
                 return True
         return False

@@ -49,6 +49,58 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
         self.assertEqual(security_antinuke_events.AUTO_ACTIONS,
                          {"alert", "timeout", "quarantine"})
 
+    def test_audit_actor_match_rejects_stale_and_future_entries(self):
+        import asyncio
+        from datetime import datetime, timezone
+        from unittest.mock import MagicMock
+
+        async def scenario(entry_timestamp):
+            guild = MagicMock()
+            entry = MagicMock()
+            entry.created_at = datetime.fromtimestamp(entry_timestamp, tz=timezone.utc)
+            entry.target.id = 123
+            entry.user = MagicMock(id=456)
+
+            async def audit_logs(**kwargs):
+                yield entry
+
+            guild.audit_logs = audit_logs
+            return await security_antinuke_events._recent_audit_actor(
+                guild, discord.AuditLogAction.channel_delete, 123, 100.0
+            )
+
+        # Audit API latency may put an entry a few seconds after gateway event.
+        actor, entry = asyncio.run(scenario(104.0))
+        self.assertIsNotNone(actor)
+        self.assertIsNotNone(entry)
+        # Old or arbitrarily newer entries must not be attributed to the event.
+        for timestamp in (91.0, 106.0, 130.0):
+            with self.subTest(timestamp=timestamp):
+                actor, entry = asyncio.run(scenario(timestamp))
+                self.assertIsNone(actor)
+                self.assertIsNone(entry)
+
+    def test_audit_actor_match_rejects_wrong_target(self):
+        import asyncio
+        from datetime import datetime, timezone
+        from unittest.mock import MagicMock
+
+        guild = MagicMock()
+        entry = MagicMock()
+        entry.created_at = datetime.fromtimestamp(100.0, tz=timezone.utc)
+        entry.target.id = 999
+        entry.user = MagicMock(id=456)
+
+        async def audit_logs(**kwargs):
+            yield entry
+
+        guild.audit_logs = audit_logs
+        actor, matched = asyncio.run(security_antinuke_events._recent_audit_actor(
+            guild, discord.AuditLogAction.channel_delete, 123, 100.0
+        ))
+        self.assertIsNone(actor)
+        self.assertIsNone(matched)
+
 
 if __name__ == "__main__":
     unittest.main()

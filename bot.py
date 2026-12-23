@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import time
 
@@ -32,6 +33,7 @@ class CutieBot(commands.Bot):
         await role_react.setup(self)
         await ticket_apply.setup(self)
         await leveling.setup(self)
+        self.weekly_leaderboard_task = asyncio.create_task(leveling.weekly_leaderboard_scheduler(self))
         self.add_view(overview.OverviewView())
         # discord.py sync() bulk-overwrites the registered global command set
         # with the current local tree. CommandTree has no delete_command API.

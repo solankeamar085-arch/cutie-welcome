@@ -179,6 +179,20 @@ class LevelingTests(unittest.TestCase):
         self.assertIn("view=RewardRolePicker(self.guild_id, level)", source)
         self.assertNotIn('role_id = discord.ui.TextInput(label="Role ID', source)
 
+    def test_leaderboard_studio_upload_channel_and_weekly_schedule(self):
+        source = Path(leveling.__file__).read_text(encoding="utf-8")
+        self.assertIn("class LeaderboardBannerUploadModal", source)
+        self.assertIn('label="Upload Banner"', source)
+        self.assertIn("class LeaderboardChannelSelect", source)
+        self.assertIn("weekly_leaderboard_channel_id=channel.id", source)
+        self.assertIn("weekly_leaderboard_enabled=1", source)
+        self.assertIn("async def weekly_leaderboard_scheduler(bot)", source)
+        self.assertIn("ZoneInfo", source)
+        self.assertIn("Asia/Kolkata", source)
+        self.assertIn("now.weekday() == 6 and now.hour == 9", source)
+        self.assertIn("weekly_leaderboard_last_post", source)
+        self.assertIn("leveling.weekly_leaderboard_scheduler(self)", Path(__file__).parents[1].joinpath("bot.py").read_text(encoding="utf-8"))
+
     def test_ranked_card_has_direct_file_upload_not_url_field(self):
         source = Path(leveling.__file__).read_text(encoding="utf-8")
         self.assertIn("class RankedBannerUploadModal", source)

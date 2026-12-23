@@ -144,6 +144,11 @@ class SecuritySettingsTests(unittest.TestCase):
         self.assertEqual(security.UNBYPASSABLE_SECURITY_ROLE_NAME, "Cutie Unbypassable Security™")
         self.assertEqual(len(security.SECURITY_ROLE_NAMES), 3)
 
+    def test_case_history_view_starts_with_next_disabled_until_page_count_known(self):
+        view = security.ModerationCaseHistoryView(101, 55, page=0)
+        self.assertTrue(view.previous.disabled)
+        self.assertTrue(view.next.disabled)
+
     def test_panel_includes_auto_setup_control(self):
         view = security.SecurityPanel(101)
         labels = [item.label for item in view.children]

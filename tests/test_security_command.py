@@ -653,5 +653,33 @@ class ModerateCommandFailureTests(unittest.TestCase):
         asyncio.run(run())
 
 
+    def test_case_history_empty_page_keeps_current_state_and_sends_private_notice(self):
+        async def run():
+            from security import ModerationCaseHistoryView
+            interaction = MagicMock()
+            interaction.response.send_message = AsyncMock()
+            interaction.response.edit_message = AsyncMock()
+            view = ModerationCaseHistoryView(guild_id=123, user_id=55, page=2)
+            view.status_filter = "open"
+            previous_disabled = view.previous.disabled
+            next_disabled = view.next.disabled
+
+            with patch("security_moderation.list_cases", AsyncMock(return_value=[])) as list_cases:
+                await view.refresh_page(interaction, 3)
+
+            list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=30)
+            interaction.response.send_message.assert_awaited_once()
+            response = interaction.response.send_message.await_args
+            self.assertIn("no more moderation cases", response.args[0].lower())
+            self.assertTrue(response.kwargs["ephemeral"])
+            interaction.response.edit_message.assert_not_awaited()
+            self.assertEqual(view.page, 2)
+            self.assertEqual(view.status_filter, "open")
+            self.assertEqual(view.previous.disabled, previous_disabled)
+            self.assertEqual(view.next.disabled, next_disabled)
+
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

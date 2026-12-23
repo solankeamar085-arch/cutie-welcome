@@ -82,9 +82,9 @@ class LevelingTests(unittest.TestCase):
             "{user} | {username} | {display_name} | {server}", FakeMember(), 1, "Bronze", 100
         )
         self.assertIn("<@123>", rendered)
-        self.assertIn(r"user\\_\\*\\_name", rendered)
-        self.assertIn(r"display\\_\\*\\_name", rendered)
-        self.assertIn(r"Server\\_\\*\\_Name", rendered)
+        self.assertIn(r"user\_\*\_name", rendered)
+        self.assertIn(r"display\_\*\_name", rendered)
+        self.assertIn(r"Server\_\*\_Name", rendered)
 
     def test_xp_can_be_awarded_after_cooldown_expires(self):
         async def run():

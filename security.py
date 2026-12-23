@@ -61,14 +61,13 @@ async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextC
     """Create or safely reuse the dedicated security category/log channel."""
     settings = await get_security_settings(guild.id)
     saved_channel_id = settings.get("log_channel_id")
-    if saved_channel_id:
-        existing = guild.get_channel(int(saved_channel_id))
-        if isinstance(existing, discord.TextChannel):
-            return existing, False
-
-    # Recover by name if the saved channel was removed/recreated outside the bot.
-    existing = discord.utils.get(guild.text_channels, name=LOG_CHANNEL_NAME)
-    category = discord.utils.get(guild.categories, name=LOG_CATEGORY_NAME)
+    existing = guild.get_channel(int(saved_channel_id)) if saved_channel_id else None
+    if not isinstance(existing, discord.TextChannel):
+        # Recover by name if the saved channel was removed/recreated outside the bot.
+        existing = discord.utils.get(guild.text_channels, name=LOG_CHANNEL_NAME)
+    category = existing.category if existing and existing.category else discord.utils.get(
+        guild.categories, name=LOG_CATEGORY_NAME
+    )
     me = guild.me
     if me is None:
         raise RuntimeError("CUTIE bot member is not available in this server yet.")

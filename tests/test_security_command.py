@@ -771,5 +771,40 @@ class ModerateCommandFailureTests(unittest.TestCase):
         asyncio.run(run())
 
 
+    def test_case_history_open_filter_success_resets_page_and_updates_panel_controls(self):
+        async def run():
+            from security import ModerationCaseHistoryView
+            interaction = MagicMock()
+            interaction.response.send_message = AsyncMock()
+            interaction.response.edit_message = AsyncMock()
+            cases = [{
+                "case_id": 31, "target_id": 77, "moderator_id": 55,
+                "case_type": "warn", "status": "open", "reason": "Filtered open record",
+            }]
+            view = ModerationCaseHistoryView(guild_id=123, user_id=55, page=3)
+            view.status_filter = None
+            view.previous.disabled = False
+            view.next.disabled = False
+            button = MagicMock()
+            button.label = "Open Cases Only"
+
+            with patch("security_moderation.list_cases", AsyncMock(return_value=cases)) as list_cases:
+                await view.open_only.callback(view, interaction, button)
+
+            list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=0)
+            interaction.response.edit_message.assert_awaited_once()
+            interaction.response.send_message.assert_not_awaited()
+            self.assertEqual(view.status_filter, "open")
+            self.assertEqual(view.page, 0)
+            self.assertTrue(view.previous.disabled)
+            self.assertTrue(view.next.disabled)
+            self.assertEqual(button.label, "Show All Cases")
+            edit = interaction.response.edit_message.await_args.kwargs
+            self.assertIn("Filtered open record", edit["embed"].fields[0].value)
+            self.assertIs(edit["view"], view)
+
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

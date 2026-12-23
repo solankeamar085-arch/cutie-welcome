@@ -72,8 +72,8 @@ def home_embed(guild, settings):
 
 
 def section_embed(guild, settings, section):
-    colors={"welcome":0xF4A7C7,"goodbye":0xB9A7F4,"banner":0xA7D8F4}
-    titles={"welcome":"🌷 Welcome Setup","goodbye":"👋 Goodbye Studio","banner":"🖼️ Banner Studio"}
+    colors={"welcome":0xF4A7C7,"goodbye":0xB9A7F4,"banner":0xA7D8F4,"auto_member":0xBFE8D0,"auto_bot":0xB8E3F5}
+    titles={"welcome":"🌷 Welcome Setup","goodbye":"👋 Goodbye Studio","banner":"🖼️ Banner Studio","auto_member":"👥 Member Roles Studio","auto_bot":"🤖 Bot Role Studio"}
     e=discord.Embed(title=f"🎀 CUTIE • {titles[section]}",
         description="A cozy little setup space for your server 🌸\nChanges save automatically, so just pick a setting and make CUTIE yours! 💗",
         color=discord.Color(colors[section]))
@@ -88,7 +88,7 @@ def section_embed(guild, settings, section):
         e.add_field(name="💌 Goodbye message",value=f"**{discord.utils.escape_markdown(settings.get('goodbye_title') or 'A member said goodbye')}**\n{discord.utils.escape_markdown((settings.get('goodbye_message') or '')[:250])}",inline=False)
         e.add_field(name="🎨 Card color",value=f"Current: `#{settings.get('goodbye_color',settings.get('color',0xF4A7C7)):06X}`\nUse `/hex set` to open the private cute color palette 💗",inline=False)
         e.add_field(name="🏷️ Goodbye tags",value="`{user}` `{mention}` `{username}` `{display_name}` `{member}` `{member_id}`\n`{server}` `{server_name}` `{count}` `{member_count}`\n`{joined_at}` `{created_at}` `{account_created}` `{server_created}`",inline=False)
-    else:
+    elif section=="banner":
         e.add_field(name="🖼️ Card image",value="🩷 Custom banner uploaded" if settings.get("image_path") else "🤍 No banner yet — member avatar is shown",inline=False)
         e.add_field(name="📤 Upload",value="Tap **Upload banner** and choose an image directly from your phone or files (PNG, JPG, JPEG, WEBP or GIF; max 8 MB). It saves automatically 💗",inline=False)
         e.add_field(name="🧹 Remove",value="Tap **Remove banner** to return to the avatar-only card.",inline=False)

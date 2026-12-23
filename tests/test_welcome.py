@@ -7,8 +7,9 @@ from welcome import format_message
 
 class WelcomeMentionTests(unittest.TestCase):
     def test_user_tags_render_display_name_in_embed_text(self):
-        guild = SimpleNamespace(name="Test Server", member_count=2)
+        guild = SimpleNamespace(name="Test Server", member_count=2, id=987654321)
         member = SimpleNamespace(
+            id=123456789,
             mention="<@123456789>",
             display_name="Mira",
             name="mira_user",

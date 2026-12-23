@@ -137,3 +137,37 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_case_view_escapes_untrusted_fields_and_disables_mentions(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.user.id = 55
+            interaction.response.send_message = AsyncMock()
+            case = {
+                "case_id": 7, "target_id": 77, "moderator_id": 55,
+                "case_type": "ban ** @everyone",
+                "status": "resolved **",
+                "created_at": "today **",
+                "reason": "Reason <@123> **bold** @everyone",
+                "resolution_note": "Note <@456> **format**",
+                "resolved_by": 55, "resolved_at": "later **",
+            }
+
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+                 patch("security_moderation.get_case", AsyncMock(return_value=case)):
+                await security.case_view(interaction, 7)
+
+            interaction.response.send_message.assert_awaited_once()
+            response = interaction.response.send_message.await_args
+            self.assertTrue(response.kwargs["ephemeral"])
+            self.assertEqual(response.kwargs["allowed_mentions"], __import__("discord").AllowedMentions.none())
+            embed = response.kwargs["embed"]
+            self.assertIn("Reason", embed.description)
+            self.assertIn("<@123>", embed.description)
+            self.assertNotIn("**bold**", embed.description)
+            field_values = " ".join(field.value for field in embed.fields)
+            self.assertIn("<@456>", field_values)
+            self.assertNotIn("**format**", field_values)
+        asyncio.run(run())

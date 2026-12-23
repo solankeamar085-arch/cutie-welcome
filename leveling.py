@@ -345,9 +345,7 @@ Level-up channel: {i.guild.get_channel(cfg['level_channel_id']).mention if cfg['
     @discord.ui.button(label="Ranked Studio", emoji="🏆", style=discord.ButtonStyle.primary, row=2)
     async def ranked(self, i, b):
         cfg = await get_config(self.guild_id)
-        await i.response.send_message(embed=panel_embed("Ranked Studio", "Ranks are calculated from level automatically:
-🌼 Bronze 1 • 🕊️ Silver 5 • 🦋 Gold 10 • 🦚 Platinum 20 • 🦅 Diamond 30 • 🐺 Master 40 • 🦁 Grandmaster 50
-Nature-themed emblems upgrade with your rank. Customize the card banner, title, description and footer below."), view=RankedStudio(self.guild_id), ephemeral=True)
+        await i.response.send_message(embed=panel_embed("Ranked Studio", "Ranks are calculated from level automatically:\n🌼 Bronze 1 • 🕊️ Silver 5 • 🦋 Gold 10 • 🦚 Platinum 20 • 🦅 Diamond 30 • 🐺 Master 40 • 🦁 Grandmaster 50\nNature-themed emblems upgrade with your rank. Customize the card banner, title, description and footer below."), view=RankedStudio(self.guild_id), ephemeral=True)
     @discord.ui.button(label="Home", emoji="🏠", style=discord.ButtonStyle.secondary, row=4)
     async def home(self, i, b):
         await i.response.edit_message(embed=level_home_embed(await get_config(self.guild_id)), view=LevelHome(self.guild_id))
@@ -517,12 +515,7 @@ async def leaderboard_embed(guild, cfg):
         lines.append(f"**{n}.** {name} — {rank_emblem(rank_for_level(lvl))} **{rank_for_level(lvl)}** · Level **{lvl}** · {int(row[1]):,} XP")
     embed = discord.Embed(title=cfg.get("leaderboard_title") or "🏆 Level Leaderboard",
                           description=(cfg.get("leaderboard_description") or "Top members by total XP") +
-                          ("
-
-" + "
-".join(lines) if lines else "
-
-No level data yet."),
+                          ("\n\n" + "\n".join(lines) if lines else "\n\nNo level data yet."),
                           color=ACCENT)
     if cfg.get("leaderboard_banner_url"):
         embed.set_image(url=cfg["leaderboard_banner_url"])

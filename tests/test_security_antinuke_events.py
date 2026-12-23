@@ -16,6 +16,34 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
         self.assertFalse({"kick", "tempban", "ban", "strip_roles"} &
                          security_antinuke_events.AUTO_ACTIONS)
 
+    def test_ordinary_role_addition_is_not_dangerous(self):
+        class Role:
+            def __init__(self, role_id, **permissions):
+                self.id = role_id
+                self.permissions = type("Permissions", (), permissions)()
+
+        class Member:
+            def __init__(self, roles):
+                self.roles = roles
+
+        before = Member([Role(1)])
+        after = Member([Role(1), Role(2, send_messages=True, view_channel=True)])
+        self.assertFalse(security_antinuke_events.has_dangerous_added_role(before, after))
+
+    def test_new_role_with_moderation_power_is_dangerous(self):
+        class Role:
+            def __init__(self, role_id, **permissions):
+                self.id = role_id
+                self.permissions = type("Permissions", (), permissions)()
+
+        class Member:
+            def __init__(self, roles):
+                self.roles = roles
+
+        before = Member([Role(1)])
+        after = Member([Role(1), Role(2, ban_members=True)])
+        self.assertTrue(security_antinuke_events.has_dangerous_added_role(before, after))
+
     def test_auto_actions_are_conservative(self):
         self.assertEqual(security_antinuke_events.AUTO_ACTIONS,
                          {"alert", "warn", "timeout", "quarantine"})

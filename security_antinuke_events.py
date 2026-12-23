@@ -71,6 +71,10 @@ async def _recent_audit_actor(guild: discord.Guild, action: discord.AuditLogActi
             return entry.user, entry
     except (discord.Forbidden, discord.HTTPException):
         log.warning("Cannot read guild audit log for AntiNuke in guild %s", guild.id)
+    except Exception:
+        # Unexpected API/model errors must not crash the listener or allow
+        # an unverified actor to be counted/punished.
+        log.exception("Unexpected audit lookup failure for AntiNuke in guild %s", guild.id)
     return None, None
 
 

@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import discord
 import security
+import security_staff
 
 
 class SecuritySettingsTests(unittest.TestCase):
@@ -15,13 +16,16 @@ class SecuritySettingsTests(unittest.TestCase):
         self.data_dir = Path(self.temp_dir.name) / "data"
         self.db_patch = patch.object(security, "DB_PATH", self.db_path)
         self.data_patch = patch.object(security, "DATA_DIR", self.data_dir)
+        self.staff_db_patch = patch.object(security_staff, "DB_PATH", self.db_path)
         self.db_patch.start()
         self.data_patch.start()
+        self.staff_db_patch.start()
         asyncio.run(security.init_db())
 
     def tearDown(self):
         self.db_patch.stop()
         self.data_patch.stop()
+        self.staff_db_patch.stop()
         self.temp_dir.cleanup()
 
     def test_default_settings_are_safe_and_empty(self):

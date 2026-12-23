@@ -44,7 +44,11 @@ def validate_config(rule: str, config: dict) -> dict:
         values = v[key]
         if not isinstance(values, list) or len(values) > 200 or any(not isinstance(x, str) or not x.strip() or len(x) > 100 for x in values):
             raise ValueError(f"{key} must be a list of up to 200 short strings.")
-        v[key] = list(dict.fromkeys(x.strip().lower() for x in values))
+        normalized = list(dict.fromkeys(x.strip().lower() for x in values))
+        # Keep persisted values within the Discord modal input capacity so settings can always be reopened.
+        if len(",".join(normalized)) > 1000:
+            raise ValueError(f"{key} must fit within the 1,000-character settings field.")
+        v[key] = normalized
     return v
 
 

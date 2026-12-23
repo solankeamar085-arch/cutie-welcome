@@ -274,6 +274,26 @@ class ModerationCaseTests(unittest.TestCase):
             self.assertEqual(case["reason"], "Timeout regression")
         asyncio.run(run())
 
+    def test_kick_and_ban_api_failures_do_not_create_cases(self):
+        async def run():
+            for action, permission in (("kick", "kick_members"), ("ban", "ban_members")):
+                guild = SimpleNamespace(id=100 if action == "kick" else 101, owner_id=1)
+                guild.me = SimpleNamespace(id=9, top_role=20,
+                    guild_permissions=SimpleNamespace(kick_members=True, ban_members=True))
+                target = SimpleNamespace(id=29, guild=guild, top_role=10)
+                moderator = SimpleNamespace(id=51, guild=guild, top_role=15)
+                async def failed(reason=None, **kwargs):
+                    raise RuntimeError(f"simulated {action} API failure")
+                if action == "kick":
+                    target.kick = failed
+                else:
+                    target.ban = failed
+                with self.assertRaisesRegex(RuntimeError, f"{action} API failure"):
+                    await moderation.execute_member_action(
+                        guild, target, moderator, action, f"{action} API failure")
+                self.assertEqual(await moderation.list_cases(guild.id), [])
+        asyncio.run(run())
+
     def test_timeout_case_save_failure_reports_action_was_applied(self):
         async def run():
             guild = SimpleNamespace(id=97, owner_id=1)

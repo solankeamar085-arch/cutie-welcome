@@ -681,6 +681,37 @@ class ModerateCommandFailureTests(unittest.TestCase):
         asyncio.run(run())
 
 
+    def test_case_history_open_filter_database_error_restores_current_state_and_button(self):
+        async def run():
+            from security import ModerationCaseHistoryView
+            interaction = MagicMock()
+            interaction.response.send_message = AsyncMock()
+            interaction.response.edit_message = AsyncMock()
+            view = ModerationCaseHistoryView(guild_id=123, user_id=55, page=2)
+            view.status_filter = None
+            button = MagicMock()
+            button.label = "Open Cases Only"
+            previous_disabled = view.previous.disabled
+            next_disabled = view.next.disabled
+
+            with patch("security_moderation.list_cases", AsyncMock(side_effect=RuntimeError("db unavailable"))) as list_cases:
+                await view.open_only.callback(view, interaction, button)
+
+            list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=0)
+            interaction.response.send_message.assert_awaited_once()
+            response = interaction.response.send_message.await_args
+            self.assertIn("couldn't load case history", response.args[0].lower())
+            self.assertTrue(response.kwargs["ephemeral"])
+            interaction.response.edit_message.assert_not_awaited()
+            self.assertIsNone(view.status_filter)
+            self.assertEqual(view.page, 2)
+            self.assertEqual(button.label, "Open Cases Only")
+            self.assertEqual(view.previous.disabled, previous_disabled)
+            self.assertEqual(view.next.disabled, next_disabled)
+
+        asyncio.run(run())
+
+
     def test_case_history_staff_permission_denial_blocks_before_page_database_query(self):
         async def run():
             from security import ModerationCaseHistoryView

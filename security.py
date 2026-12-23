@@ -54,7 +54,7 @@ async def init_db():
                 await db.execute(f"ALTER TABLE cutie_security_settings ADD COLUMN {name} {definition}")
         await db.commit()
     await init_staff_db()
-    await init_antinuke_db()\n    await init_whitelist_db()
+    await init_antinuke_db()\n    await init_whitelist_db()\n    from security_automod import init_automod_db\n    await init_automod_db()
 
 
 async def get_security_settings(guild_id: int) -> dict:
@@ -330,7 +330,14 @@ class SecurityPanel(discord.ui.View):
 
     @discord.ui.button(label="Automod", emoji="🧹", style=discord.ButtonStyle.secondary, row=1)
     async def automod(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_message("Automod rules and per-rule punishment controls are being added in this security feature branch. This button is reserved until its settings are fully functional 💗", ephemeral=True)
+        guild = interaction.guild
+        if guild is None:
+            return await interaction.response.send_message("Use this panel inside a server 💗", ephemeral=True)
+        from security_automod_ui import AutomodConfigPanel
+        await interaction.response.send_message(
+            content="Choose a rule to configure its enabled state, threshold, time window, timeout and punishment actions. Settings are saved with an audit entry; message enforcement is not active yet. 💗",
+            view=AutomodConfigPanel(guild.id, interaction.user.id), ephemeral=True,
+        )
 
     @discord.ui.button(label="Moderation", emoji="🔨", style=discord.ButtonStyle.secondary, row=2)
     async def moderation(self, interaction: discord.Interaction, button: discord.ui.Button):

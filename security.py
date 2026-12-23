@@ -252,7 +252,8 @@ class SecurityPanel(discord.ui.View):
             description = (
                 f"Private security logs: {channel.mention}\n\n"
                 "**Created / Reused Roles**\n" + "\n".join(role_mentions) + "\n\n"
-                "All three roles start with **no Discord server-wide permissions** (no Administrator). "
+                "Newly created roles start with **no Discord server-wide permissions** (no Administrator). "
+                "Existing same-name roles are reused without changing their permissions; review them manually before assigning to staff. "
                 "CUTIE staff privileges will be handled through its permission manager, not by giving roles dangerous global powers.\n"
                 "Members are blocked from viewing the logs; CUTIE and the server owner have access. "
                 "Discord administrators may still bypass channel visibility as Discord's native behavior.\n"

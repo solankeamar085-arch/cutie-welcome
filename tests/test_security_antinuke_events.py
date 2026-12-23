@@ -537,6 +537,25 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
         self.assertIsNone(actor)
         self.assertIsNone(matched)
 
+    def test_unexpected_audit_lookup_error_fails_closed(self):
+        import asyncio
+        from unittest.mock import MagicMock
+
+        guild = MagicMock()
+
+        async def audit_logs(**kwargs):
+            raise RuntimeError("unexpected audit iterator failure")
+            yield  # make this an async generator
+
+        guild.audit_logs = audit_logs
+        actor, matched = asyncio.run(
+            security_antinuke_events._recent_audit_actor(
+                guild, discord.AuditLogAction.channel_delete, 123, 100.0
+            )
+        )
+        self.assertIsNone(actor)
+        self.assertIsNone(matched)
+
     def test_audit_log_permission_or_http_failure_fails_closed(self):
         import asyncio
         from unittest.mock import MagicMock

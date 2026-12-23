@@ -5,7 +5,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from config import DB_PATH, DATA_DIR
-from security_staff import StaffPermissionManager, init_staff_db\nfrom security_antinuke import init_antinuke_db
+from security_staff import StaffPermissionManager, init_staff_db\nfrom security_antinuke import init_antinuke_db, AntiNukeConfigView
 
 log = logging.getLogger("cutie.security")
 LOG_CATEGORY_NAME = "CUTIE SECURITY"

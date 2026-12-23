@@ -352,5 +352,24 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
         self.assertIsNone(matched)
 
 
+    def test_webhook_gateway_update_does_not_count_ambiguous_create(self):
+        import asyncio
+        from unittest.mock import AsyncMock, patch, MagicMock
+
+        channel = MagicMock()
+        channel.guild.id = 1
+        config = {"enabled": True}
+
+        async def scenario():
+            with patch.object(security_antinuke_events, "get_rule_config", AsyncMock(return_value=config)), \
+                 patch.object(security_antinuke_events, "_send_alert", AsyncMock()) as alert, \
+                 patch.object(security_antinuke_events, "handle_detected_event", AsyncMock()) as handle:
+                await security_antinuke_events.on_webhooks_update(channel)
+                alert.assert_awaited_once()
+                handle.assert_not_awaited()
+
+        asyncio.run(scenario())
+
+
 if __name__ == "__main__":
     unittest.main()

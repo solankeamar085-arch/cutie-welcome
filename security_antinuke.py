@@ -54,6 +54,9 @@ def validate_rule_config(rule_key: str, config: dict) -> dict:
         raise ValueError("Unknown AntiNuke rule.")
     if not isinstance(config, dict):
         raise ValueError("Rule configuration must be an object.")
+    unknown_keys = set(config) - set(DEFAULTS)
+    if unknown_keys:
+        raise ValueError("Unknown AntiNuke config keys: " + ", ".join(sorted(unknown_keys)))
     merged = {**DEFAULTS, **config}
     if not isinstance(merged["enabled"], bool):
         raise ValueError("enabled must be true or false.")

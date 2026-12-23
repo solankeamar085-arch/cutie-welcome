@@ -115,7 +115,11 @@ def detect_rule(rule, message, text, cfg, now, key):
         recent = [body for stamp, body in _windows[key] if now - stamp <= cfg["window_seconds"]]
         return len(recent) >= cfg["threshold"] and len(set(recent)) <= max(1, len(recent) // 3)
     if rule == "mentions":
-        return len(message.mentions) + len(message.role_mentions) >= cfg["max_mentions"]
+        # @everyone and @here are represented separately from member/role mentions.
+        # Count either broadcast token as one mention so the configured filter sees it.
+        mention_count = len(message.mentions) + len(message.role_mentions)
+        mention_count += int(bool(getattr(message, "mention_everyone", False)))
+        return mention_count >= cfg["max_mentions"]
     if rule == "links":
         urls = URL_RE.findall(text)
         if not urls:

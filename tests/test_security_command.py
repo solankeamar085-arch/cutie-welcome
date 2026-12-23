@@ -362,6 +362,23 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_case_resolve_permission_denial_stops_before_database_write_and_reply(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.user.id = 55
+            interaction.response.send_message = AsyncMock()
+
+            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as permission, \\
+                 patch("security_moderation.resolve_case", AsyncMock()) as resolve_case:
+                await security.case_resolve(interaction, 7, "Resolution note")
+
+            permission.assert_awaited_once()
+            resolve_case.assert_not_awaited()
+            interaction.response.send_message.assert_not_awaited()
+
+        asyncio.run(run())
+
 
 if __name__ == "__main__":
     unittest.main()

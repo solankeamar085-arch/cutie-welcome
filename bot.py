@@ -11,6 +11,7 @@ from panel import HomePanel, home_embed, ColorStudioPanel
 import role_react
 import ticket_apply
 import leveling
+import overview
 
 from welcome import build_welcome, format_message
 
@@ -186,7 +187,8 @@ async def cute_ping(interaction: discord.Interaction):
     embed.set_field_at(2, name="⏳ Uptime", value=f"🕰️ **{uptime}**", inline=True)
     await interaction.edit_original_response(embed=embed)
 
-bot.tree.add_command(cute_group)\nbot.tree.add_command(app_commands.Command(name=\"overview\", description=\"View CUTIE's live server module overview\", callback=overview.overview_command))
+bot.tree.add_command(cute_group)
+bot.tree.add_command(app_commands.Command(name="overview", description="View CUTIE live server module overview", callback=overview.overview_command))
 
 hex_group = app_commands.Group(name="hex", description="CUTIE welcome and goodbye card color controls")
 

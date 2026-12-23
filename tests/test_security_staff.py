@@ -82,6 +82,20 @@ class StaffAssignmentTests(unittest.TestCase):
         self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
             1, 55, 1, {22}, "moderation.timeout")))
 
+    def test_member_only_assignment_with_no_roles_resolves(self):
+        asyncio.run(security_staff.save_staff_assignment(1, "member", 55, "medium", 9))
+        self.assertTrue(asyncio.run(security_staff.staff_permission_allowed(
+            1, 55, 1, set(), "moderation.timeout")))
+        self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
+            1, 55, 1, set(), "moderation.ban")))
+
+    def test_override_json_wrong_shape_fails_closed(self):
+        asyncio.run(security_staff.save_staff_assignment(1, "role", 22, "high", 9))
+        with __import__("sqlite3").connect(self.path) as db:
+            db.execute("UPDATE cutie_security_staff_access SET custom_allow_json='{}' WHERE target_id=22")
+        self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
+            1, 55, 1, {22}, "moderation.timeout")))
+
     def test_owner_guard_only_allows_known_permissions(self):
         self.assertTrue(asyncio.run(security_staff.staff_permission_allowed(
             1, 1, 1, set(), "security.manage_staff")))

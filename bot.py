@@ -137,6 +137,39 @@ async def setup_panel(interaction: discord.Interaction):
 
 @bot.tree.error
 async def on_app_command_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
+    if isinstance(error, app_commands.CommandSignatureMismatch):
+        command = interaction.command
+        command_path = getattr(command, "qualified_name", "unknown")
+        log.error(
+            "CommandSignatureMismatch: path=%s discord_command_id=%s guild=%s options=%s",
+            command_path, interaction.data.get("id"), interaction.guild_id,
+            list(interaction.data.get("options", [])),
+        )
+        try:
+            if interaction.guild_id:
+                if not interaction.response.is_done():
+                    await interaction.response.defer(ephemeral=True, thinking=True)
+                bot.tree.clear_commands(guild=interaction.guild)
+                bot.tree.copy_global_to(guild=interaction.guild)
+                refreshed = await bot.tree.sync(guild=interaction.guild)
+                log.warning("Mismatch recovery synced guild commands: %s", [c.qualified_name for c in refreshed])
+                await interaction.followup.send(
+                    "Discord command definitions were refreshed. Please run this command again. If it still fails, send the host log to the bot developer.",
+                    ephemeral=True,
+                )
+            else:
+                message = "This command's Discord definition is out of date. Please try again in a server."
+                if interaction.response.is_done():
+                    await interaction.followup.send(message, ephemeral=True)
+                else:
+                    await interaction.response.send_message(message, ephemeral=True)
+        except Exception:
+            log.exception("Automatic command signature mismatch recovery failed")
+            try:
+                await interaction.followup.send("Command refresh failed. Please restart CUTIE and check the host logs.", ephemeral=True)
+            except discord.HTTPException:
+                pass
+        return
     if isinstance(error, app_commands.MissingPermissions):
         message = "You need the Manage Server permission to configure CUTIE."
     elif isinstance(error, app_commands.NoPrivateMessage):

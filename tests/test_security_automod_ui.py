@@ -61,13 +61,13 @@ class AutomodPanelAccessTests(unittest.IsolatedAsyncioTestCase):
         interaction.response.send_message.assert_awaited_once()
         self.assertIn("another server", interaction.response.send_message.await_args.args[0])
 
-    async def test_modal_submit_rejects_revoked_manage_server(self):
+    async def test_modal_submit_rejects_missing_staff_profile_permission(self):
         panel = AutomodConfigPanel(guild_id=123, user_id=456)
         modal = self.make_modal(panel)
         interaction = self.make_modal_interaction(manage_guild=False)
         await modal.on_submit(interaction)
         interaction.response.send_message.assert_awaited_once()
-        self.assertIn("Manage Server permission", interaction.response.send_message.await_args.args[0])
+        self.assertIn("staff profile", interaction.response.send_message.await_args.args[0])
 
     async def test_modal_submit_rechecks_staff_profile_permission(self):
         panel = AutomodConfigPanel(guild_id=123, user_id=456)

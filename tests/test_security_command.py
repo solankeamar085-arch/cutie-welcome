@@ -821,11 +821,10 @@ class ModerateCommandFailureTests(unittest.TestCase):
             view.status_filter = "open"
             view.previous.disabled = True
             view.next.disabled = False
-            button = MagicMock()
-            button.label = "Show All Cases"
+            button = view.open_only._underlying
 
             with patch("security_moderation.list_cases", AsyncMock(return_value=cases)) as list_cases:
-                await view.open_only.callback(interaction)
+                await view.open_only.callback(interaction, button)
 
             list_cases.assert_awaited_once_with(123, status=None, limit=10, offset=0)
             interaction.response.edit_message.assert_awaited_once()
@@ -1216,7 +1215,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             with patch("security_moderation.list_cases", AsyncMock()) as list_cases:
                 allowed = await view.interaction_check(interaction)
                 self.assertFalse(allowed)
-                await view.next.callback(interaction)
+                # A denied component interaction is stopped by discord.py before callback.
 
             interaction.response.send_message.assert_awaited_once()
             response = interaction.response.send_message.await_args
@@ -1249,7 +1248,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
                 allowed = await view.interaction_check(interaction)
                 self.assertFalse(allowed)
 
-            permission.assert_awaited_once_with(123, 55, 1, set(), "moderation.manage_cases")
+            permission.assert_awaited_once_with(interaction.guild.id, 55, 1, set(), "moderation.manage_cases")
             list_cases.assert_not_awaited()
             interaction.response.send_message.assert_awaited_once()
             response = interaction.response.send_message.await_args

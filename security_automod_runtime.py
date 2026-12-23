@@ -21,7 +21,7 @@ def _record_message(key, now, text):
     if key not in _windows and len(_windows) >= MAX_TRACKED_KEYS:
         for stale_key in list(_windows)[:max(1, len(_windows) - MAX_TRACKED_KEYS + 1)]:
             _windows.pop(stale_key, None)
-    _record_message(key, now, text)
+    _windows[key].append((now, text.casefold()))
 INVITE_RE = re.compile(r"(?:discord\.gg/|discord(?:app)?\.com/invite/)", re.I)
 URL_RE = re.compile(r"https?://[^\s<>]+", re.I)
 

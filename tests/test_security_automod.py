@@ -30,6 +30,10 @@ class AutomodConfigValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             validate_config("bad_words", {**DEFAULT, "words": ["x"] * 201})
 
+    def test_word_list_total_length_fits_discord_ui_field(self):
+        with self.assertRaises(ValueError):
+            validate_config("bad_words", {**DEFAULT, "words": ["x" * 100] * 11})
+
     def test_unknown_rule_rejected(self):
         with self.assertRaises(ValueError):
             validate_config("made_up", DEFAULT)

@@ -339,7 +339,7 @@ class SecurityPanel(discord.ui.View):
             return await interaction.response.send_message("Use this panel inside a server 💗", ephemeral=True)
         from security_automod_ui import AutomodConfigPanel
         await interaction.response.send_message(
-            content="Choose a rule to configure its enabled state, threshold, time window, timeout and punishment actions. Settings are saved with an audit entry; message enforcement is not active yet. 💗",
+            content="Choose a rule to configure its enabled state, threshold, time window, timeout and punishment actions. Settings are saved with an audit entry. Enabled message rules are enforced by CUTIE Automod; alert, delete-message and timeout actions depend on bot permissions and role hierarchy. Unsupported actions remain log-only. 💗",
             view=AutomodConfigPanel(guild.id, interaction.user.id), ephemeral=True,
         )
 

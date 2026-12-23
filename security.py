@@ -402,8 +402,9 @@ class SecurityPanel(discord.ui.View):
                 description=(
                     "Choose a rule, threshold, time window and punishment actions. "
                     "Each rule has its own ON/OFF state and settings. Alerts are always included; save is audit-logged.\n\n"
-                    "**Note:** this panel saves the configuration; automatic Discord audit-event "
-                    "enforcement and punishment execution are not yet wired."
+                    "**Live detection:** CUTIE listens for supported Discord audit/gateway events and applies configured thresholds. "
+                    "Alerts and eligible timeouts may run automatically; kick/ban/role-strip/quarantine remain manual review only. "
+                    "Audit-log access and bot role permissions are required, and uncertain actor attribution fails closed."
                 ),
                 color=discord.Color(0xECA9D2),
             ),

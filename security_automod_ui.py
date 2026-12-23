@@ -15,7 +15,11 @@ class AutomodConfigModal(discord.ui.Modal):
         self.window = discord.ui.TextInput(label="Window seconds (2–3600)", default=str(config["window_seconds"]), max_length=4)
         self.timeout = discord.ui.TextInput(label="Timeout seconds (60–2419200)", default=str(config["timeout_seconds"]), max_length=7)
         self.actions = discord.ui.TextInput(label="Actions, comma-separated", default=",".join(config["punishments"]), max_length=100)
-        for item in (self.enabled, self.threshold, self.window, self.timeout, self.actions): self.add_item(item)
+        self.max_mentions = discord.ui.TextInput(label="Max mentions (1–50)", default=str(config["max_mentions"]), max_length=2)
+        self.max_caps = discord.ui.TextInput(label="Max caps percentage (1–100)", default=str(config["max_caps_percent"]), max_length=3)
+        self.words = discord.ui.TextInput(label="Blocked words/phrases (comma-separated)", default=",".join(config["words"]), max_length=1000, required=False)
+        self.allowed_domains = discord.ui.TextInput(label="Allowed link domains (comma-separated)", default=",".join(config["allowed_domains"]), max_length=1000, required=False)
+        for item in (self.enabled, self.threshold, self.window, self.timeout, self.actions, self.max_mentions, self.max_caps, self.words, self.allowed_domains): self.add_item(item)
 
     async def on_submit(self, interaction):
         # Re-check access when the modal is submitted: permissions may have
@@ -40,6 +44,9 @@ class AutomodConfigModal(discord.ui.Modal):
             cfg = {**self.config, "enabled": raw_enabled == "true",
                    "threshold": int(self.threshold.value), "window_seconds": int(self.window.value),
                    "timeout_seconds": int(self.timeout.value),
+                   "max_mentions": int(self.max_mentions.value), "max_caps_percent": int(self.max_caps.value),
+                   "words": [x.strip() for x in self.words.value.split(",") if x.strip()],
+                   "allowed_domains": [x.strip() for x in self.allowed_domains.value.split(",") if x.strip()],
                    "punishments": [x.strip() for x in self.actions.value.split(",") if x.strip()]}
             saved = await save_automod_config(interaction.guild_id, self.rule, cfg, interaction.user.id)
             await interaction.response.send_message(f"Saved {RULES[self.rule]} settings. Enabled: {saved['enabled']}. Config is stored; live message enforcement is a separate unfinished stage.", ephemeral=True)

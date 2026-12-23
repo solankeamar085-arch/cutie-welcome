@@ -197,6 +197,28 @@ async def record_event_and_check_threshold(guild_id: int, rule_key: str, actor_i
 
 class AntiNukeConfigView(discord.ui.View):
     """Owner/staff-permission guarded configuration UI for individual rules."""
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        # Revalidate authorization on every component interaction; access may be
+        # revoked after the panel was opened, and ephemeral UI is not a security boundary.
+        if interaction.guild_id != self.guild_id or interaction.guild is None:
+            await interaction.response.send_message(
+                "This AntiNuke panel belongs to another server 💗", ephemeral=True
+            )
+            return False
+        from security_staff import staff_permission_allowed
+        allowed = await staff_permission_allowed(
+            self.guild_id, interaction.user.id, interaction.guild.owner_id,
+            {role.id for role in getattr(interaction.user, "roles", [])},
+            "antinuke.configure",
+        )
+        if not allowed:
+            await interaction.response.send_message(
+                "Your CUTIE staff access no longer allows AntiNuke configuration 💗",
+                ephemeral=True,
+            )
+            return False
+        return True
+
     def __init__(self, guild_id: int, actor_id: int):
         super().__init__(timeout=300)
         self.guild_id = guild_id

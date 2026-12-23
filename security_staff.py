@@ -118,17 +118,32 @@ async def staff_permission_allowed(guild_id: int, member_id: int, guild_owner_id
     """
     if permission not in PERMISSIONS:
         return False
+    # Reject malformed IDs/role collections before building a parameterized query.
+    # bool is an int subclass in Python, so explicitly reject it as a Discord ID.
+    if any(not isinstance(value, int) or isinstance(value, bool) or value <= 0
+           for value in (guild_id, member_id, guild_owner_id)):
+        return False
+    if not isinstance(member_role_ids, (set, frozenset)):
+        return False
+    if any(not isinstance(role_id, int) or isinstance(role_id, bool) or role_id <= 0
+           for role_id in member_role_ids):
+        return False
     if member_id == guild_owner_id:
         return True
-    async with aiosqlite.connect(DB_PATH) as db:
-        db.row_factory = aiosqlite.Row
-        cur = await db.execute(
-            "SELECT target_type,target_id,profile,custom_allow_json,custom_deny_json "
-            "FROM cutie_security_staff_access WHERE guild_id=? AND "
-            "((target_type='member' AND target_id=?) OR (target_type='role' AND target_id IN (%s)))"
-            % (",".join("?" for _ in member_role_ids) or "NULL"),
-            (guild_id, member_id, *sorted(member_role_ids)))
-        rows = [dict(row) for row in await cur.fetchall()]
+    try:
+        async with aiosqlite.connect(DB_PATH) as db:
+            db.row_factory = aiosqlite.Row
+            cur = await db.execute(
+                "SELECT target_type,target_id,profile,custom_allow_json,custom_deny_json "
+                "FROM cutie_security_staff_access WHERE guild_id=? AND "
+                "((target_type='member' AND target_id=?) OR (target_type='role' AND target_id IN (%s)))"
+                % (",".join("?" for _ in member_role_ids) or "NULL"),
+                (guild_id, member_id, *sorted(member_role_ids)))
+            rows = [dict(row) for row in await cur.fetchall()]
+    except aiosqlite.Error:
+        # Permission lookup must fail closed when storage is unavailable/corrupt.
+        log.exception("Staff permission lookup failed; denying security action")
+        return False
     if not rows:
         return False
     # A direct member profile overrides the inherited role profile. Without a

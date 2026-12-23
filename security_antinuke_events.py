@@ -19,7 +19,8 @@ AUDIT_ACTIONS = {
     "dangerous_role": discord.AuditLogAction.member_role_update,
     "server_update": discord.AuditLogAction.guild_update,
 }
-AUTO_ACTIONS = {"alert", "warn", "timeout", "quarantine"}
+AUTO_ACTIONS = {"alert", "timeout", "quarantine"}
+MANUAL_REVIEW_ACTIONS = {"warn", "kick", "tempban", "ban", "strip_roles"}
 HIGH_IMPACT_MANUAL = {"kick", "tempban", "ban", "strip_roles"}
 
 
@@ -92,7 +93,7 @@ async def handle_detected_event(guild: discord.Guild, rule_key: str,
         return
     selected = set(config["punishments"])
     requested = selected & AUTO_ACTIONS
-    manual = selected & HIGH_IMPACT_MANUAL
+    manual = selected & (HIGH_IMPACT_MANUAL | MANUAL_REVIEW_ACTIONS)
     await _send_alert(
         guild, config,
         f"🚨 CUTIE AntiNuke alert\nRule: {RULES[rule_key]}\nActor: {actor.mention} (ID {actor.id})\n"
@@ -103,8 +104,7 @@ async def handle_detected_event(guild: discord.Guild, rule_key: str,
     )
     if "timeout" in requested and actor_member is not None:
         if not bot_member.guild_permissions.moderate_members:
-            await _send_alert(guild, config, "⚠️ CUTIE lacks Moderate Members; timeout skipped.")
-            return
+            await _send_alert(guild, config, "⚠️ CUTIE lacks Moderate Members; timeout skipped. Other configured safe actions will still be checked.")
         try:
             duration = min(max(config["timeout_seconds"], 60), 2419200)
             await actor_member.timeout(discord.utils.utcnow() + __import__("datetime").timedelta(seconds=duration),

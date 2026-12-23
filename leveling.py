@@ -10,6 +10,7 @@ import discord
 from discord import app_commands
 
 from config import DB_PATH
+from panel import send_success
 
 log = logging.getLogger("cutie.leveling")
 ACCENT = 0xECA9D2
@@ -69,7 +70,10 @@ async def init_db():
             leaderboard_title TEXT NOT NULL DEFAULT '🏆 Level Leaderboard',
             leaderboard_description TEXT NOT NULL DEFAULT 'Top members by total XP',
             leaderboard_footer TEXT NOT NULL DEFAULT 'CUTIE • Level & Ranked',
-            leaderboard_banner_url TEXT
+            leaderboard_banner_url TEXT,
+            weekly_leaderboard_channel_id INTEGER,
+            weekly_leaderboard_enabled INTEGER NOT NULL DEFAULT 0,
+            weekly_leaderboard_last_post TEXT
         )""")
         cur = await db.execute("PRAGMA table_info(cutie_level_config)")
         columns = {row[1] for row in await cur.fetchall()}
@@ -78,6 +82,9 @@ async def init_db():
             "leaderboard_description": "TEXT NOT NULL DEFAULT 'Top members by total XP'",
             "leaderboard_footer": "TEXT NOT NULL DEFAULT 'CUTIE • Level & Ranked'",
             "leaderboard_banner_url": "TEXT",
+            "weekly_leaderboard_channel_id": "INTEGER",
+            "weekly_leaderboard_enabled": "INTEGER NOT NULL DEFAULT 0",
+            "weekly_leaderboard_last_post": "TEXT",
         }
         for name, definition in migrations.items():
             if name not in columns:
@@ -111,7 +118,8 @@ async def get_config(guild_id):
 async def save_config(guild_id, **values):
     allowed = {"enabled", "xp_min", "xp_max", "cooldown", "level_channel_id", "level_message",
                "announce_enabled", "rank_title", "rank_message", "rank_footer", "rank_banner_url",
-               "leaderboard_title", "leaderboard_description", "leaderboard_footer", "leaderboard_banner_url"}
+               "leaderboard_title", "leaderboard_description", "leaderboard_footer", "leaderboard_banner_url",
+               "weekly_leaderboard_channel_id", "weekly_leaderboard_enabled", "weekly_leaderboard_last_post"}
     values = {k: v for k, v in values.items() if k in allowed}
     if not values:
         return
@@ -543,7 +551,7 @@ class LeaderboardChannelSelect(discord.ui.ChannelSelect):
     async def callback(self, i):
         channel = self.values[0]
         await save_config(self.guild_id, weekly_leaderboard_channel_id=channel.id, weekly_leaderboard_enabled=1)
-        await i.response.send_message(f'Weekly leaderboard channel set to {channel.mention}. Sunday auto-post is ON 🗓️', ephemeral=True)
+        await send_success(i, "Leaderboard Channel Saved", f"Weekly leaderboard channel: {channel.mention}\nSunday auto-post is ON 🗓️")
 
 
 class LeaderboardStudio(discord.ui.View):
@@ -581,7 +589,7 @@ class LeaderboardStudio(discord.ui.View):
             await channel.send(embed=await leaderboard_embed(i.guild, cfg), allowed_mentions=discord.AllowedMentions.none())
         except discord.Forbidden:
             return await i.response.send_message("I need View Channel, Send Messages and Embed Links permissions there 💗", ephemeral=True)
-        await i.response.send_message(f"Test leaderboard posted in {channel.mention} 🎀", ephemeral=True)
+        await send_success(i, "Leaderboard Test Posted", f"Test leaderboard successfully posted in {channel.mention} 🎀")
 
     @discord.ui.button(label="Weekly Auto-Post", emoji="🗓️", style=discord.ButtonStyle.primary, row=2)
     async def weekly_toggle(self, i, b):
@@ -590,7 +598,7 @@ class LeaderboardStudio(discord.ui.View):
             return await i.response.send_message("Choose a leaderboard channel first using the channel selector 💗", ephemeral=True)
         enabled = 0 if cfg.get("weekly_leaderboard_enabled") else 1
         await save_config(self.guild_id, weekly_leaderboard_enabled=enabled)
-        await i.response.send_message(f"Sunday leaderboard auto-post: **{'ON' if enabled else 'OFF'}** • Every Sunday at 9:00 AM India time 🇮🇳", ephemeral=True)
+        await send_success(i, "Weekly Leaderboard Updated", f"Sunday leaderboard auto-post: **{'ON' if enabled else 'OFF'}** • Every Sunday at 9:00 AM India time 🇮🇳")
 
     @discord.ui.button(label="Home", emoji="🏠", style=discord.ButtonStyle.secondary, row=4)
     async def home(self, i, b):

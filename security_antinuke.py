@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+from pathlib import Path
 
 import aiosqlite
 import discord
@@ -93,6 +94,9 @@ def validate_rule_config(rule_key: str, config: dict) -> dict:
 
 
 async def init_antinuke_db():
+    # Ensure the configured database parent exists when this module is initialized
+    # directly (e.g. tests or a feature-specific startup path).
+    Path(DB_PATH).expanduser().parent.mkdir(parents=True, exist_ok=True)
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("""
             CREATE TABLE IF NOT EXISTS cutie_antinuke_rules (

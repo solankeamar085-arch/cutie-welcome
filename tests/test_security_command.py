@@ -429,5 +429,34 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_moderate_action_permission_denial_stops_before_defer_or_execution(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.guild.owner_id = 1
+            interaction.user.id = 55
+            interaction.user.roles = []
+            interaction.response.send_message = AsyncMock()
+            interaction.response.defer = AsyncMock()
+            interaction.followup.send = AsyncMock()
+            target = MagicMock()
+
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=False)) as action_permission, \\
+                 patch("security_moderation.execute_member_action", AsyncMock()) as execute:
+                await security.moderate_member(interaction, target, "ban", "Test reason")
+
+            action_permission.assert_awaited_once_with(
+                123, 55, 1, set(), "moderation.ban"
+            )
+            execute.assert_not_awaited()
+            interaction.response.send_message.assert_awaited_once()
+            self.assertTrue(interaction.response.send_message.await_args.kwargs["ephemeral"])
+            interaction.response.defer.assert_not_awaited()
+            interaction.followup.send.assert_not_awaited()
+
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

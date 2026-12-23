@@ -261,6 +261,7 @@ class ModerationCaseHistoryView(discord.ui.View):
         self.user_id = user_id
         self.page = page
         self.previous.disabled = page == 0
+        self.status_filter = None
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.guild_id != self.guild_id or interaction.user.id != self.user_id:
@@ -273,17 +274,16 @@ class ModerationCaseHistoryView(discord.ui.View):
     async def refresh_page(self, interaction: discord.Interaction, page: int):
         from security_moderation import list_cases
         try:
-            cases = await list_cases(self.guild_id, limit=25)
+            cases = await list_cases(self.guild_id, status=self.status_filter, limit=10, offset=page * 10)
         except Exception:
             log.exception("Unable to page moderation history for guild %s", self.guild_id)
             return await interaction.response.send_message("Couldn't load case history. Check host/database logs; no records were changed. 💗", ephemeral=True)
-        start = page * 10
-        selected = cases[start:start + 10]
+        selected = cases
         if not selected:
             return await interaction.response.send_message("No more moderation cases on that page. 💗", ephemeral=True)
         self.page = page
         self.previous.disabled = page == 0
-        self.next.disabled = len(cases) <= start + 10
+        self.next.disabled = len(cases) < 10
         await interaction.response.edit_message(embed=moderation_cases_embed(selected, page), view=self)
 
     @discord.ui.button(label="Previous", emoji="⬅️", style=discord.ButtonStyle.secondary)
@@ -293,6 +293,13 @@ class ModerationCaseHistoryView(discord.ui.View):
     @discord.ui.button(label="Next", emoji="➡️", style=discord.ButtonStyle.secondary)
     async def next(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.refresh_page(interaction, self.page + 1)
+
+    @discord.ui.button(label="Open Cases Only", emoji="🔎", style=discord.ButtonStyle.primary, row=1)
+    async def open_only(self, interaction: discord.Interaction, button: discord.ui.Button):
+        self.status_filter = None if self.status_filter == "open" else "open"
+        self.page = 0
+        button.label = "Show All Cases" if self.status_filter == "open" else "Open Cases Only"
+        await self.refresh_page(interaction, 0)
 
 
 class SecurityPanel(discord.ui.View):

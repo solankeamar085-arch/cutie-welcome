@@ -95,6 +95,10 @@ async def get_staff_assignment(guild_id: int, target_type: str, target_id: int):
 
 
 async def remove_staff_assignment(guild_id: int, target_type: str, target_id: int, actor_id: int):
+    if target_type not in {"role", "member"}:
+        raise ValueError("Target must be a Discord role or member.")
+    if not all(isinstance(value, int) and value > 0 for value in (guild_id, target_id, actor_id)):
+        raise ValueError("Guild, target and actor IDs must be positive integers.")
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("DELETE FROM cutie_security_staff_access WHERE guild_id=? AND target_type=? AND target_id=?",
                          (guild_id, target_type, target_id))
@@ -142,9 +146,9 @@ async def staff_permission_allowed(guild_id: int, member_id: int, guild_owner_id
     allowed = permission_in_profile(profile, permission)
     all_denies = set()
     all_allows = set()
-    for row in rows:
-        all_denies.update(json.loads(row["custom_deny_json"] or "[]"))
-        all_allows.update(json.loads(row["custom_allow_json"] or "[]"))
+    for allow, deny in parsed_overrides:
+        all_denies.update(deny)
+        all_allows.update(allow)
     if permission in all_denies:
         return False
     if permission in all_allows:

@@ -40,14 +40,23 @@ class CutieBot(commands.Bot):
 
 bot = CutieBot(command_prefix="!", intents=intents)
 BOT_STARTED_AT = time.monotonic()
+# Run legacy guild-command cleanup once per process only. Later reconnects must
+# preserve guild-scoped command overrides installed by signature-mismatch recovery.
+GUILD_COMMAND_CLEANUP_DONE = False
 
 @bot.event
 async def on_ready():
     log.info("CUTIE is online as %s (ID: %s)", bot.user, bot.user.id if bot.user else "?")
+    global GUILD_COMMAND_CLEANUP_DONE
+    if GUILD_COMMAND_CLEANUP_DONE:
+        log.info("Skipping legacy guild-command cleanup on reconnect; preserving current guild overrides.")
+        return
     # Remove old guild-scoped command registrations left behind by earlier
     # versions that copied global commands into every server. Current commands
     # are registered globally in setup_hook; sync an empty guild tree to delete
-    # only this bot's stale guild-specific registrations.
+    # only this bot's stale guild-specific registrations. This cleanup is
+    # intentionally one-time: recurring cleanup would erase later recovery overrides.
+    GUILD_COMMAND_CLEANUP_DONE = True
     for guild in bot.guilds:
         try:
             bot.tree.clear_commands(guild=guild)

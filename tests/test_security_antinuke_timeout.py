@@ -83,6 +83,21 @@ class AntiNukeTimeoutSafetyTests(unittest.TestCase):
         self.assertGreater(until, discord.utils.utcnow())
         self.assertIn("channel_delete", reason)
 
+    def test_server_owner_is_never_timed_out(self):
+        guild, target, actor, config = make_scenario(actor_id=800, owner_id=800)
+        self.run_handler(guild, actor, config)
+        target.timeout.assert_not_awaited()
+
+    def test_missing_moderate_members_permission_skips_timeout(self):
+        guild, target, actor, config = make_scenario(moderate_members=False)
+        self.run_handler(guild, actor, config)
+        target.timeout.assert_not_awaited()
+
+    def test_target_role_above_bot_role_skips_timeout(self):
+        guild, target, actor, config = make_scenario(bot_top_role=10, actor_top_role=11)
+        self.run_handler(guild, actor, config)
+        target.timeout.assert_not_awaited()
+
 
 if __name__ == "__main__":
     unittest.main()

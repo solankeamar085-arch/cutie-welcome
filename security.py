@@ -473,6 +473,42 @@ async def case_resolve(interaction: discord.Interaction, case_id: int, note: str
     await interaction.response.send_message(f"Resolved case **#{case_id}** and wrote an audit record 💗", ephemeral=True)
 
 @app_commands.guild_only()
+@app_commands.command(name="case-view", description="View one CUTIE moderation case from this server")
+@app_commands.describe(case_id="Case number to inspect")
+async def case_view(interaction: discord.Interaction, case_id: int):
+    if not await _case_permission(interaction):
+        return
+    from security_moderation import get_case
+    try:
+        case = await get_case(interaction.guild.id, case_id)
+    except ValueError as exc:
+        return await interaction.response.send_message(str(exc), ephemeral=True)
+    if case is None:
+        return await interaction.response.send_message(
+            "Case not found in this server 💗", ephemeral=True)
+    # Case reasons and notes are user/staff supplied text; escape Markdown and
+    # disable mentions so viewing a record cannot ping anyone or inject formatting.
+    reason = discord.utils.escape_markdown(str(case["reason"])[:1000])
+    note = discord.utils.escape_markdown(str(case["resolution_note"])[:500])
+    embed = discord.Embed(
+        title=f"CUTIE Moderation Case #{case['case_id']}",
+        color=discord.Color(0xECA9D2),
+        description=f"**Reason**\n{reason}",
+    )
+    embed.add_field(name="Target ID", value=str(case["target_id"]), inline=True)
+    embed.add_field(name="Moderator ID", value=str(case["moderator_id"]), inline=True)
+    embed.add_field(name="Type", value=discord.utils.escape_markdown(str(case["case_type"])), inline=True)
+    embed.add_field(name="Status", value=discord.utils.escape_markdown(str(case["status"])), inline=True)
+    embed.add_field(name="Created", value=discord.utils.escape_markdown(str(case["created_at"])), inline=True)
+    if case["status"] == "resolved":
+        embed.add_field(name="Resolved by", value=str(case["resolved_by"] or "Unknown"), inline=True)
+        embed.add_field(name="Resolved at", value=discord.utils.escape_markdown(str(case["resolved_at"] or "Unknown")), inline=True)
+        embed.add_field(name="Resolution note", value=note or "—", inline=False)
+    await interaction.response.send_message(
+        embed=embed, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
+
+@app_commands.guild_only()
 @app_commands.command(name="moderate", description="Apply a checked CUTIE moderation action and create a case")
 @app_commands.describe(target="Member to moderate", action="Action to apply", reason="Reason", duration_seconds="Timeout length (seconds; timeout only)")
 @app_commands.choices(action=[
@@ -542,4 +578,5 @@ def register_command(bot: commands.Bot):
     bot.tree.add_command(case_add)
     bot.tree.add_command(case_list)
     bot.tree.add_command(case_resolve)
+    bot.tree.add_command(case_view)
     bot.tree.add_command(moderate_member)

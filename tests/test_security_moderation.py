@@ -60,6 +60,25 @@ class ModerationCaseTests(unittest.TestCase):
                     guild, target, moderator, "kick", "Test kick")
         asyncio.run(run())
 
+    def test_action_applied_but_case_save_failure_is_explicit(self):
+        async def run():
+            guild = SimpleNamespace(id=79, owner_id=1)
+            guild.me = SimpleNamespace(id=9, top_role=20, guild_permissions=SimpleNamespace(kick_members=True))
+            target = SimpleNamespace(id=22, guild=guild, top_role=10)
+            moderator = SimpleNamespace(id=33, guild=guild, top_role=15)
+            target.kicked = False
+            async def kick(reason=None):
+                target.kicked = True
+            target.kick = kick
+            async def failed_save(*args, **kwargs):
+                raise OSError("simulated SQLite write failure")
+            with patch.object(moderation, "create_case", side_effect=failed_save):
+                with self.assertRaises(moderation.ActionAppliedCaseLoggingError):
+                    await moderation.execute_member_action(
+                        guild, target, moderator, "kick", "Test persistence failure")
+            self.assertTrue(target.kicked, "Discord action should have happened before DB failure")
+        asyncio.run(run())
+
     def test_list_filters_and_limit(self):
         asyncio.run(moderation.create_case(1,2,3,"warn","a"))
         asyncio.run(moderation.create_case(1,5,3,"note","b"))

@@ -37,9 +37,25 @@ class WhitelistTargetModal(discord.ui.Modal):
         guild = interaction.guild
         if guild is None:
             return await interaction.response.send_message("Use this inside a server.", ephemeral=True)
-        target_type = "member" if guild.get_member(target_id) else "role" if guild.get_role(target_id) else None
+        if not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
+        allowed = await staff_permission_allowed(
+            guild.id, interaction.user.id, guild.owner_id,
+            {role.id for role in getattr(interaction.user, "roles", [])}, "whitelist.configure",
+        )
+        if not allowed:
+            return await interaction.response.send_message("Your CUTIE staff profile doesn't allow whitelist configuration.", ephemeral=True)
+        target_type = "role" if guild.get_role(target_id) else None
         if target_type is None:
-            return await interaction.response.send_message("That ID isn't a cached member or role in this server. Check the ID and try again.", ephemeral=True)
+            try:
+                await guild.fetch_member(target_id)
+                target_type = "member"
+            except discord.NotFound:
+                target_type = None
+            except discord.HTTPException:
+                return await interaction.response.send_message("Discord couldn't verify that member ID right now. Try again.", ephemeral=True)
+        if target_type is None:
+            return await interaction.response.send_message("That ID isn't a member or role in this server. Check the ID and try again.", ephemeral=True)
         try:
             if self.operation == "add":
                 changed = await add_whitelist_entry(guild.id, self.parent_panel.category, target_type, target_id, interaction.user.id)

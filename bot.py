@@ -147,13 +147,13 @@ async def cute_ping(interaction: discord.Interaction):
     )
     avatar = bot.user.display_avatar.url if bot.user else discord.Embed.Empty
     embed.set_author(name="CUTIE SYSTEM", icon_url=avatar)
-    embed.add_field(name="📡 Gateway", value="**Checking…**", inline=True)
-    embed.add_field(name="⚡ Response", value="**Checking…**", inline=True)
-    embed.add_field(name="⏳ Uptime", value="**Checking…**", inline=True)
-    embed.add_field(name="🏡 Servers", value=f"**{len(bot.guilds):,}**", inline=True)
+    embed.add_field(name="🌐 Gateway", value="**Checking…**", inline=True)
+    embed.add_field(name="💓 Response", value="**Checking…**", inline=True)
+    embed.add_field(name="⏱️ Uptime", value="**Checking…**", inline=True)
+    embed.add_field(name="🏠 Servers", value=f"**{len(bot.guilds):,}**", inline=True)
     member_total = sum((guild.member_count or 0) for guild in bot.guilds)
-    embed.add_field(name="👥 Members", value=f"**{member_total:,}**", inline=True)
-    embed.set_footer(text="₊˚⊹♡ All systems are purring! ♡ CUTIE", icon_url=avatar)
+    embed.add_field(name="🐾 Members", value=f"**{member_total:,}**", inline=True)
+    embed.set_footer(text="♡ CUTIE • Live bot diagnostics", icon_url=avatar)
     await interaction.response.send_message(embed=embed)
 
     response_ms = (time.monotonic() - started) * 1000
@@ -179,11 +179,11 @@ async def cute_ping(interaction: discord.Interaction):
     embed.set_field_at(0, name="📡 Gateway", value=gateway_value, inline=True)
     embed.set_field_at(
         1,
-        name=f"⚡ Response · 💗 {response_ms:.1f} ms",
+        name=f"💓 Response · 🌸 {response_ms:.1f} ms",
         value="Command answered",
         inline=True,
     )
-    embed.set_field_at(2, name="⏳ Uptime", value=f"🌸 **{uptime}**", inline=True)
+    embed.set_field_at(2, name="⏳ Uptime", value=f"🕰️ **{uptime}**", inline=True)
     await interaction.edit_original_response(embed=embed)
 
 bot.tree.add_command(cute_group)

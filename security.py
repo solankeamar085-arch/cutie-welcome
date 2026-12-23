@@ -103,9 +103,12 @@ async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextC
     if not isinstance(existing, discord.TextChannel):
         # Recover by name if the saved channel was removed/recreated outside the bot.
         existing = discord.utils.get(guild.text_channels, name=LOG_CHANNEL_NAME)
-    category = existing.category if existing and existing.category else discord.utils.get(
-        guild.categories, name=LOG_CATEGORY_NAME
+    saved_category_id = settings.get("log_category_id")
+    category = existing.category if existing and existing.category else (
+        guild.get_channel(int(saved_category_id)) if saved_category_id else None
     )
+    if not isinstance(category, discord.CategoryChannel):
+        category = discord.utils.get(guild.categories, name=LOG_CATEGORY_NAME)
     me = guild.me
     if me is None:
         raise RuntimeError("CUTIE bot member is not available in this server yet.")
@@ -128,15 +131,20 @@ async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextC
             view_channel=True, send_messages=True, read_message_history=True
         )
 
+    # Never rewrite a shared category's ACL: that could unexpectedly hide
+    # unrelated channels or revoke staff access. If it contains other channels,
+    # create a dedicated category and move only the security log channel.
+    if category is not None and any(child != existing for child in category.channels):
+        category = None
     if category is None:
         category = await guild.create_category(
             LOG_CATEGORY_NAME,
             overwrites=overwrites,
-            reason="CUTIE Security Auto Setup",
+            reason="CUTIE Security Auto Setup — dedicated private category",
         )
     else:
-        # Existing category may have permissive overwrites; explicitly secure it.
-        await category.edit(overwrites=overwrites, reason="Secure CUTIE Security Auto Setup category")
+        # This category is dedicated to CUTIE security, so securing its ACL is safe.
+        await category.edit(overwrites=overwrites, reason="Secure dedicated CUTIE Security category")
 
     if existing:
         # A channel found by name may have been public or misconfigured. Repair

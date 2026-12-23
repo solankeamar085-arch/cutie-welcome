@@ -1264,5 +1264,29 @@ class ModerateCommandFailureTests(unittest.TestCase):
         asyncio.run(run())
 
 
+    def test_security_panel_recent_cases_permission_denial_blocks_database_query(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.guild.owner_id = 1
+            interaction.user.id = 55
+            interaction.user.roles = []
+            interaction.response.send_message = AsyncMock()
+            panel = security.SecurityPanel(guild_id=123)
+
+            with patch("security_staff.staff_permission_allowed", AsyncMock(return_value=False)) as permission, \
+                 patch("security_moderation.list_cases", AsyncMock()) as list_cases:
+                await panel.recent_cases.callback(panel, interaction, MagicMock())
+
+            permission.assert_awaited_once_with(123, 55, 1, set(), "moderation.manage_cases")
+            list_cases.assert_not_awaited()
+            interaction.response.send_message.assert_awaited_once()
+            response = interaction.response.send_message.await_args
+            self.assertIn("does not allow moderation case management", response.args[0].lower())
+            self.assertTrue(response.kwargs["ephemeral"])
+
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -71,6 +71,8 @@ class AntiNukeConfigTests(unittest.TestCase):
             {"threshold": True},
             {"window_seconds": 0},
             {"punishments": ["delete_everyone"]},
+            {"punishments": [{"action": "ban"}]},
+            {"punishments": [None]},
             {"timeout_seconds": 1},
             {"exempt_role_ids": [True]},
             {"alert_channel_id": -1},

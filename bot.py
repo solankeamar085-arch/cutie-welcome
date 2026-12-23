@@ -227,13 +227,18 @@ async def on_app_command_error(interaction: discord.Interaction, error: app_comm
             if interaction.guild is not None:
                 if not interaction.response.is_done():
                     await interaction.response.defer(ephemeral=True, thinking=True)
-                # Clear only guild-specific registrations. Never copy global commands
-                # into the guild tree; that creates a duplicate server-scoped set.
-                bot.tree.clear_commands(guild=interaction.guild)
-                await bot.tree.sync(guild=interaction.guild)
-                log.warning("Cleared guild-specific application command registrations after signature mismatch.")
+                # Refresh only the affected group in this guild. Clearing guild commands
+                # alone leaves the stale global signature active and causes this error
+                # to repeat. A guild-scoped override updates Level/Rank immediately
+                # without copying every global command and creating duplicate entries.
+                bot.tree.add_command(leveling.level_group, guild=interaction.guild, override=True)
+                synced = await bot.tree.sync(guild=interaction.guild)
+                log.warning(
+                    "Refreshed Level/Rank guild command signature after mismatch; synced %d guild commands.",
+                    len(synced),
+                )
                 await interaction.followup.send(
-                    "Removed outdated server-specific command registrations. CUTIE syncs its commands globally at startup; allow Discord a little time to refresh, then try again. 💗",
+                    "CUTIE refreshed the Level/Rank command definition for this server. Please run the command again now. 💗",
                     ephemeral=True,
                 )
             else:

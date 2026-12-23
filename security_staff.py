@@ -175,6 +175,26 @@ async def staff_permission_allowed(guild_id: int, member_id: int, guild_owner_id
     return allowed
 
 
+def _decode_assignment_state(existing):
+    """Load saved panel state safely; malformed rows never crash an interaction."""
+    if not existing:
+        return MEDIUM, set(), set()
+    profile = existing.get("profile")
+    try:
+        allow = json.loads(existing.get("custom_allow_json") or "[]")
+        deny = json.loads(existing.get("custom_deny_json") or "[]")
+    except (TypeError, json.JSONDecodeError):
+        log.warning("Malformed staff override JSON while loading panel; resetting editable UI state")
+        return MEDIUM, set(), set()
+    if (profile not in {LOW, MEDIUM, MELIUM, HIGH}
+            or not isinstance(allow, list) or not isinstance(deny, list)
+            or any(not isinstance(key, str) for key in allow + deny)
+            or not set(allow) <= PERMISSIONS or not set(deny) <= PERMISSIONS):
+        log.warning("Invalid staff assignment data while loading panel; resetting editable UI state")
+        return MEDIUM, set(), set()
+    return profile, set(allow) - set(deny), set(deny)
+
+
 class StaffPermissionManager(discord.ui.View):
     """Private owner-only panel; selecting a target and profile saves an assignment."""
     def __init__(self, guild_id: int, owner_id: int):
@@ -198,23 +218,23 @@ class StaffPermissionManager(discord.ui.View):
 
     @discord.ui.select(cls=discord.ui.RoleSelect, placeholder="Choose a staff role…", min_values=1, max_values=1, row=0)
     async def role_select(self, interaction: discord.Interaction, select: discord.ui.RoleSelect):
-        self.target_type, self.target_id = "role", select.values[0].id
+        selected_role = select.values[0]
+        if selected_role.id == interaction.guild.default_role.id:
+            return await interaction.response.send_message("@everyone cannot be assigned a CUTIE staff profile 💗", ephemeral=True)
+        self.target_type, self.target_id = "role", selected_role.id
         existing = await get_staff_assignment(self.guild_id, "role", self.target_id)
-        self.profile = existing["profile"] if existing else MEDIUM
-        self.custom_allow = set(json.loads(existing["custom_allow_json"] or "[]")) if existing else set()
-        self.custom_deny = set(json.loads(existing["custom_deny_json"] or "[]")) if existing else set()
+        self.profile, self.custom_allow, self.custom_deny = _decode_assignment_state(existing)
         self.selected_permission = None
-        await interaction.response.send_message(f"Selected role: {select.values[0].mention}. Existing profile loaded if present. Choose tier/overrides and Save 💗", ephemeral=True)
+        await interaction.response.send_message(f"Selected role: {selected_role.mention}. Existing profile loaded if valid. Choose tier/overrides and Save 💗", ephemeral=True)
 
     @discord.ui.select(cls=discord.ui.UserSelect, placeholder="Or choose one staff member…", min_values=1, max_values=1, row=1)
     async def member_select(self, interaction: discord.Interaction, select: discord.ui.UserSelect):
-        self.target_type, self.target_id = "member", select.values[0].id
+        selected_member = select.values[0]
+        self.target_type, self.target_id = "member", selected_member.id
         existing = await get_staff_assignment(self.guild_id, "member", self.target_id)
-        self.profile = existing["profile"] if existing else MEDIUM
-        self.custom_allow = set(json.loads(existing["custom_allow_json"] or "[]")) if existing else set()
-        self.custom_deny = set(json.loads(existing["custom_deny_json"] or "[]")) if existing else set()
+        self.profile, self.custom_allow, self.custom_deny = _decode_assignment_state(existing)
         self.selected_permission = None
-        await interaction.response.send_message(f"Selected member: {select.values[0].mention}. Existing profile loaded if present. Choose tier/overrides and Save 💗", ephemeral=True)
+        await interaction.response.send_message(f"Selected member: {selected_member.mention}. Existing profile loaded if valid. Choose tier/overrides and Save 💗", ephemeral=True)
 
     @discord.ui.select(placeholder="Choose permission tier…", options=list(PROFILE_CHOICES), min_values=1, max_values=1, row=2)
     async def profile_select(self, interaction: discord.Interaction, select: discord.ui.Select):

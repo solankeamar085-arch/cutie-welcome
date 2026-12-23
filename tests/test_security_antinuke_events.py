@@ -118,6 +118,82 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
 
         asyncio.run(scenario())
 
+
+    def test_timeout_skips_target_at_or_above_bot_role(self):
+        import asyncio
+        from unittest.mock import AsyncMock, patch, MagicMock
+
+        guild = MagicMock()
+        actor_member = MagicMock()
+        actor_member.id = 123
+        actor_member.roles = []
+        actor_member.top_role = 10
+        actor_member.timeout = AsyncMock()
+        guild.me = MagicMock(id=900)
+        guild.me.guild_permissions.moderate_members = True
+        guild.me.top_role = 10
+        guild.owner_id = 800
+        guild.get_member.return_value = actor_member
+        config = {
+            "enabled": True, "exempt_member_ids": [], "exempt_role_ids": [],
+            "threshold": 2, "window_seconds": 10, "punishments": ["alert", "timeout"],
+            "timeout_seconds": 600, "alert_channel_id": None,
+        }
+
+        async def scenario():
+            with patch.object(security_antinuke_events, "get_rule_config", AsyncMock(return_value=config)), \\
+                 patch.object(security_antinuke_events, "_recent_audit_actor",
+                              AsyncMock(return_value=(MagicMock(id=123, mention="<@123>"), MagicMock()))), \\
+                 patch.object(security_antinuke_events, "_send_alert", AsyncMock()) as alert, \\
+                 patch.object(security_antinuke_events, "record_event_and_check_threshold",
+                              AsyncMock(return_value=(True, 2, config))), \\
+                 patch.object(security_antinuke_events, "staff_permission_allowed",
+                              AsyncMock(return_value=False)):
+                await security_antinuke_events.handle_detected_event(
+                    guild, "channel_delete", 456, 100.0
+                )
+                actor_member.timeout.assert_not_awaited()
+                alert.assert_awaited()
+
+        asyncio.run(scenario())
+
+    def test_timeout_skips_server_owner(self):
+        import asyncio
+        from unittest.mock import AsyncMock, patch, MagicMock
+
+        guild = MagicMock()
+        actor_member = MagicMock()
+        actor_member.id = 800
+        actor_member.roles = []
+        actor_member.timeout = AsyncMock()
+        guild.me = MagicMock(id=900)
+        guild.me.guild_permissions.moderate_members = True
+        guild.me.top_role = 20
+        guild.owner_id = 800
+        guild.get_member.return_value = actor_member
+        config = {
+            "enabled": True, "exempt_member_ids": [], "exempt_role_ids": [],
+            "threshold": 2, "window_seconds": 10, "punishments": ["alert", "timeout"],
+            "timeout_seconds": 600, "alert_channel_id": None,
+        }
+
+        async def scenario():
+            with patch.object(security_antinuke_events, "get_rule_config", AsyncMock(return_value=config)), \\
+                 patch.object(security_antinuke_events, "_recent_audit_actor",
+                              AsyncMock(return_value=(MagicMock(id=800, mention="<@800>"), MagicMock()))), \\
+                 patch.object(security_antinuke_events, "_send_alert", AsyncMock()) as alert, \\
+                 patch.object(security_antinuke_events, "record_event_and_check_threshold",
+                              AsyncMock(return_value=(True, 2, config))), \\
+                 patch.object(security_antinuke_events, "staff_permission_allowed",
+                              AsyncMock(return_value=False)):
+                await security_antinuke_events.handle_detected_event(
+                    guild, "channel_delete", 456, 100.0
+                )
+                actor_member.timeout.assert_not_awaited()
+                alert.assert_awaited()
+
+        asyncio.run(scenario())
+
     def test_audit_actor_match_rejects_stale_and_future_entries(self):
         import asyncio
         from datetime import datetime, timezone

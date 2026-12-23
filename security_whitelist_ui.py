@@ -41,7 +41,7 @@ class WhitelistTargetModal(discord.ui.Modal):
             return await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
         allowed = await staff_permission_allowed(
             guild.id, interaction.user.id, guild.owner_id,
-            {role.id for role in getattr(interaction.user, "roles", [])}, "whitelist.configure",
+            {role.id for role in getattr(interaction.user, "roles", [])}, "whitelist.manage",
         )
         if not allowed:
             return await interaction.response.send_message("Your CUTIE staff profile doesn't allow whitelist configuration.", ephemeral=True)
@@ -93,7 +93,7 @@ class WhitelistPanel(discord.ui.View):
             return False
         allowed = await staff_permission_allowed(
             self.guild_id, interaction.user.id, interaction.guild.owner_id,
-            {role.id for role in getattr(interaction.user, "roles", [])}, "whitelist.configure",
+            {role.id for role in getattr(interaction.user, "roles", [])}, "whitelist.manage",
         )
         if not allowed:
             await interaction.response.send_message("Your CUTIE staff profile doesn't allow whitelist configuration.", ephemeral=True)

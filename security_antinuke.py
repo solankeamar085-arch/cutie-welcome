@@ -193,3 +193,72 @@ async def record_event_and_check_threshold(guild_id: int, rule_key: str, actor_i
         count = (await cur.fetchone())[0]
         await db.commit()
     return count >= config["threshold"], count, config
+
+class AntiNukeConfigView(discord.ui.View):
+    """Owner/staff-permission guarded configuration UI for individual rules."""
+    def __init__(self, guild_id: int, actor_id: int):
+        super().__init__(timeout=300)
+        self.guild_id = guild_id
+        self.actor_id = actor_id
+        self.rule_key = "channel_delete"
+        self.config = validate_rule_config(self.rule_key, DEFAULTS)
+
+    @discord.ui.select(
+        placeholder="Select AntiNuke rule…",
+        options=[discord.SelectOption(label=label, value=key) for key, label in RULES.items()],
+        min_values=1, max_values=1, row=0)
+    async def rule_select(self, interaction: discord.Interaction, select: discord.ui.Select):
+        self.rule_key = select.values[0]
+        self.config = await get_rule_config(self.guild_id, self.rule_key)
+        state = "ON" if self.config["enabled"] else "OFF"
+        await interaction.response.send_message(
+            f"Loaded **{RULES[self.rule_key]}** · **{state}** · threshold {self.config['threshold']} / {self.config['window_seconds']}s. Adjust controls, then Save 💗",
+            ephemeral=True)
+
+    @discord.ui.select(
+        placeholder="Threshold (actions in selected window)…",
+        options=[discord.SelectOption(label=str(n), value=str(n)) for n in range(2, 11)],
+        min_values=1, max_values=1, row=1)
+    async def threshold_select(self, interaction: discord.Interaction, select: discord.ui.Select):
+        self.config["threshold"] = int(select.values[0])
+        await interaction.response.send_message(f"Threshold set to {self.config['threshold']} (unsaved) 💗", ephemeral=True)
+
+    @discord.ui.select(
+        placeholder="Time window…",
+        options=[discord.SelectOption(label=f"{n} seconds", value=str(n)) for n in (5, 10, 15, 30, 60, 120)],
+        min_values=1, max_values=1, row=2)
+    async def window_select(self, interaction: discord.Interaction, select: discord.ui.Select):
+        self.config["window_seconds"] = int(select.values[0])
+        await interaction.response.send_message(f"Time window set to {self.config['window_seconds']}s (unsaved) 💗", ephemeral=True)
+
+    @discord.ui.select(
+        placeholder="Select punishment actions (alert is always included)…",
+        options=[discord.SelectOption(label=action.replace("_", " ").title(), value=action)
+                 for action in sorted(PUNISHMENTS)],
+        min_values=1, max_values=len(PUNISHMENTS), row=3)
+    async def punishment_select(self, interaction: discord.Interaction, select: discord.ui.Select):
+        self.config["punishments"] = list(select.values)
+        if "alert" not in self.config["punishments"]:
+            self.config["punishments"].append("alert")
+        await interaction.response.send_message(
+            "Punishments selected: " + ", ".join(self.config["punishments"]) + " (unsaved) 💗",
+            ephemeral=True)
+
+    @discord.ui.button(label="Enable / Disable Rule", emoji="🔘", style=discord.ButtonStyle.secondary, row=4)
+    async def toggle_rule(self, interaction: discord.Interaction, button: discord.ui.Button):
+        self.config["enabled"] = not self.config["enabled"]
+        await interaction.response.send_message(
+            f"Rule is now staged **{'ON' if self.config['enabled'] else 'OFF'}**. Press Save to persist 💗",
+            ephemeral=True)
+
+    @discord.ui.button(label="Save Rule", emoji="💾", style=discord.ButtonStyle.success, row=4)
+    async def save_rule(self, interaction: discord.Interaction, button: discord.ui.Button):
+        try:
+            saved = await save_rule_config(self.guild_id, self.rule_key, self.config, interaction.user.id)
+        except ValueError as exc:
+            return await interaction.response.send_message(f"Couldn't save rule: {exc} 💗", ephemeral=True)
+        await interaction.response.send_message(
+            f"🎀 Saved **{RULES[self.rule_key]}** · **{'ON' if saved['enabled'] else 'OFF'}** · "
+            f"threshold **{saved['threshold']} / {saved['window_seconds']}s** · "
+            f"actions: {', '.join(saved['punishments'])}.\nThis stores rule configuration; automatic audit-event enforcement is a separate integration step 💗",
+            ephemeral=True)

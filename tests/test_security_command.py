@@ -157,7 +157,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.response.send_message.assert_awaited_once()
             response = interaction.response.send_message.await_args
             self.assertTrue(response.kwargs["ephemeral"])
-            self.assertEqual(response.kwargs["allowed_mentions"], __import__("discord").AllowedMentions.none())
+            self.assertEqual(response.kwargs["allowed_mentions"].to_dict(), __import__("discord").AllowedMentions.none().to_dict())
             embed = response.kwargs["embed"]
             self.assertIn("Reason", embed.description)
             self.assertIn("<@123>", embed.description)
@@ -186,7 +186,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.response.send_message.assert_awaited_once()
             response = interaction.response.send_args if False else interaction.response.send_message.await_args
             self.assertTrue(response.kwargs["ephemeral"])
-            self.assertEqual(response.kwargs["allowed_mentions"], __import__("discord").AllowedMentions.none())
+            self.assertEqual(response.kwargs["allowed_mentions"].to_dict(), __import__("discord").AllowedMentions.none().to_dict())
             message = response.args[0]
             self.assertIn("<@77>", message)
             self.assertIn("<@123>", message)
@@ -322,7 +322,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             self.assertIn("records the case only", response.args[0])
             self.assertIn("has not executed a punishment", response.args[0])
             self.assertTrue(response.kwargs["ephemeral"])
-            self.assertEqual(response.kwargs["allowed_mentions"], __import__("discord").AllowedMentions.none())
+            self.assertEqual(response.kwargs["allowed_mentions"].to_dict(), __import__("discord").AllowedMentions.none().to_dict())
 
         asyncio.run(run())
 
@@ -423,7 +423,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.response.send_message.assert_awaited_once()
             response = interaction.response.send_message.await_args
             self.assertTrue(response.kwargs["ephemeral"])
-            self.assertEqual(response.kwargs["allowed_mentions"], __import__("discord").AllowedMentions.none())
+            self.assertEqual(response.kwargs["allowed_mentions"].to_dict(), __import__("discord").AllowedMentions.none().to_dict())
             self.assertIn("Filtered record", response.args[0])
             self.assertNotIn("@everyone", response.args[0])
 
@@ -544,7 +544,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             self.assertIn(target.mention, response.args[0])
             self.assertIn("Test reason", response.args[0])
             self.assertTrue(response.kwargs["ephemeral"])
-            self.assertEqual(response.kwargs["allowed_mentions"], __import__("discord").AllowedMentions.none())
+            self.assertEqual(response.kwargs["allowed_mentions"].to_dict(), __import__("discord").AllowedMentions.none().to_dict())
 
         asyncio.run(run())
 
@@ -695,7 +695,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             next_disabled = view.next.disabled
 
             with patch("security_moderation.list_cases", AsyncMock(side_effect=RuntimeError("db unavailable"))) as list_cases:
-                await view.open_only.callback(view, interaction, button)
+                await view.open_only.callback(interaction)
 
             list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=0)
             interaction.response.send_message.assert_awaited_once()
@@ -731,7 +731,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
                  patch("security_moderation.list_cases", AsyncMock()) as list_cases:
                 allowed = await view.interaction_check(interaction)
                 if allowed:
-                    await view.open_only.callback(view, interaction, button)
+                    await view.open_only.callback(interaction)
 
             self.assertFalse(allowed)
             permission.assert_awaited_once_with(interaction)
@@ -789,7 +789,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             button.label = "Open Cases Only"
 
             with patch("security_moderation.list_cases", AsyncMock(return_value=cases)) as list_cases:
-                await view.open_only.callback(view, interaction, button)
+                await view.open_only.callback(interaction)
 
             list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=0)
             interaction.response.edit_message.assert_awaited_once()
@@ -824,7 +824,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             button.label = "Show All Cases"
 
             with patch("security_moderation.list_cases", AsyncMock(return_value=cases)) as list_cases:
-                await view.open_only.callback(view, interaction, button)
+                await view.open_only.callback(interaction)
 
             list_cases.assert_awaited_once_with(123, status=None, limit=10, offset=0)
             interaction.response.edit_message.assert_awaited_once()
@@ -855,7 +855,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             button.label = "Open Cases Only"
 
             with patch("security_moderation.list_cases", AsyncMock(return_value=[])) as list_cases:
-                await view.open_only.callback(view, interaction, button)
+                await view.open_only.callback(interaction)
 
             list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=0)
             interaction.response.send_message.assert_awaited_once()
@@ -886,7 +886,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             view.status_filter = "open"
 
             with patch("security_moderation.list_cases", AsyncMock(return_value=cases)) as list_cases:
-                await view.previous.callback(view, interaction, MagicMock())
+                await view.previous.callback(interaction)
 
             list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=0)
             interaction.response.edit_message.assert_awaited_once()
@@ -916,7 +916,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             view.next.disabled = True
 
             with patch("security_moderation.list_cases", AsyncMock(return_value=cases)) as list_cases:
-                await view.next.callback(view, interaction, MagicMock())
+                await view.next.callback(interaction)
 
             list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=10)
             interaction.response.edit_message.assert_awaited_once()
@@ -943,7 +943,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             view.next.disabled = False
 
             with patch("security_moderation.list_cases", AsyncMock(return_value=[])) as list_cases:
-                await view.next.callback(view, interaction, MagicMock())
+                await view.next.callback(interaction)
 
             list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=20)
             interaction.response.send_message.assert_awaited_once()
@@ -971,7 +971,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             view.next.disabled = False
 
             with patch("security_moderation.list_cases", AsyncMock(side_effect=RuntimeError("db unavailable"))) as list_cases:
-                await view.next.callback(view, interaction, MagicMock())
+                await view.next.callback(interaction)
 
             list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=20)
             interaction.response.send_message.assert_awaited_once()
@@ -1002,7 +1002,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
                       "case_type": "warn", "status": "open", "reason": "Review"}]
 
             with patch("security_moderation.list_cases", AsyncMock(return_value=cases)) as list_cases:
-                await view.previous.callback(view, interaction, MagicMock())
+                await view.previous.callback(interaction)
 
             list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=10)
             interaction.response.edit_message.assert_awaited_once()
@@ -1027,7 +1027,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             view.next.disabled = False
 
             with patch("security_moderation.list_cases", AsyncMock(side_effect=RuntimeError("db unavailable"))) as list_cases:
-                await view.previous.callback(view, interaction, MagicMock())
+                await view.previous.callback(interaction)
 
             list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=10)
             interaction.response.send_message.assert_awaited_once()
@@ -1058,7 +1058,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
                      for i in range(10)]
 
             with patch("security_moderation.list_cases", AsyncMock(return_value=cases)) as list_cases:
-                await view.previous.callback(view, interaction, MagicMock())
+                await view.previous.callback(interaction)
 
             list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=10)
             interaction.response.edit_message.assert_awaited_once()
@@ -1084,7 +1084,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
                       "case_type": "warn", "status": "open", "reason": "Review"}]
 
             with patch("security_moderation.list_cases", AsyncMock(return_value=cases)) as list_cases:
-                await view.next.callback(view, interaction, MagicMock())
+                await view.next.callback(interaction)
 
             list_cases.assert_awaited_once_with(123, status="open", limit=10, offset=10)
             interaction.response.edit_message.assert_awaited_once()
@@ -1110,7 +1110,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch("security_moderation.list_cases", AsyncMock(return_value=cases)), \
                  patch("security.moderation_cases_embed", return_value="page-one-embed") as make_embed:
-                await view.next.callback(view, interaction, MagicMock())
+                await view.next.callback(interaction)
 
             make_embed.assert_called_once_with(cases, 1)
             interaction.response.edit_message.assert_awaited_once_with(
@@ -1137,7 +1137,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch("security_moderation.list_cases", AsyncMock(return_value=cases)), \
                  patch("security.moderation_cases_embed", return_value="page-one-embed") as make_embed:
-                await view.previous.callback(view, interaction, MagicMock())
+                await view.previous.callback(interaction)
 
             make_embed.assert_called_once_with(cases, 1)
             interaction.response.edit_message.assert_awaited_once_with(
@@ -1164,7 +1164,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             with patch("security_moderation.list_cases", AsyncMock()) as list_cases:
                 allowed = await view.interaction_check(interaction)
                 self.assertFalse(allowed)
-                await view.previous.callback(view, interaction, MagicMock())
+                await view.previous.callback(interaction)
 
             interaction.response.send_message.assert_awaited_once()
             response = interaction.response.send_message.await_args
@@ -1191,7 +1191,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             with patch("security_moderation.list_cases", AsyncMock()) as list_cases:
                 allowed = await view.interaction_check(interaction)
                 self.assertFalse(allowed)
-                await view.next.callback(view, interaction, MagicMock())
+                await view.next.callback(interaction)
 
             interaction.response.send_message.assert_awaited_once()
             response = interaction.response.send_message.await_args
@@ -1217,7 +1217,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             with patch("security_moderation.list_cases", AsyncMock()) as list_cases:
                 allowed = await view.interaction_check(interaction)
                 self.assertFalse(allowed)
-                await view.next.callback(view, interaction, MagicMock())
+                await view.next.callback(interaction)
 
             interaction.response.send_message.assert_awaited_once()
             response = interaction.response.send_message.await_args
@@ -1247,7 +1247,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             with patch("security_staff.staff_permission_allowed", AsyncMock(return_value=False)) as permission, \
                  patch("security_moderation.list_cases", AsyncMock()) as list_cases:
-                await view.next.callback(view, interaction, MagicMock())
+                await view.next.callback(interaction)
 
             permission.assert_awaited_once_with(123, 55, 1, set(), "moderation.manage_cases")
             list_cases.assert_not_awaited()

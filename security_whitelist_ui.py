@@ -6,7 +6,7 @@ import logging
 import discord
 from security_whitelist import (
     add_whitelist_entry, list_whitelist_entries, remove_whitelist_entry,
-    WHITELIST_CATEGORIES if False else validate_category,
+    validate_category,
 )
 from security_antinuke import WHITELIST_CATEGORIES
 from security_staff import staff_permission_allowed

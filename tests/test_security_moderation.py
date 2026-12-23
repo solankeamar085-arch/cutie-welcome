@@ -198,4 +198,16 @@ class ModerationCaseTests(unittest.TestCase):
         self.assertIn("abuse \\*\\*formatting\\*\\*", rendered)
         self.assertIn("<@456>", rendered)
 
+    def test_case_create_and_resolve_each_write_audit_events(self):
+        async def run():
+            case_id = await moderation.create_case(91, 12, 34, "note", "Audit test")
+            self.assertTrue(await moderation.resolve_case(91, case_id, 56, "Reviewed"))
+            async with aiosqlite.connect(moderation.DB_PATH) as db:
+                cur = await db.execute(
+                    "SELECT action, actor_id FROM cutie_moderation_case_audit "
+                    "WHERE guild_id=? AND case_id=? ORDER BY id", (91, case_id))
+                rows = await cur.fetchall()
+            self.assertEqual(rows, [("case_created", 34), ("case_resolved", 56)])
+        asyncio.run(run())
+
 if __name__=="__main__": unittest.main()

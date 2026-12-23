@@ -527,7 +527,7 @@ async def moderate_member(interaction: discord.Interaction, target: discord.Memb
             ephemeral=True)
     result = "Warning recorded (no timeout/kick/ban applied)." if action == "warn" else f"Action applied: **{action}**."
     await interaction.followup.send(
-        f"{result}\nTarget: {target.mention}\nCase: **#{case_id}**\nReason: {reason[:500]} 💗",
+        f"{result}\nTarget: {target.mention}\nCase: **#{case_id}**\nReason: {discord.utils.escape_markdown(str(reason)[:500])} 💗",
         ephemeral=True,
         allowed_mentions=discord.AllowedMentions.none(),)
 

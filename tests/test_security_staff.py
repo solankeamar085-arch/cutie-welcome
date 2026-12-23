@@ -37,6 +37,25 @@ class StaffAssignmentTests(unittest.TestCase):
             asyncio.run(security_staff.save_staff_assignment(1, "role", 3, "low", 9,
                                                              {"not.real"}, set()))
 
+    def test_backend_guard_uses_saved_role_and_custom_deny(self):
+        asyncio.run(security_staff.save_staff_assignment(1, "role", 22, "high", 9,
+                                                         {"moderation.ban"}, {"moderation.ban"}))
+        allowed = asyncio.run(security_staff.staff_permission_allowed(
+            1, 55, 1, {22}, "moderation.timeout"))
+        denied = asyncio.run(security_staff.staff_permission_allowed(
+            1, 55, 1, {22}, "moderation.ban"))
+        unknown = asyncio.run(security_staff.staff_permission_allowed(
+            1, 55, 1, {22}, "made.up"))
+        self.assertTrue(allowed)
+        self.assertFalse(denied)
+        self.assertFalse(unknown)
+
+    def test_owner_guard_only_allows_known_permissions(self):
+        self.assertTrue(asyncio.run(security_staff.staff_permission_allowed(
+            1, 1, 1, set(), "security.manage_staff")))
+        self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
+            1, 1, 1, set(), "not.valid")))
+
     def test_remove_assignment_is_audited(self):
         asyncio.run(security_staff.save_staff_assignment(1, "member", 7, "low", 9))
         asyncio.run(security_staff.remove_staff_assignment(1, "member", 7, 9))

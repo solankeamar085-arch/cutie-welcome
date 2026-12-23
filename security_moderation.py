@@ -103,6 +103,9 @@ async def resolve_case(guild_id: int, case_id: int, actor_id: int, note: str = "
 
 
 # Actual Discord enforcement is deliberately separated from case-only commands.
+class ActionAppliedCaseLoggingError(RuntimeError):
+    """Discord action succeeded, but its case record could not be persisted."""
+
 ACTION_TYPES = {"warn", "timeout", "kick", "ban"}
 
 def validate_action(action: str, reason: str, duration_seconds: int | None = None):
@@ -160,4 +163,13 @@ async def execute_member_action(guild, target, moderator, action: str, reason: s
         if not me.guild_permissions.ban_members:
             raise PermissionError("CUTIE needs Ban Members permission.")
         await target.ban(reason=reason, delete_message_seconds=0)
-    return await create_case(guild.id, target.id, moderator.id, action, reason)
+    # Discord has already accepted the action. If persistence fails, raise a
+    # dedicated error so the command never falsely says the action failed or
+    # invites a blind retry that could cause duplicate moderation.
+    try:
+        return await create_case(guild.id, target.id, moderator.id, action, reason)
+    except Exception as exc:
+        log.exception("Discord action succeeded but moderation case persistence failed (guild=%s target=%s action=%s)", guild.id, target.id, action)
+        raise ActionAppliedCaseLoggingError(
+            f"{action} was applied to member {target.id}, but the moderation case could not be saved."
+        ) from exc

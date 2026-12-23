@@ -12,6 +12,16 @@ from security_whitelist import is_whitelisted
 
 log = logging.getLogger("cutie.security.automod.runtime")
 _windows = defaultdict(lambda: deque(maxlen=100))
+MAX_TRACKED_KEYS = 5000
+
+
+def _record_message(key, now, text):
+    # Bound the number of per-member histories so large servers cannot grow this
+    # process-local detector state indefinitely. Oldest keys are evicted first.
+    if key not in _windows and len(_windows) >= MAX_TRACKED_KEYS:
+        for stale_key in list(_windows)[:max(1, len(_windows) - MAX_TRACKED_KEYS + 1)]:
+            _windows.pop(stale_key, None)
+    _record_message(key, now, text))
 INVITE_RE = re.compile(r"(?:discord\.gg/|discord(?:app)?\.com/invite/)", re.I)
 URL_RE = re.compile(r"https?://[^\s<>]+", re.I)
 

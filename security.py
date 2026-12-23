@@ -491,6 +491,8 @@ async def moderate_member(interaction: discord.Interaction, target: discord.Memb
         return await interaction.response.send_message(
             f"Your CUTIE staff profile does not allow **{action}**. 💗", ephemeral=True)
     from security_moderation import execute_member_action
+    if action == "timeout" and duration_seconds is None:
+        duration_seconds = 600  # Safe 10-minute default; command can override.
     await interaction.response.defer(ephemeral=True, thinking=True)
     try:
         case_id = await execute_member_action(

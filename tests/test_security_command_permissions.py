@@ -23,7 +23,7 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_staff.staff_permission_allowed", AsyncMock(return_value=False)) as staff_check, \
                  patch("security_moderation.execute_member_action", AsyncMock()) as execute:
-                await security.moderate_member(interaction, target, "ban", "Denied test")
+                await security.moderate_member.callback(interaction, target, "ban", "Denied test")
 
             staff_check.assert_awaited_once()
             execute.assert_not_awaited()
@@ -48,7 +48,7 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as case_check, \
                  patch("security_staff.staff_permission_allowed", AsyncMock()) as staff_check, \
                  patch("security_moderation.execute_member_action", AsyncMock()) as execute:
-                await security.moderate_member(interaction, target, "kick", "Denied test")
+                await security.moderate_member.callback(interaction, target, "kick", "Denied test")
 
             case_check.assert_awaited_once()
             staff_check.assert_not_awaited()
@@ -73,7 +73,7 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_staff.staff_permission_allowed", AsyncMock()) as staff_check, \
                  patch("security_moderation.execute_member_action", AsyncMock()) as execute:
-                await security.moderate_member(interaction, target, "massban", "Denied test")
+                await security.moderate_member.callback(interaction, target, "massban", "Denied test")
 
             staff_check.assert_not_awaited()
             execute.assert_not_awaited()
@@ -99,7 +99,7 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(return_value=42)) as execute:
-                await security.moderate_member(interaction, target, "timeout", "Test reason")
+                await security.moderate_member.callback(interaction, target, "timeout", "Test reason")
 
             execute.assert_awaited_once_with(interaction.guild, target, interaction.user, "timeout", "Test reason", 600)
             interaction.response.defer.assert_awaited_once()
@@ -125,7 +125,7 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(side_effect=ActionAppliedCaseLoggingError("action done, record failed"))) as execute:
-                await security.moderate_member(interaction, target, "ban", "Test reason")
+                await security.moderate_member.callback(interaction, target, "ban", "Test reason")
 
             execute.assert_awaited_once()
             interaction.response.defer.assert_awaited_once()
@@ -154,7 +154,7 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(side_effect=discord.Forbidden(MagicMock(), "missing permission"))) as execute:
-                await security.moderate_member(interaction, target, "kick", "Test reason")
+                await security.moderate_member.callback(interaction, target, "kick", "Test reason")
 
             execute.assert_awaited_once()
             interaction.response.defer.assert_awaited_once()
@@ -182,7 +182,7 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(side_effect=discord.HTTPException(MagicMock(), "API failure"))) as execute:
-                await security.moderate_member(interaction, target, "ban", "Test reason")
+                await security.moderate_member.callback(interaction, target, "ban", "Test reason")
 
             execute.assert_awaited_once()
             interaction.response.defer.assert_awaited_once()
@@ -210,7 +210,7 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(side_effect=RuntimeError("unexpected"))) as execute:
-                await security.moderate_member(interaction, target, "kick", "Test reason")
+                await security.moderate_member.callback(interaction, target, "kick", "Test reason")
 
             execute.assert_awaited_once()
             interaction.response.defer.assert_awaited_once()

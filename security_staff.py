@@ -187,10 +187,10 @@ class StaffPermissionManager(discord.ui.View):
     async def member_select(self, interaction: discord.Interaction, select: discord.ui.UserSelect):
         self.target_type, self.target_id = "member", select.values[0].id
         existing = await get_staff_assignment(self.guild_id, "member", self.target_id)
-        if existing:
-            self.profile = existing["profile"]
-            self.custom_allow = set(json.loads(existing["custom_allow_json"] or "[]"))
-            self.custom_deny = set(json.loads(existing["custom_deny_json"] or "[]"))
+        self.profile = existing["profile"] if existing else MEDIUM
+        self.custom_allow = set(json.loads(existing["custom_allow_json"] or "[]")) if existing else set()
+        self.custom_deny = set(json.loads(existing["custom_deny_json"] or "[]")) if existing else set()
+        self.selected_permission = None
         await interaction.response.send_message(f"Selected member: {select.values[0].mention}. Existing profile loaded if present. Choose tier/overrides and Save 💗", ephemeral=True)
 
     @discord.ui.select(placeholder="Choose permission tier…", options=list(PROFILE_CHOICES), min_values=1, max_values=1, row=2)

@@ -481,10 +481,6 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
         asyncio.run(scenario())
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_audit_timestamp_boundary_is_inclusive_but_outside_window_rejected(self):
         import asyncio
         from datetime import datetime, timezone
@@ -559,3 +555,7 @@ if __name__ == "__main__":
                 )
                 self.assertIsNone(actor)
                 self.assertIsNone(matched)
+
+
+if __name__ == "__main__":
+    unittest.main()

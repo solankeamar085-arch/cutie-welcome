@@ -260,6 +260,28 @@ class LevelingTests(unittest.TestCase):
         self.assertIn("level_up_announcement_embed(i.user", source)
         self.assertIn("AllowedMentions(users=[i.user], roles=False, everyone=False)", source)
 
+
+    def test_weekly_leaderboard_channel_and_scheduler_settings_persist(self):
+        async def run():
+            await leveling.save_config(
+                777,
+                weekly_leaderboard_channel_id=987654321,
+                weekly_leaderboard_enabled=1,
+                weekly_leaderboard_last_post="2026-12-20",
+            )
+            cfg = await leveling.get_config(777)
+            self.assertEqual(cfg["weekly_leaderboard_channel_id"], 987654321)
+            self.assertEqual(cfg["weekly_leaderboard_enabled"], 1)
+            self.assertEqual(cfg["weekly_leaderboard_last_post"], "2026-12-20")
+        asyncio.run(run())
+
+    def test_leaderboard_success_actions_use_animated_success_helper(self):
+        source = Path(leveling.__file__).read_text(encoding="utf-8")
+        studio = source[source.index("class LeaderboardChannelSelect"):source.index("async def leaderboard_embed")]
+        self.assertIn("await send_success(i, \"Leaderboard Channel Saved\"", studio)
+        self.assertIn("await send_success(i, \"Leaderboard Test Posted\"", studio)
+        self.assertIn("await send_success(i, \"Weekly Leaderboard Updated\"", studio)
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -32,6 +32,7 @@ class AutomodPanelAccessTests(unittest.IsolatedAsyncioTestCase):
         modal = AutomodConfigModal(panel, "spam", {
             "enabled": False, "threshold": 5, "window_seconds": 10,
             "timeout_seconds": 300, "punishments": ["alert"],
+            "max_mentions": 5, "max_caps_percent": 75, "words": [], "allowed_domains": [],
         })
         interaction = self.make_modal_interaction(user_id=789)
         await modal.on_submit(interaction)

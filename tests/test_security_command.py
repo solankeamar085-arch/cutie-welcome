@@ -486,5 +486,37 @@ class ModerateCommandFailureTests(unittest.TestCase):
         asyncio.run(run())
 
 
+    def test_moderate_discord_forbidden_returns_private_error_without_success_claim(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.guild.owner_id = 1
+            interaction.user.id = 55
+            interaction.user.roles = []
+            interaction.response.defer = AsyncMock()
+            interaction.followup.send = AsyncMock()
+            target = MagicMock()
+            target.mention = "<@77>"
+            forbidden = __import__("discord").Forbidden(MagicMock(), "Discord denied action")
+
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \\
+                 patch("security_moderation.execute_member_action", AsyncMock(side_effect=forbidden)) as execute:
+                await security.moderate_member(interaction, target, "ban", "Test reason")
+
+            execute.assert_awaited_once()
+            interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+            interaction.followup.send.assert_awaited_once()
+            response = interaction.followup.send.await_args
+            self.assertIn("Discord rejected this action", response.args[0])
+            self.assertIn("no success was reported", response.args[0])
+            self.assertNotIn("Case:", response.args[0])
+            self.assertNotIn(target.mention, response.args[0])
+            self.assertTrue(response.kwargs["ephemeral"])
+            self.assertNotIn("allowed_mentions", response.kwargs)
+
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

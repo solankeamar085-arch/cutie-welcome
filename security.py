@@ -370,6 +370,38 @@ class SecurityPanel(discord.ui.View):
             view=WhitelistPanel(guild.id, interaction.user.id), ephemeral=True,
         )
 
+    @discord.ui.button(label="Recent Cases", emoji="📚", style=discord.ButtonStyle.success, row=4)
+    async def recent_cases(self, interaction: discord.Interaction, button: discord.ui.Button):
+        guild = interaction.guild
+        if guild is None:
+            return await interaction.response.send_message("Use this panel inside a server 💗", ephemeral=True)
+        if not await _case_permission(interaction):
+            return
+        from security_moderation import list_cases
+        try:
+            cases = await list_cases(guild.id, limit=10)
+        except Exception:
+            log.exception("Unable to load recent moderation cases for guild %s", guild.id)
+            return await interaction.response.send_message(
+                "CUTIE couldn't load the case history. Check host/database logs; no records were changed. 💗",
+                ephemeral=True)
+        if not cases:
+            return await interaction.response.send_message(
+                "📚 No moderation cases have been recorded for this server yet. 💗", ephemeral=True)
+        embed = discord.Embed(
+            title="📚 CUTIE • Recent Moderation Cases",
+            description="Latest 10 server-scoped records. Open a case with /case-view and resolve open records with /case-resolve.",
+            color=discord.Color(0xECA9D2))
+        for case in cases:
+            reason = discord.utils.escape_markdown(str(case["reason"])[:160])
+            label = f"#{case['case_id']} · {case['case_type']} · {case['status']}"
+            value = f"Target ID: {case['target_id']}  •  Staff ID: {case['moderator_id']}\\n{reason}"
+            embed.add_field(name=discord.utils.escape_markdown(label)[:256],
+                            value=value[:1024] or "—", inline=False)
+        embed.set_footer(text="Private panel • Guild-isolated records • No actions are triggered by viewing")
+        await interaction.response.send_message(
+            embed=embed, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
     @discord.ui.button(label="Staff Permissions", emoji="👥", style=discord.ButtonStyle.primary, row=3)
     async def staff_permissions(self, interaction: discord.Interaction, button: discord.ui.Button):
         guild = interaction.guild

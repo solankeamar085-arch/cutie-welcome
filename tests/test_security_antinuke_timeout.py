@@ -36,11 +36,11 @@ def make_scenario(actor_id=123, bot_id=900, owner_id=800, authorized=False,
 class AntiNukeTimeoutSafetyTests(unittest.TestCase):
     def run_handler(self, guild, actor, config, authorized=False):
         async def scenario():
-            with patch.object(events, "get_rule_config", AsyncMock(return_value=config)), \\
-                 patch.object(events, "_recent_audit_actor", AsyncMock(return_value=(actor, MagicMock()))), \\
-                 patch.object(events, "_send_alert", AsyncMock()) as alert, \\
+            with patch.object(events, "get_rule_config", AsyncMock(return_value=config)), \
+                 patch.object(events, "_recent_audit_actor", AsyncMock(return_value=(actor, MagicMock()))), \
+                 patch.object(events, "_send_alert", AsyncMock()) as alert, \
                  patch.object(events, "record_event_and_check_threshold",
-                              AsyncMock(return_value=(True, 2, config))), \\
+                              AsyncMock(return_value=(True, 2, config))), \
                  patch.object(events, "staff_permission_allowed",
                               AsyncMock(return_value=authorized)):
                 await events.handle_detected_event(guild, "channel_delete", 456, 100.0)

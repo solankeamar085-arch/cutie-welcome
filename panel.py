@@ -241,12 +241,32 @@ class WelcomePanel(BasePanel):
     async def message(self,i,b): await i.response.send_modal(MessageModal(self.guild_id,await get_settings(self.guild_id),"welcome"))
     @discord.ui.button(label="Test",emoji="💗",style=discord.ButtonStyle.primary,row=2)
     async def test(self,i,b):
-        s=await get_settings(self.guild_id); ch=i.guild.get_channel(s["channel_id"]) if s["channel_id"] else None
-        if not isinstance(ch,discord.TextChannel): return await i.response.send_message("Choose a welcome channel first 🌷",ephemeral=True)
-        await i.response.defer(ephemeral=True,thinking=True); e,f,_=await build_welcome(i.user)
-        try: await ch.send(embed=e,file=f,allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
+        if i.guild is None:
+            return await i.response.send_message("This preview can only be used inside a server 🌷",ephemeral=True)
+        s=await get_settings(self.guild_id)
+        ch=i.guild.get_channel(s["channel_id"]) if s["channel_id"] else None
+        if not isinstance(ch,discord.TextChannel):
+            return await i.response.send_message("Choose a welcome channel first 🌷",ephemeral=True)
+        member=i.user if isinstance(i.user,discord.Member) else i.guild.get_member(i.user.id)
+        if member is None:
+            try:
+                member=await i.guild.fetch_member(i.user.id)
+            except discord.HTTPException:
+                return await i.response.send_message("CUTIE couldn't fetch your server member profile. Please try again 🌷",ephemeral=True)
+        await i.response.defer(ephemeral=True,thinking=True)
+        image_file=None
+        try:
+            embed,image_file,_=await build_welcome(member)
+            await ch.send(embed=embed,file=image_file,allowed_mentions=discord.AllowedMentions(users=True,roles=False,everyone=False))
+        except discord.HTTPException:
+            logging.getLogger("cutie.panel").exception("Welcome test card send failed: guild=%s channel=%s",i.guild_id,ch.id)
+            return await i.followup.send("CUTIE couldn't send the welcome test card. Check View Channel, Send Messages, Embed Links and Attach Files permissions 💗",ephemeral=True)
+        except Exception:
+            logging.getLogger("cutie.panel").exception("Welcome test preview failed for guild %s",i.guild_id)
+            return await i.followup.send("Welcome preview failed unexpectedly. Please check the host console and try again 💗",ephemeral=True)
         finally:
-            if f: f.close()
+            if image_file:
+                image_file.close()
         await send_followup_success(i,"Welcome Preview Sent!","Your test welcome card has landed in the selected channel 🌷",0xF4A7C7,"🌷  ✧  💌  ✧  🌷")
 
 
@@ -263,21 +283,36 @@ class GoodbyePanel(BasePanel):
     async def message(self,i,b): await i.response.send_modal(MessageModal(self.guild_id,await get_settings(self.guild_id),"goodbye"))
     @discord.ui.button(label="Test",emoji="💗",style=discord.ButtonStyle.primary,row=2)
     async def test(self,i,b):
+        if i.guild is None:
+            return await i.response.send_message("This preview can only be used inside a server 🌷",ephemeral=True)
         s=await get_settings(self.guild_id)
         channel_id=s.get("goodbye_channel_id") or s.get("channel_id")
         ch=i.guild.get_channel(channel_id) if channel_id else None
         if not isinstance(ch,discord.TextChannel):
             return await i.response.send_message("Choose a goodbye channel first 💌",ephemeral=True)
+        member=i.user if isinstance(i.user,discord.Member) else i.guild.get_member(i.user.id)
+        if member is None:
+            try:
+                member=await i.guild.fetch_member(i.user.id)
+            except discord.HTTPException:
+                return await i.response.send_message("CUTIE couldn't fetch your server member profile. Please try again 🌷",ephemeral=True)
         e=discord.Embed(
             title=s.get("goodbye_title") or "A member said goodbye 👋",
-            description=format_message(s.get("goodbye_message") or "We will miss you, {user}! Take care 💗",i.user),
+            description=format_message(s.get("goodbye_message") or "We will miss you, {user}! Take care 💗",member),
             color=discord.Color(s.get("goodbye_color",s["color"])),
         )
-        e.set_thumbnail(url=i.user.display_avatar.url)
+        e.set_thumbnail(url=member.display_avatar.url)
         if s.get("goodbye_footer"):
-            e.set_footer(text=format_message(s["goodbye_footer"],i.user))
+            e.set_footer(text=format_message(s["goodbye_footer"],member))
         await i.response.defer(ephemeral=True,thinking=True)
-        await ch.send(embed=e,allowed_mentions=discord.AllowedMentions.none())
+        try:
+            await ch.send(embed=e,allowed_mentions=discord.AllowedMentions.none())
+        except discord.HTTPException:
+            logging.getLogger("cutie.panel").exception("Goodbye test card send failed: guild=%s channel=%s",i.guild_id,ch.id)
+            return await i.followup.send("CUTIE couldn't send the goodbye test card. Check View Channel, Send Messages and Embed Links permissions 💗",ephemeral=True)
+        except Exception:
+            logging.getLogger("cutie.panel").exception("Goodbye test preview failed for guild %s",i.guild_id)
+            return await i.followup.send("Goodbye preview failed unexpectedly. Please check the host console and try again 💗",ephemeral=True)
         await send_followup_success(i,"Goodbye Preview Sent!","Your test goodbye card has arrived in the selected channel 🌙",0xB9A7F4,"🌙  ✧  👋  ✧  🌙")
 
 

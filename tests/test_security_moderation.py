@@ -197,6 +197,16 @@ class ModerationCaseTests(unittest.TestCase):
             self.assertEqual(await moderation.list_cases(84), [])
         asyncio.run(run())
 
+    def test_case_history_embed_uses_real_line_breaks(self):
+        from security import moderation_cases_embed
+        embed = moderation_cases_embed([{
+            "case_id": 1, "target_id": 2, "moderator_id": 3,
+            "case_type": "note", "status": "open", "reason": "Test reason",
+        }], page=0)
+        field_value = embed.fields[0].value
+        self.assertIn("\\nTest reason", field_value)
+        self.assertNotIn("\\\\nTest reason", field_value)
+
     def test_case_list_renderer_limits_reason_preview(self):
         from security import _format_case_list_line
         case = {

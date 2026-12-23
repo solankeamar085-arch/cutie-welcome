@@ -79,6 +79,49 @@ class SecuritySettingsTests(unittest.TestCase):
         self.assertFalse(security._category_has_other_channels(None, None))
 
 
+    def test_auto_setup_moves_existing_log_out_of_shared_category(self):
+        guild = MagicMock(spec=discord.Guild)
+        guild.id = 777
+        guild.default_role = MagicMock(spec=discord.Role)
+        guild.owner = MagicMock(spec=discord.Member)
+        guild.me = MagicMock(spec=discord.Member)
+        guild.me.guild_permissions.manage_channels = True
+        guild.text_channels = []
+        guild.roles = []
+
+        log_channel = MagicMock(spec=discord.TextChannel)
+        log_channel.id = 10
+        log_channel.name = security.LOG_CHANNEL_NAME
+        shared_category = MagicMock(spec=discord.CategoryChannel)
+        shared_category.id = 20
+        shared_category.name = security.LOG_CATEGORY_NAME
+        shared_category.channels = [log_channel, MagicMock(id=11)]
+        log_channel.category = shared_category
+        guild.text_channels = [log_channel]
+        guild.categories = [shared_category]
+        guild.get_channel = MagicMock(return_value=None)
+        guild.get_role = MagicMock(return_value=None)
+
+        dedicated_category = MagicMock(spec=discord.CategoryChannel)
+        dedicated_category.id = 30
+        guild.create_category = AsyncMock(return_value=dedicated_category)
+        guild.create_role = AsyncMock(side_effect=[
+            MagicMock(id=40), MagicMock(id=41), MagicMock(id=42),
+        ])
+        log_channel.edit = AsyncMock()
+
+        channel, created = asyncio.run(security.auto_create_security_logs(guild))
+
+        self.assertIs(channel, log_channel)
+        self.assertFalse(created)
+        guild.create_category.assert_awaited_once()
+        shared_category.edit.assert_not_awaited()
+        log_channel.edit.assert_awaited_once()
+        self.assertIs(log_channel.edit.await_args.kwargs["category"], dedicated_category)
+        saved = asyncio.run(security.get_security_settings(guild.id))
+        self.assertEqual(saved["log_category_id"], dedicated_category.id)
+        self.assertEqual(saved["log_channel_id"], log_channel.id)
+
     def test_role_names_are_exact_and_safe_defaults_are_documented(self):
         self.assertEqual(security.QUARANTINE_ROLE_NAME, "[ Z+Cutie's Quarantine ]")
         self.assertEqual(security.PRIME_SECURITY_ROLE_NAME, "Cutie Prime Security™")

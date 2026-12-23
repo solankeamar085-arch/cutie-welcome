@@ -368,36 +368,70 @@ class RewardStudio(discord.ui.View):
     @discord.ui.button(label="Set Level Role Reward", emoji="🎁", style=discord.ButtonStyle.success, row=0)
     async def set_role(self, i, b):
         await i.response.send_modal(RewardLevelModal(self.guild_id))
+    @discord.ui.button(label="Add Another Role", emoji="➕", style=discord.ButtonStyle.success, row=0)
+    async def add_another(self, i, b):
+        await i.response.send_modal(RewardLevelModal(self.guild_id))
     @discord.ui.button(label="Remove Reward", emoji="🧹", style=discord.ButtonStyle.secondary, row=0)
     async def remove(self, i, b):
         await i.response.send_modal(RemoveRewardModal(self.guild_id))
 
 
-class RewardLevelModal(discord.ui.Modal, title="🎁 Configure Level Reward"):
-    level = discord.ui.TextInput(label="Required level (1–500)", max_length=3)
-    role_id = discord.ui.TextInput(label="Role ID (enable Developer Mode)", max_length=20)
+class RewardLevelModal(discord.ui.Modal, title="🎁 Add Level Role"):
+    level = discord.ui.TextInput(label="Required level (1–500)", placeholder="Example: 5", max_length=3)
     def __init__(self, guild_id):
         super().__init__(); self.guild_id = guild_id
     async def on_submit(self, i):
         try:
-            level, role_id = int(self.level.value), int(self.role_id.value)
-            role = i.guild.get_role(role_id)
-            if not 1 <= level <= 500 or role is None or role.is_default() or role.managed:
+            level = int(self.level.value)
+            if not 1 <= level <= 500:
                 raise ValueError
-            me = i.guild.me
-            if me is None or not me.guild_permissions.manage_roles or role >= me.top_role:
-                return await i.response.send_message("CUTIE needs Manage Roles and its bot role must be above the reward role. Please check the role ID/level 💗", ephemeral=True)
         except ValueError:
-            return await i.response.send_message("Enter a level from 1–500 and a valid role ID from this server 💗", ephemeral=True)
+            return await i.response.send_message("Enter a level from 1–500 💗", ephemeral=True)
+        await i.response.send_message(
+            f"Choose the reward role for **Level {level}** from the menu below:",
+            view=RewardRolePicker(self.guild_id, level), ephemeral=True
+        )
+
+
+class RewardRolePicker(discord.ui.View):
+    def __init__(self, guild_id, level):
+        super().__init__(timeout=180)
+        self.guild_id, self.level = guild_id, level
+        self.add_item(RewardRoleSelect())
+
+    async def interaction_check(self, i):
+        if i.guild_id != self.guild_id or not i.user.guild_permissions.manage_guild:
+            await i.response.send_message("Manage Server permission required 💗", ephemeral=True)
+            return False
+        return True
+
+
+class RewardRoleSelect(discord.ui.RoleSelect):
+    def __init__(self):
+        super().__init__(placeholder="Tap here and choose a server role", min_values=1, max_values=1)
+
+    async def callback(self, i):
+        role = self.values[0]
+        me = i.guild.me
+        if role.is_default() or role.managed:
+            return await i.response.send_message("Please select a normal, assignable server role 💗", ephemeral=True)
+        if me is None or not me.guild_permissions.manage_roles or role >= me.top_role:
+            return await i.response.send_message(
+                "CUTIE needs Manage Roles permission and its bot role must be above the selected reward role 💗",
+                ephemeral=True
+            )
         try:
-            await set_reward(self.guild_id, level, role_id)
+            await set_reward(self.view.guild_id, self.view.level, role.id)
         except sqlite3.IntegrityError:
             return await i.response.send_message(
-                f"{role.mention} is already assigned as a reward at another level. "
-                "Each reward role can be configured for only one level; remove or change the existing reward first 💗",
-                ephemeral=True,
+                f"{role.mention} is already assigned to another level. Remove/change that reward first 💗",
+                ephemeral=True
             )
-        await i.response.send_message(f"Reward saved: {role.mention} at Level {level} 🎁", ephemeral=True)
+        await i.response.send_message(
+            f"Reward saved: {role.mention} at **Level {self.view.level}** 🎁\n"
+            "Use **Add Another Role** below to configure the next level.",
+            view=RewardStudio(self.view.guild_id), ephemeral=True
+        )
 
 
 class RemoveRewardModal(discord.ui.Modal, title="🧹 Remove Level Reward"):
@@ -477,6 +511,34 @@ async def leaderboard_embed(guild, cfg):
     return embed
 
 
+class RankedBannerUploadModal(discord.ui.Modal, title="🖼️ Upload Ranked Card Banner"):
+    upload = discord.ui.Label(
+        text="Choose banner image",
+        description="PNG, JPG, GIF or WEBP • max 8 MB",
+        component=discord.ui.FileUpload(required=True, min_values=1, max_values=1),
+    )
+    def __init__(self, guild_id):
+        super().__init__(); self.guild_id = guild_id
+    async def on_submit(self, i):
+        if not self.upload.component.values:
+            return await i.response.send_message("Please attach an image first 💗", ephemeral=True)
+        attachment = self.upload.component.values[0]
+        if attachment.content_type not in {"image/png", "image/jpeg", "image/gif", "image/webp"} or attachment.size > 8 * 1024 * 1024:
+            return await i.response.send_message("Please upload PNG/JPG/GIF/WEBP under 8 MB 💗", ephemeral=True)
+        if i.channel is None:
+            return await i.response.send_message("Try banner upload from a server text channel 💗", ephemeral=True)
+        try:
+            uploaded = await i.channel.send(
+                content="🖼️ **CUTIE Ranked Card Banner** — uploaded by a server manager.",
+                file=await attachment.to_file()
+            )
+            await save_config(self.guild_id, rank_banner_url=uploaded.attachments[0].url)
+        except (discord.HTTPException, IndexError):
+            log.exception("Failed to upload/save ranked card banner for guild %s", self.guild_id)
+            return await i.response.send_message("Banner upload failed. Check bot permissions and try again 💗", ephemeral=True)
+        await i.response.send_message("Ranked Card banner uploaded and saved! 🎨 Image is posted in this channel for persistent storage. Use Preview My Card to check it.", ephemeral=True)
+
+
 class RankedStudio(discord.ui.View):
     def __init__(self, guild_id):
         super().__init__(timeout=300); self.guild_id = guild_id
@@ -487,7 +549,10 @@ class RankedStudio(discord.ui.View):
     @discord.ui.button(label="Customize Card", emoji="🎨", style=discord.ButtonStyle.primary, row=0)
     async def customize(self, i, b):
         await i.response.send_modal(RankedCardModal(self.guild_id, await get_config(self.guild_id)))
-    @discord.ui.button(label="Preview My Card", emoji="👀", style=discord.ButtonStyle.success, row=0)
+    @discord.ui.button(label="Upload Banner", emoji="🖼️", style=discord.ButtonStyle.success, row=0)
+    async def upload_banner(self, i, b):
+        await i.response.send_modal(RankedBannerUploadModal(self.guild_id))
+    @discord.ui.button(label="Preview My Card", emoji="👀", style=discord.ButtonStyle.secondary, row=0)
     async def preview(self, i, b):
         cfg = await get_config(self.guild_id); xp = await get_member_xp(self.guild_id, i.user.id)
         await i.response.send_message(embed=level_embed(i.user, xp, cfg), ephemeral=True)

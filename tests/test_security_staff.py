@@ -30,12 +30,20 @@ class StaffAssignmentTests(unittest.TestCase):
                              "staff_profile_saved")
 
     def test_invalid_target_profile_and_permission_fail_closed(self):
-        for args in ((1, "everyone", 3, "low", 9), (1, "role", 3, "root", 9)):
+        for args in ((1, "everyone", 3, "low", 9), (1, "role", 3, "root", 9),
+                     (True, "role", 3, "low", 9), (1, "role", False, "low", 9),
+                     (1, "role", 3, "low", True), (1, "role", 3, None, 9)):
             with self.assertRaises(ValueError):
                 asyncio.run(security_staff.save_staff_assignment(*args))
         with self.assertRaises(ValueError):
             asyncio.run(security_staff.save_staff_assignment(1, "role", 3, "low", 9,
                                                              {"not.real"}, set()))
+        with self.assertRaises(ValueError):
+            asyncio.run(security_staff.save_staff_assignment(1, "role", 3, "low", 9,
+                                                             ["moderation.ban"], set()))
+        with self.assertRaises(ValueError):
+            asyncio.run(security_staff.save_staff_assignment(1, "role", 3, "low", 9,
+                                                             {3}, set()))
 
     def test_backend_guard_uses_saved_role_and_custom_deny(self):
         asyncio.run(security_staff.save_staff_assignment(1, "role", 22, "high", 9,

@@ -78,6 +78,26 @@ class AutomodPanelAccessTests(unittest.IsolatedAsyncioTestCase):
         interaction.response.send_message.assert_awaited_once()
         self.assertIn("staff profile", interaction.response.send_message.await_args.args[0])
 
+    async def test_basic_settings_reports_database_load_failure(self):
+        panel = AutomodConfigPanel(guild_id=123, user_id=456)
+        panel.selected_rule = "spam"
+        interaction = SimpleNamespace(response=SimpleNamespace(send_message=AsyncMock(), send_modal=AsyncMock()))
+        with patch("security_automod_ui.get_automod_config", new=AsyncMock(side_effect=RuntimeError("db down"))):
+            await panel.basic_settings(interaction, None)
+        interaction.response.send_message.assert_awaited_once()
+        self.assertIn("couldn't be loaded", interaction.response.send_message.await_args.args[0])
+        interaction.response.send_modal.assert_not_awaited()
+
+    async def test_advanced_settings_reports_database_load_failure(self):
+        panel = AutomodConfigPanel(guild_id=123, user_id=456)
+        panel.selected_rule = "spam"
+        interaction = SimpleNamespace(response=SimpleNamespace(send_message=AsyncMock(), send_modal=AsyncMock()))
+        with patch("security_automod_ui.get_automod_config", new=AsyncMock(side_effect=RuntimeError("db down"))):
+            await panel.advanced_settings(interaction, None)
+        interaction.response.send_message.assert_awaited_once()
+        self.assertIn("couldn't be loaded", interaction.response.send_message.await_args.args[0])
+        interaction.response.send_modal.assert_not_awaited()
+
 
 if __name__ == "__main__":
     unittest.main()

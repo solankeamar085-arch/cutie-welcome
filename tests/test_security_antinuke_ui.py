@@ -29,7 +29,7 @@ class AntiNukePanelGuardTests(unittest.IsolatedAsyncioTestCase):
         interaction = SimpleNamespace(response=SimpleNamespace(send_message=AsyncMock()))
         select = SimpleNamespace(values=["channel_delete"])
         with patch("security_antinuke.get_rule_config", new=AsyncMock(side_effect=RuntimeError("db offline"))):
-            await view.rule_select(interaction, select)
+            await view.rule_select.callback(interaction)
         interaction.response.send_message.assert_awaited_once()
         self.assertIn("couldn't be loaded", interaction.response.send_message.await_args.args[0])
         self.assertEqual(view.rule_key, "channel_delete")
@@ -39,7 +39,7 @@ class AntiNukePanelGuardTests(unittest.IsolatedAsyncioTestCase):
         interaction = SimpleNamespace(response=SimpleNamespace(send_message=AsyncMock()))
         button = SimpleNamespace()
         with patch("security_antinuke.save_rule_config", new=AsyncMock(side_effect=RuntimeError("db offline"))):
-            await view.save_rule(interaction, button)
+            await view.save_rule.callback(interaction)
         interaction.response.send_message.assert_awaited_once()
         message = interaction.response.send_message.await_args.args[0]
         self.assertIn("save failed safely", message)

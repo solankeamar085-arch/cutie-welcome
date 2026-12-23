@@ -96,6 +96,26 @@ class ModerationCaseTests(unittest.TestCase):
                              "failed Discord action must not be recorded as successful")
         asyncio.run(run())
 
+
+    def test_self_owner_and_bot_targets_are_blocked(self):
+        async def run():
+            guild = SimpleNamespace(id=81, owner_id=1)
+            guild.me = SimpleNamespace(id=9, top_role=20,
+                guild_permissions=SimpleNamespace(kick_members=True))
+            moderator = SimpleNamespace(id=33, guild=guild, top_role=15)
+            targets = [
+                SimpleNamespace(id=33, guild=guild, top_role=10),  # moderator self
+                SimpleNamespace(id=1, guild=guild, top_role=10),   # server owner
+                SimpleNamespace(id=9, guild=guild, top_role=10),   # bot itself
+            ]
+            for target in targets:
+                with self.subTest(target_id=target.id):
+                    with self.assertRaises(ValueError):
+                        await moderation.execute_member_action(
+                            guild, target, moderator, "kick", "Protection regression test")
+            self.assertEqual(await moderation.list_cases(81), [])
+        asyncio.run(run())
+
     def test_list_filters_and_limit(self):
         asyncio.run(moderation.create_case(1,2,3,"warn","a"))
         asyncio.run(moderation.create_case(1,5,3,"note","b"))

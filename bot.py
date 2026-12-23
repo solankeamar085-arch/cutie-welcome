@@ -152,7 +152,7 @@ async def on_app_command_error(interaction: discord.Interaction, error: app_comm
                 bot.tree.clear_commands(guild=interaction.guild)
                 bot.tree.copy_global_to(guild=interaction.guild)
                 refreshed = await bot.tree.sync(guild=interaction.guild)
-                log.warning("Mismatch recovery synced guild commands: %s", [c.qualified_name for c in refreshed])
+                log.warning("Mismatch recovery synced guild commands: %s", [getattr(c, "qualified_name", getattr(c, "name", str(c))) for c in refreshed])
                 await interaction.followup.send(
                     "Discord command definitions were refreshed. Please run this command again. If it still fails, send the host log to the bot developer.",
                     ephemeral=True,

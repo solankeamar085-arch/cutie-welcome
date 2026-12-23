@@ -69,28 +69,13 @@ async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextC
     # Recover by name if the saved channel was removed/recreated outside the bot.
     existing = discord.utils.get(guild.text_channels, name=LOG_CHANNEL_NAME)
     category = discord.utils.get(guild.categories, name=LOG_CATEGORY_NAME)
-    if existing:
-        if existing.category:
-            category = existing.category
-        await save_log_setup(guild.id, existing.id, category.id if category else 0)
-        return existing, False
-
     me = guild.me
     if me is None:
         raise RuntimeError("CUTIE bot member is not available in this server yet.")
-    missing = [name for name, allowed in (
-        ("Manage Channels", me.guild_permissions.manage_channels),
-        ("Manage Roles", me.guild_permissions.manage_roles),
-    ) if not allowed]
-    if missing:
-        raise PermissionError("CUTIE needs " + " and ".join(missing) + " to create a private security log channel.")
+    if not me.guild_permissions.manage_channels:
+        raise PermissionError("CUTIE needs Manage Channels to create and secure the private security log channel.")
 
-    if category is None:
-        category = await guild.create_category(
-            LOG_CATEGORY_NAME,
-            reason="CUTIE Security Auto Setup",
-        )
-
+    # Apply privacy at category level too, so sibling channels inherit a private default.
     overwrites = {
         guild.default_role: discord.PermissionOverwrite(
             view_channel=False, send_messages=False, read_message_history=False
@@ -106,16 +91,41 @@ async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextC
             view_channel=True, send_messages=True, read_message_history=True
         )
 
-    channel = await guild.create_text_channel(
-        LOG_CHANNEL_NAME,
-        category=category,
-        overwrites=overwrites,
-        topic="Private CUTIE security, moderation and protection event logs. Configure staff access in /security.",
-        reason="CUTIE Security Auto Setup",
-    )
+    if category is None:
+        category = await guild.create_category(
+            LOG_CATEGORY_NAME,
+            overwrites=overwrites,
+            reason="CUTIE Security Auto Setup",
+        )
+    else:
+        # Existing category may have permissive overwrites; explicitly secure it.
+        await category.edit(overwrites=overwrites, reason="Secure CUTIE Security Auto Setup category")
+
+    if existing:
+        # A channel found by name may have been public or misconfigured. Repair
+        # its overwrites before saving/reusing it; do not trust its old ACL.
+        await existing.edit(
+            category=category,
+            overwrites=overwrites,
+            topic="Private CUTIE security, moderation and protection event logs. Configure staff access in /security.",
+            reason="Secure existing CUTIE Security Auto Setup log channel",
+        )
+        channel = existing
+        created = False
+    else:
+        channel = await guild.create_text_channel(
+            LOG_CHANNEL_NAME,
+            category=category,
+            overwrites=overwrites,
+            topic="Private CUTIE security, moderation and protection event logs. Configure staff access in /security.",
+            reason="CUTIE Security Auto Setup",
+        )
+        created = True
+
     await save_log_setup(guild.id, channel.id, category.id)
-    log.info("Created security log channel %s for guild %s", channel.id, guild.id)
-    return channel, True
+    log.info("Prepared security log channel %s for guild %s (created=%s)", channel.id, guild.id, created)
+    return channel, created
+
 
 
 def security_embed(guild: discord.Guild) -> discord.Embed:

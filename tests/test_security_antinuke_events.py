@@ -4,6 +4,44 @@ import security_antinuke_events
 
 
 class AntiNukeEventHandlerTests(unittest.TestCase):
+    def test_member_remove_counts_only_verified_kick_audit(self):
+        import asyncio
+        from unittest.mock import AsyncMock, patch, MagicMock
+
+        member = MagicMock()
+        member.id = 123
+        member.guild = MagicMock()
+
+        async def scenario():
+            with patch.object(security_antinuke_events, "_recent_audit_actor",
+                              AsyncMock(return_value=(MagicMock(), MagicMock()))) as audit, \
+                 patch.object(security_antinuke_events, "handle_detected_event",
+                              AsyncMock()) as handle:
+                await security_antinuke_events.on_member_remove(member)
+                audit.assert_awaited_once_with(
+                    member.guild, discord.AuditLogAction.kick, 123,
+                    unittest.mock.ANY
+                )
+                handle.assert_awaited_once_with(member.guild, "member_kick", 123)
+
+            with patch.object(security_antinuke_events, "_recent_audit_actor",
+                              AsyncMock(return_value=(None, None))), \
+                 patch.object(security_antinuke_events, "handle_detected_event",
+                              AsyncMock()) as handle:
+                await security_antinuke_events.on_member_remove(member)
+                handle.assert_not_awaited()
+
+        asyncio.run(scenario())
+
+    def test_register_antinuke_listeners_includes_member_remove(self):
+        from unittest.mock import MagicMock
+
+        bot = MagicMock()
+        security_antinuke_events.register_antinuke_listeners(bot)
+        registered = {call.args[1] for call in bot.add_listener.call_args_list}
+        self.assertIn("on_member_remove", registered)
+        self.assertIn("on_member_ban", registered)
+
     def test_audit_actions_cover_configured_detection_rules(self):
         self.assertEqual(set(security_antinuke_events.AUDIT_ACTIONS),
                          set(__import__("security_antinuke").RULES))

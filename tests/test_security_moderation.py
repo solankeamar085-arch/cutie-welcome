@@ -251,4 +251,27 @@ class ModerationCaseTests(unittest.TestCase):
             self.assertIsNone(case["resolved_by"])
         asyncio.run(run())
 
+    def test_timeout_applies_requested_duration_and_records_case(self):
+        async def run():
+            guild = SimpleNamespace(id=95, owner_id=1)
+            guild.me = SimpleNamespace(id=9, top_role=20,
+                guild_permissions=SimpleNamespace(moderate_members=True))
+            target = SimpleNamespace(id=26, guild=guild, top_role=10)
+            moderator = SimpleNamespace(id=48, guild=guild, top_role=15)
+            target.applied_timeout = None
+            target.timeout_reason = None
+            async def timeout(duration, reason=None):
+                target.applied_timeout = duration
+                target.timeout_reason = reason
+            target.timeout = timeout
+            case_id = await moderation.execute_member_action(
+                guild, target, moderator, "timeout", "Timeout regression", 600)
+            self.assertEqual(target.applied_timeout.total_seconds(), 600)
+            self.assertEqual(target.timeout_reason, "Timeout regression")
+            case = await moderation.get_case(95, case_id)
+            self.assertEqual(case["case_type"], "timeout")
+            self.assertEqual(case["target_id"], 26)
+            self.assertEqual(case["reason"], "Timeout regression")
+        asyncio.run(run())
+
 if __name__=="__main__": unittest.main()

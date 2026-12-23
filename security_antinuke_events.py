@@ -85,6 +85,11 @@ async def handle_detected_event(guild: discord.Guild, rule_key: str,
         await _send_alert(guild, config,
             f"🛡️ AntiNuke threshold reached for trusted staff {actor} (ID {actor.id}) on {RULES[rule_key]} ({count}/{config['threshold']}). No automatic punishment.")
         return
+    actor_member = guild.get_member(actor.id)
+    if actor_member is None:
+        await _send_alert(guild, config,
+            f"⚠️ AntiNuke threshold reached for {actor} (ID {actor.id}), but the actor is not a cached guild member. No member punishment applied.")
+        return
     selected = set(config["punishments"])
     requested = selected & AUTO_ACTIONS
     manual = selected & HIGH_IMPACT_MANUAL

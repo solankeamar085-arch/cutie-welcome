@@ -63,21 +63,21 @@ async def build_overview(guild):
     ]
     sec_ok = sum(ok for _, ok in security_checks)
     sec_percent = round(sec_ok * 100 / len(security_checks))
-    sec_lines = "\\n".join(f"{'🟢' if ok else '🔴'} {name}" for name, ok in security_checks)
-    module_lines = "\\n".join(f"{'🟢' if enabled else '⚪'} {name} • {'ON' if enabled else 'OFF'}" for name, enabled in modules)
+    sec_lines = "\n".join(f"{'🟢' if ok else '🔴'} {name}" for name, ok in security_checks)
+    module_lines = "\n".join(f"{'🟢' if enabled else '⚪'} {name} • {'ON' if enabled else 'OFF'}" for name, enabled in modules)
 
     e = discord.Embed(
         title="୨୧ CUTIE • System Overview",
-        description="♡ Live module overview for this server\\n> 🌸 **Bot status:** Online • Dashboard refreshed just now",
+        description="♡ Live module overview for this server\n> 🌸 **Bot status:** Online • Dashboard refreshed just now",
         color=discord.Color(ACCENT),
     )
-    e.add_field(name="🌸 Active Modules", value=f"**{percent}%**  •  {active}/{total} enabled\\n{'🩷' * active}{'🤍' * (total-active)}", inline=True)
+    e.add_field(name="🌸 Active Modules", value=f"**{percent}%**  •  {active}/{total} enabled\n{'🩷' * active}{'🤍' * (total-active)}", inline=True)
     e.add_field(name="🫧 Disabled Modules", value=f"**{100-percent}%**  •  {total-active}/{total} off", inline=True)
-    e.add_field(name="🛡️ Security Status", value=f"**{sec_percent}% permission checks passed**\\n{sec_lines}", inline=False)
-    e.add_field(name="🧰 Utility Status", value="🟢 **Online** • /setup, /cute ping, /hex set\\n🟢 Database-backed settings • Discord interaction commands", inline=False)
+    e.add_field(name="🛡️ Security Status", value=f"**{sec_percent}% permission checks passed**\n{sec_lines}", inline=False)
+    e.add_field(name="🧰 Utility Status", value="🟢 **Online** • /setup, /cute ping, /hex set\n🟢 Database-backed settings • Discord interaction commands", inline=False)
     e.add_field(name="🌷 Module Status", value=module_lines, inline=False)
-    e.add_field(name="📊 Activity Snapshot", value=f"🎫 Tickets: **{tickets}**\\n🚨 Reports: **{reports}**\\n📝 Applications: **{applications}**\\n🎀 Role panels: **{role_panels}**", inline=True)
-    e.add_field(name="🏡 Server", value=f"Members: **{guild.member_count or 'Unknown'}**\\nModules are counted from saved setup state.", inline=True)
+    e.add_field(name="📊 Activity Snapshot", value=f"🎫 Tickets: **{tickets}**\n🚨 Reports: **{reports}**\n📝 Applications: **{applications}**\n🎀 Role panels: **{role_panels}**", inline=True)
+    e.add_field(name="🏡 Server", value=f"Members: **{guild.member_count or 'Unknown'}**\nModules are counted from saved setup state.", inline=True)
     e.set_footer(text="CUTIE • Live configuration overview ♡ | Green means configured/enabled, not a full security audit.")
     return e
 

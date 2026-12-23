@@ -113,6 +113,19 @@ def _category_has_other_channels(category, existing_channel) -> bool:
     return any(child.id != getattr(existing_channel, "id", None) for child in category.channels)
 
 
+def _staff_log_overwrites(guild, role_ids: dict[str, int]) -> dict:
+    """Return read-only log access for configured security staff roles only."""
+    overwrites = {}
+    for key in ("prime", "unbypassable"):
+        role_id = role_ids.get(key)
+        role = guild.get_role(int(role_id)) if role_id else None
+        if role is not None:
+            overwrites[role] = discord.PermissionOverwrite(
+                view_channel=True, read_message_history=True, send_messages=False
+            )
+    return overwrites
+
+
 async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextChannel, bool]:
     """Create or safely reuse the dedicated security category/log channel."""
     settings = await get_security_settings(guild.id)
@@ -219,15 +232,7 @@ async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextC
     # Grant read-only access to the two configured staff marker roles; the
     # quarantine role intentionally receives no access. CUTIE commands still
     # enforce the finer-grained profile permissions independently.
-    staff_overwrites = {
-        guild.get_role(role_ids["prime"]): discord.PermissionOverwrite(
-            view_channel=True, read_message_history=True, send_messages=False
-        ),
-        guild.get_role(role_ids["unbypassable"]): discord.PermissionOverwrite(
-            view_channel=True, read_message_history=True, send_messages=False
-        ),
-    }
-    staff_overwrites = {role: overwrite for role, overwrite in staff_overwrites.items() if role is not None}
+    staff_overwrites = _staff_log_overwrites(guild, role_ids)
     if staff_overwrites:
         await category.edit(
             overwrites={**category.overwrites, **staff_overwrites},

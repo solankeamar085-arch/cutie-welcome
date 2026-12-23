@@ -50,6 +50,24 @@ class StaffAssignmentTests(unittest.TestCase):
         self.assertFalse(denied)
         self.assertFalse(unknown)
 
+    def test_member_profile_overrides_role_profile_but_role_deny_still_wins(self):
+        asyncio.run(security_staff.save_staff_assignment(1, "role", 22, "high", 9,
+                                                         set(), {"moderation.kick"}))
+        asyncio.run(security_staff.save_staff_assignment(1, "member", 55, "low", 9))
+        # Direct member tier replaces the inherited High role tier.
+        self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
+            1, 55, 1, {22}, "moderation.ban")))
+        # Explicit deny from any applicable role/member assignment is global.
+        self.assertFalse(asyncio.run(security_staff.staff_permission_allowed(
+            1, 55, 1, {22}, "moderation.kick")))
+
+    def test_role_custom_allow_applies_with_member_profile(self):
+        asyncio.run(security_staff.save_staff_assignment(1, "role", 22, "low", 9,
+                                                         {"moderation.ban"}, set()))
+        asyncio.run(security_staff.save_staff_assignment(1, "member", 55, "low", 9))
+        self.assertTrue(asyncio.run(security_staff.staff_permission_allowed(
+            1, 55, 1, {22}, "moderation.ban")))
+
     def test_owner_guard_only_allows_known_permissions(self):
         self.assertTrue(asyncio.run(security_staff.staff_permission_allowed(
             1, 1, 1, set(), "security.manage_staff")))

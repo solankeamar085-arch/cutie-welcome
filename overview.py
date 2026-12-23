@@ -1,0 +1,103 @@
+import sqlite3
+import discord
+from discord import app_commands
+
+from config import DB_PATH
+from database import get_settings
+import leveling
+
+ACCENT = 0xECA9D2
+
+
+def _db():
+    con = sqlite3.connect(DB_PATH)
+    con.row_factory = sqlite3.Row
+    return con
+
+
+def _table_exists(con, name):
+    return con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone() is not None
+
+
+def _count(con, table, guild_id):
+    if not _table_exists(con, table):
+        return 0
+    try:
+        row = con.execute(f"SELECT COUNT(*) FROM {table} WHERE guild_id=?", (guild_id,)).fetchone()
+        return int(row[0])
+    except sqlite3.Error:
+        return 0
+
+
+async def build_overview(guild):
+    settings = await get_settings(guild.id)
+    level_cfg = await leveling.get_config(guild.id)
+    with _db() as con:
+        ta = con.execute("SELECT * FROM cutie_ta_config WHERE guild_id=?", (guild.id,)).fetchone() if _table_exists(con, "cutie_ta_config") else None
+        role_panels = _count(con, "role_panels", guild.id)
+        tickets = _count(con, "cutie_tickets", guild.id)
+        reports = _count(con, "cutie_reports", guild.id)
+        applications = _count(con, "cutie_applications", guild.id)
+
+    modules = [
+        ("🌷 Welcome", bool(settings.get("enabled") and settings.get("channel_id"))),
+        ("🌙 Goodbye", bool(settings.get("goodbye_enabled") and (settings.get("goodbye_channel_id") or settings.get("channel_id")))),
+        ("🎭 Member Auto Role", bool(settings.get("auto_member_enabled") and settings.get("auto_member_role_ids"))),
+        ("🤖 Bot Auto Role", bool(settings.get("auto_bot_enabled") and settings.get("auto_bot_role_ids"))),
+        ("📈 Level / XP", bool(level_cfg.get("enabled"))),
+        ("🎫 Ticket", bool(ta and ta["ticket_panel_channel"] and ta["ticket_category"] and ta["ticket_staff_role"])),
+        ("🚨 Report", bool(ta and ta["report_staff_role"])),
+        ("📝 Apply", bool(ta and ta["apply_panel_channel"] and ta["apply_review_channel"] and ta["apply_staff_role"])),
+        ("🎀 Role Panels", role_panels > 0),
+    ]
+    active = sum(enabled for _, enabled in modules)
+    total = len(modules)
+    percent = round(active * 100 / total) if total else 0
+
+    me = guild.me
+    security_checks = [
+        ("Manage Roles", bool(me and me.guild_permissions.manage_roles)),
+        ("View Channels", bool(me and me.guild_permissions.view_channel)),
+        ("Send Messages", bool(me and me.guild_permissions.send_messages)),
+        ("Embed Links", bool(me and me.guild_permissions.embed_links)),
+    ]
+    sec_ok = sum(ok for _, ok in security_checks)
+    sec_percent = round(sec_ok * 100 / len(security_checks))
+    sec_lines = "\\n".join(f"{'🟢' if ok else '🔴'} {name}" for name, ok in security_checks)
+    module_lines = "\\n".join(f"{'🟢' if enabled else '⚪'} {name} • {'ON' if enabled else 'OFF'}" for name, enabled in modules)
+
+    e = discord.Embed(
+        title="୨୧ CUTIE • System Overview",
+        description="♡ Live module overview for this server\\n> 🌸 **Bot status:** Online • Dashboard refreshed just now",
+        color=discord.Color(ACCENT),
+    )
+    e.add_field(name="🌸 Active Modules", value=f"**{percent}%**  •  {active}/{total} enabled\\n{'🩷' * active}{'🤍' * (total-active)}", inline=True)
+    e.add_field(name="🫧 Disabled Modules", value=f"**{100-percent}%**  •  {total-active}/{total} off", inline=True)
+    e.add_field(name="🛡️ Security Status", value=f"**{sec_percent}% permission checks passed**\\n{sec_lines}", inline=False)
+    e.add_field(name="🧰 Utility Status", value="🟢 **Online** • /setup, /cute ping, /hex set\\n🟢 Database-backed settings • Discord interaction commands", inline=False)
+    e.add_field(name="🌷 Module Status", value=module_lines, inline=False)
+    e.add_field(name="📊 Activity Snapshot", value=f"🎫 Tickets: **{tickets}**\\n🚨 Reports: **{reports}**\\n📝 Applications: **{applications}**\\n🎀 Role panels: **{role_panels}**", inline=True)
+    e.add_field(name="🏡 Server", value=f"Members: **{guild.member_count or 'Unknown'}**\\nModules are counted from saved setup state.", inline=True)
+    e.set_footer(text="CUTIE • Live configuration overview ♡ | Green means configured/enabled, not a full security audit.")
+    return e
+
+
+class OverviewView(discord.ui.View):
+    def __init__(self, guild_id):
+        super().__init__(timeout=300)
+        self.guild_id = guild_id
+
+    @discord.ui.button(label="Refresh Overview", emoji="🔄", style=discord.ButtonStyle.primary)
+    async def refresh(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.guild_id != self.guild_id:
+            return await interaction.response.send_message("This overview belongs to another server 💗", ephemeral=True)
+        await interaction.response.edit_message(embed=await build_overview(interaction.guild), view=OverviewView(self.guild_id))
+
+
+@app_commands.guild_only()
+async def overview_command(interaction: discord.Interaction):
+    await interaction.response.send_message(
+        embed=await build_overview(interaction.guild),
+        view=OverviewView(interaction.guild_id),
+        ephemeral=True,
+    )

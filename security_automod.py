@@ -92,3 +92,29 @@ async def save_automod_config(guild_id: int, rule: str, config: dict, actor_id: 
             json.dumps({"rule": rule, "enabled": normalized["enabled"], "punishments": normalized["punishments"]})))
         await db.commit()
     return normalized
+
+
+
+async def get_all_automod_configs(guild_id: int) -> dict:
+    """Read and validate every rule in one SQLite connection per message."""
+    if type(guild_id) is not int or guild_id <= 0:
+        raise ValueError("Invalid guild ID.")
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "SELECT rule_key, config_json FROM cutie_automod_rules WHERE guild_id=?",
+            (guild_id,),
+        )
+        rows = await cur.fetchall()
+    stored = {}
+    for rule_key, raw in rows:
+        if rule_key not in RULES:
+            log.warning("Ignoring unknown Automod rule key in DB guild=%s rule=%s", guild_id, rule_key)
+            continue
+        try:
+            stored[rule_key] = validate_config(rule_key, json.loads(raw))
+        except (json.JSONDecodeError, TypeError, ValueError):
+            log.error("Corrupt Automod config guild=%s rule=%s; safe defaults returned", guild_id, rule_key)
+            safe = validate_config(rule_key, DEFAULT)
+            safe["enabled"] = False
+            stored[rule_key] = safe
+    return {rule: stored.get(rule, validate_config(rule, DEFAULT)) for rule in RULES}

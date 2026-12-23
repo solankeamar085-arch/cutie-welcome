@@ -107,7 +107,17 @@ def detect_rule(rule, message, text, cfg, now, key):
     if rule == "invite_links":
         return bool(INVITE_RE.search(text))
     if rule == "bad_words":
-        return any(word in text.casefold() for word in cfg["words"])
+        folded = text.casefold()
+        for word in cfg["words"]:
+            phrase = str(word).strip().casefold()
+            if not phrase:
+                continue
+            # Match whole words/phrases, not accidental substrings inside
+            # unrelated words (e.g. "ass" in "class").
+            pattern = r"(?<!\\w)" + r"\\s+".join(re.escape(part) for part in phrase.split()) + r"(?!\\w)"
+            if re.search(pattern, folded):
+                return True
+        return False
     if rule == "caps":
         letters = [ch for ch in text if ch.isalpha()]
         return len(text) >= 10 and bool(letters) and sum(ch.isupper() for ch in letters) / len(letters) * 100 >= cfg["max_caps_percent"]

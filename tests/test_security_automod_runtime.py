@@ -37,6 +37,16 @@ class AutomodDetectorTests(unittest.TestCase):
         self.assertTrue(detect_rule("bad_words", self.message(), "A BADWORD!", self.cfg, 1, self.key))
         self.assertFalse(detect_rule("bad_words", self.message(), "safe text", self.cfg, 1, self.key))
 
+    def test_word_filter_avoids_partial_word_false_positive(self):
+        self.cfg["words"] = ["ass"]
+        self.assertFalse(detect_rule("bad_words", self.message(), "class assignment", self.cfg, 1, self.key))
+        self.assertTrue(detect_rule("bad_words", self.message(), "That is an ass!", self.cfg, 1, self.key))
+
+    def test_word_filter_supports_phrases(self):
+        self.cfg["words"] = ["bad word"]
+        self.assertTrue(detect_rule("bad_words", self.message(), "BAD   WORD!", self.cfg, 1, self.key))
+        self.assertFalse(detect_rule("bad_words", self.message(), "badword", self.cfg, 1, self.key))
+
     def test_caps_uses_configured_percent(self):
         self.assertTrue(detect_rule("caps", self.message(), "THIS IS ALL CAPS", self.cfg, 1, self.key))
         self.assertFalse(detect_rule("caps", self.message(), "This is mixed Case", self.cfg, 1, self.key))

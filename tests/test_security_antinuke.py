@@ -64,6 +64,8 @@ class AntiNukeConfigTests(unittest.TestCase):
     def test_invalid_rule_and_values_rejected(self):
         with self.assertRaises(ValueError):
             security_antinuke.validate_rule_config("not_a_rule", {})
+        with self.assertRaises(ValueError):
+            security_antinuke.validate_rule_config("channel_delete", {"threshhold": 5})
         for config in (
             {"threshold": 1},
             {"threshold": True},

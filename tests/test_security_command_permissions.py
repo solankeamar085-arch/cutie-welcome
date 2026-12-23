@@ -109,5 +109,35 @@ class ModerateCommandPermissionTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_action_applied_but_case_save_failed_warns_not_to_retry(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.guild.owner_id = 1
+            interaction.user.id = 55
+            interaction.user.roles = []
+            interaction.response.defer = AsyncMock()
+            interaction.followup.send = AsyncMock()
+            target = MagicMock()
+            target.mention = "<@77>"
+
+            from security_moderation import ActionAppliedCaseLoggingError
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \\
+                 patch("security_moderation.execute_member_action", AsyncMock(side_effect=ActionAppliedCaseLoggingError("action done, record failed"))) as execute:
+                await security.moderate_member(interaction, target, "ban", "Test reason")
+
+            execute.assert_awaited_once()
+            interaction.response.defer.assert_awaited_once()
+            interaction.followup.send.assert_awaited_once()
+            response = interaction.response # defer confirms initial response was acknowledged
+            message = interaction.followup.send.await_args.args[0]
+            self.assertIn("action was applied", message)
+            self.assertIn("could not save its moderation case", message)
+            self.assertIn("Do not retry automatically", message)
+            self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
+
+        asyncio.run(run())
+
 if __name__ == "__main__":
     unittest.main()

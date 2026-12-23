@@ -74,9 +74,15 @@ async def handle_detected_event(guild: discord.Guild, rule_key: str,
         return
     if actor.id == guild.owner_id or actor.id == bot_member.id:
         return
-    if actor.id in config["exempt_member_ids"] or any(
-        role.id in config["exempt_role_ids"] for role in getattr(actor, "roles", [])
-    ):
+    # Audit-log entry.user is often discord.User, not discord.Member. Resolve
+    # the guild member before checking role exemptions or CUTIE staff profiles.
+    actor_member = guild.get_member(actor.id)
+    if actor_member is None:
+        await _send_alert(guild, config,
+            f"⚠️ AntiNuke detected {RULES[rule_key]} by {actor} (ID {actor.id}), but guild membership/roles couldn't be verified. No punishment applied.")
+        return
+    actor_role_ids = {role.id for role in actor_member.roles}
+    if actor.id in config["exempt_member_ids"] or actor_role_ids.intersection(config["exempt_role_ids"]):
         return
     triggered, count, config = await record_event_and_check_threshold(
         guild.id, rule_key, actor.id, happened_at or time.time())
@@ -84,15 +90,10 @@ async def handle_detected_event(guild: discord.Guild, rule_key: str,
         return
     authorized = await staff_permission_allowed(
         guild.id, actor.id, guild.owner_id,
-        {role.id for role in getattr(actor, "roles", [])}, "antinuke.execute_response")
+        actor_role_ids, "antinuke.execute_response")
     if authorized:
         await _send_alert(guild, config,
-            f"🛡️ AntiNuke threshold reached for trusted staff {actor} (ID {actor.id}) on {RULES[rule_key]} ({count}/{config['threshold']}). No automatic punishment.")
-        return
-    actor_member = guild.get_member(actor.id)
-    if actor_member is None:
-        await _send_alert(guild, config,
-            f"⚠️ AntiNuke threshold reached for {actor} (ID {actor.id}), but the actor is not a cached guild member. No member punishment applied.")
+            f"🛡️ AntiNuke threshold reached for trusted staff {actor_member} (ID {actor.id}) on {RULES[rule_key]} ({count}/{config['threshold']}). No automatic punishment.")
         return
     selected = set(config["punishments"])
     requested = selected & AUTO_ACTIONS
@@ -108,13 +109,17 @@ async def handle_detected_event(guild: discord.Guild, rule_key: str,
     if "timeout" in requested and actor_member is not None:
         if not bot_member.guild_permissions.moderate_members:
             await _send_alert(guild, config, "⚠️ CUTIE lacks Moderate Members; timeout skipped. Other configured safe actions will still be checked.")
-        try:
-            duration = min(max(config["timeout_seconds"], 60), 2419200)
-            await actor_member.timeout(discord.utils.utcnow() + __import__("datetime").timedelta(seconds=duration),
-                                reason=f"CUTIE AntiNuke threshold: {rule_key}")
-        except (discord.Forbidden, discord.HTTPException):
-            log.exception("AntiNuke timeout failed for actor %s in guild %s", actor.id, guild.id)
-            await _send_alert(guild, config, "⚠️ Timeout action failed; check bot role hierarchy.")
+        else:
+            try:
+                from datetime import timedelta
+                duration = min(max(config["timeout_seconds"], 60), 2419200)
+                await actor_member.timeout(
+                    discord.utils.utcnow() + timedelta(seconds=duration),
+                    reason=f"CUTIE AntiNuke threshold: {rule_key}",
+                )
+            except (discord.Forbidden, discord.HTTPException):
+                log.exception("AntiNuke timeout failed for actor %s in guild %s", actor.id, guild.id)
+                await _send_alert(guild, config, "⚠️ Timeout action failed; check bot role hierarchy.")
     if "quarantine" in requested:
         from security import get_security_settings, QUARANTINE_ROLE_NAME
         settings = await get_security_settings(guild.id)

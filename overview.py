@@ -29,7 +29,7 @@ def _count(con, table, guild_id):
         return 0
 
 
-async def build_overview(guild):
+async def _snapshot(guild):
     settings = await get_settings(guild.id)
     level_cfg = await leveling.get_config(guild.id)
     with _db() as con:
@@ -50,17 +50,45 @@ async def build_overview(guild):
         ("📝 Apply", bool(ta and ta["apply_panel_channel"] and ta["apply_review_channel"] and ta["apply_staff_role"])),
         ("🎀 Role Panels", role_panels > 0),
     ]
-    active = sum(enabled for _, enabled in modules)
-    total = len(modules)
-    percent = round(active * 100 / total) if total else 0
-
     me = guild.me
-    security_checks = [
+    security = [
         ("Manage Roles", bool(me and me.guild_permissions.manage_roles)),
         ("View Channels", bool(me and me.guild_permissions.view_channel)),
         ("Send Messages", bool(me and me.guild_permissions.send_messages)),
         ("Embed Links", bool(me and me.guild_permissions.embed_links)),
     ]
+    return settings, level_cfg, ta, modules, security, role_panels, tickets, reports, applications
+
+
+def _status_line(name, enabled):
+    return f"{'🟢' if enabled else '⚪'} **{name}** — {'ON' if enabled else 'OFF'}"
+
+
+async def build_category_embed(guild, category):
+    settings, level_cfg, ta, modules, security, role_panels, tickets, reports, applications = await _snapshot(guild)
+    groups = {
+        "security": ("🛡️ Security", security, "Discord permission checks only; this is not a full security audit."),
+        "welcome": ("🌸 Welcome & Community", [m for m in modules if m[0] in ("🌷 Welcome", "🌙 Goodbye")], "Welcome and Goodbye status comes from saved server settings."),
+        "roles": ("🎭 Roles & Auto Role", [m for m in modules if m[0] in ("🎭 Member Auto Role", "🤖 Bot Auto Role", "🎀 Role Panels")], "Auto Role requires suitable bot permissions and role hierarchy. Role Panels shows configured panels."),
+        "level": ("📈 Level & XP", [m for m in modules if m[0] == "📈 Level / XP"], "Level / XP status comes from its saved configuration."),
+        "support": ("🎫 Support & Management", [m for m in modules if m[0] in ("🎫 Ticket", "🚨 Report", "📝 Apply")], f"Activity snapshot: Tickets {tickets} • Reports {reports} • Applications {applications}."),
+        "utility": ("🧰 Utility", None, "Utility commands are available bot-wide; this category shows command availability, not per-command toggles."),
+    }
+    title, items, note = groups[category]
+    embed = discord.Embed(title=f"୨୧ CUTIE • {title}", color=discord.Color(ACCENT))
+    if category == "utility":
+        embed.description = "🟢 **Online / Available**\n\n• /setup — interactive feature setup\n• /cute ping — bot response and runtime info\n• /hex set — embed color customization\n• /overview — module dashboard\n\n" + note
+    else:
+        embed.description = "\n".join(_status_line(name, enabled) for name, enabled in items) + f"\n\n{note}"
+    embed.set_footer(text="CUTIE • Category details ♡ | ON means saved/configured, not necessarily a live health probe.")
+    return embed
+
+
+async def build_overview(guild):
+    settings, level_cfg, ta, modules, security_checks, role_panels, tickets, reports, applications = await _snapshot(guild)
+    active = sum(enabled for _, enabled in modules)
+    total = len(modules)
+    percent = round(active * 100 / total) if total else 0
     sec_ok = sum(ok for _, ok in security_checks)
     sec_percent = round(sec_ok * 100 / len(security_checks))
     sec_lines = "\n".join(f"{'🟢' if ok else '🔴'} {name}" for name, ok in security_checks)
@@ -74,7 +102,7 @@ async def build_overview(guild):
     e.add_field(name="🌸 Active Modules", value=f"**{percent}%**  •  {active}/{total} enabled\n{'🩷' * active}{'🤍' * (total-active)}", inline=True)
     e.add_field(name="🫧 Disabled Modules", value=f"**{100-percent}%**  •  {total-active}/{total} off", inline=True)
     e.add_field(name="🛡️ Security Status", value=f"**{sec_percent}% permission checks passed**\n{sec_lines}", inline=False)
-    e.add_field(name="🧰 Utility Status", value="🟢 **Online** • /setup, /cute ping, /hex set\n🟢 Database-backed settings • Discord interaction commands", inline=False)
+    e.add_field(name="🧰 Utility Status", value="🟢 **Available** • /setup, /cute ping, /hex set\n🟢 Database-backed settings • Discord interaction commands", inline=False)
     e.add_field(name="🌷 Module Status", value=module_lines, inline=False)
     e.add_field(name="📊 Activity Snapshot", value=f"🎫 Tickets: **{tickets}**\n🚨 Reports: **{reports}**\n📝 Applications: **{applications}**\n🎀 Role panels: **{role_panels}**", inline=True)
     e.add_field(name="🏡 Server", value=f"Members: **{guild.member_count or 'Unknown'}**\nModules are counted from saved setup state.", inline=True)
@@ -82,12 +110,32 @@ async def build_overview(guild):
     return e
 
 
+class CategorySelect(discord.ui.Select):
+    def __init__(self, guild_id):
+        options = [
+            discord.SelectOption(label="Security", value="security", emoji="🛡️", description="Permission checks and protection status"),
+            discord.SelectOption(label="Utility", value="utility", emoji="🧰", description="Utility commands and availability"),
+            discord.SelectOption(label="Welcome & Community", value="welcome", emoji="🌸", description="Welcome and Goodbye"),
+            discord.SelectOption(label="Roles & Auto Role", value="roles", emoji="🎭", description="Member/Bot Auto Role and role panels"),
+            discord.SelectOption(label="Level & XP", value="level", emoji="📈", description="Leveling configuration"),
+            discord.SelectOption(label="Support & Management", value="support", emoji="🎫", description="Tickets, reports and applications"),
+        ]
+        super().__init__(placeholder="📂 Select a category to view its ON / OFF details…", min_values=1, max_values=1, options=options)
+        self.guild_id = guild_id
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.guild_id != self.guild_id:
+            return await interaction.response.send_message("This overview belongs to another server 💗", ephemeral=True)
+        await interaction.response.edit_message(embed=await build_category_embed(interaction.guild, self.values[0]), view=OverviewView(self.guild_id))
+
+
 class OverviewView(discord.ui.View):
     def __init__(self, guild_id):
         super().__init__(timeout=300)
         self.guild_id = guild_id
+        self.add_item(CategorySelect(guild_id))
 
-    @discord.ui.button(label="Refresh Overview", emoji="🔄", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="Refresh Overview", emoji="🔄", style=discord.ButtonStyle.primary, row=1)
     async def refresh(self, interaction: discord.Interaction, button: discord.ui.Button):
         if interaction.guild_id != self.guild_id:
             return await interaction.response.send_message("This overview belongs to another server 💗", ephemeral=True)

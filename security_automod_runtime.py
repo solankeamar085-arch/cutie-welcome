@@ -40,7 +40,7 @@ async def handle_message(message: discord.Message):
     text = message.content or ""
     now = time.monotonic()
     key = (guild.id, member.id)
-    _windows[key].append((now, text.casefold()))
+    _record_message(key, now, text)
     for rule in RULES:
         try:
             cfg = await get_automod_config(guild.id, rule)

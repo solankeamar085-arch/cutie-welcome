@@ -202,7 +202,7 @@ class ModerationCaseTests(unittest.TestCase):
         async def run():
             case_id = await moderation.create_case(91, 12, 34, "note", "Audit test")
             self.assertTrue(await moderation.resolve_case(91, case_id, 56, "Reviewed"))
-            async with aiosqlite.connect(moderation.DB_PATH) as db:
+            async with __import__('aiosqlite').connect(moderation.DB_PATH) as db:
                 cur = await db.execute(
                     "SELECT action, actor_id FROM cutie_moderation_case_audit "
                     "WHERE guild_id=? AND case_id=? ORDER BY id", (91, case_id))

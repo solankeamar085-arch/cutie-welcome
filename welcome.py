@@ -15,11 +15,12 @@ def _date(value) -> str:
 def format_message(template: str, member: discord.Member) -> str:
     """Format useful member/server details while escaping user-controlled names."""
     safe_name = discord.utils.escape_markdown(member.display_name)
+    safe_username = discord.utils.escape_markdown(member.name)
     safe_server = discord.utils.escape_markdown(member.guild.name)
     replacements = {
         "{user}": safe_name,
         "{mention}": safe_name,
-        "{username}": safe_name,
+        "{username}": safe_username,
         "{display_name}": safe_name,
         "{member}": safe_name,
         "{server}": safe_server,

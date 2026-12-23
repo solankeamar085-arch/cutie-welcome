@@ -109,3 +109,27 @@ class AutomodActionSafetyTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AutomodAlertLoggingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_alert_without_configured_log_channel_is_safe(self):
+        from unittest.mock import patch
+        member = SimpleNamespace(id=42, top_role=1)
+        guild = SimpleNamespace(id=7, owner=SimpleNamespace(id=1), me=SimpleNamespace(guild_permissions=SimpleNamespace(manage_messages=True, moderate_members=True)), get_channel=lambda _id: None)
+        message = SimpleNamespace(guild=guild, author=member, channel=SimpleNamespace(name="general"), delete=AsyncMock())
+        with patch("security.get_security_settings", new=AsyncMock(return_value={"log_channel_id": None})):
+            await _execute_actions(message, "spam", {"punishments": ["alert", "delete_message"], "timeout_seconds": 300})
+        message.delete.assert_awaited_once()
+
+    async def test_forbidden_alert_does_not_abort_later_action(self):
+        from unittest.mock import MagicMock, patch
+        import discord
+        channel = MagicMock(spec=discord.TextChannel)
+        channel.send = AsyncMock(side_effect=discord.Forbidden(MagicMock(), "no permission"))
+        member = SimpleNamespace(id=42, top_role=1)
+        guild = SimpleNamespace(id=7, owner=SimpleNamespace(id=1), me=SimpleNamespace(guild_permissions=SimpleNamespace(manage_messages=True, moderate_members=True)), get_channel=lambda _id: channel)
+        message = SimpleNamespace(guild=guild, author=member, channel=SimpleNamespace(name="general"), delete=AsyncMock())
+        with patch("security.get_security_settings", new=AsyncMock(return_value={"log_channel_id": 99})):
+            await _execute_actions(message, "spam", {"punishments": ["alert", "delete_message"], "timeout_seconds": 300})
+        channel.send.assert_awaited_once()
+        message.delete.assert_awaited_once()

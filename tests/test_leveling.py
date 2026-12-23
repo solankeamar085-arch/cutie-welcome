@@ -218,7 +218,9 @@ class LevelingTests(unittest.TestCase):
         self.assertIn("content=message.author.mention", source)
         self.assertIn("embed=announcement", source)
         self.assertIn('label="Test Level-Up"', source)
-        self.assertIn("content=i.user.mention + \"\\n\" + message_text", source)
+        self.assertIn("content=i.user.mention", source)
+        self.assertIn("embed=announcement", source)
+        self.assertIn("level_up_announcement_embed(i.user", source)
         self.assertIn("AllowedMentions(users=[i.user], roles=False, everyone=False)", source)
 
 if __name__ == "__main__":

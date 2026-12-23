@@ -122,8 +122,8 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             target.mention = "<@77>"
 
             from security_moderation import ActionAppliedCaseLoggingError
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
-                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(side_effect=ActionAppliedCaseLoggingError("action done, record failed"))) as execute:
                 await security.moderate_member(interaction, target, "ban", "Test reason")
 
@@ -151,8 +151,8 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             target = MagicMock()
             target.mention = "<@77>"
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
-                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(side_effect=discord.Forbidden(MagicMock(), "missing permission"))) as execute:
                 await security.moderate_member(interaction, target, "kick", "Test reason")
 
@@ -179,8 +179,8 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             target = MagicMock()
             target.mention = "<@77>"
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
-                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(side_effect=discord.HTTPException(MagicMock(), "API failure"))) as execute:
                 await security.moderate_member(interaction, target, "ban", "Test reason")
 
@@ -207,8 +207,8 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             target = MagicMock()
             target.mention = "<@77>"
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
-                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \\
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(side_effect=RuntimeError("unexpected"))) as execute:
                 await security.moderate_member(interaction, target, "kick", "Test reason")
 

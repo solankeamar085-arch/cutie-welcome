@@ -699,8 +699,11 @@ async def case_view(interaction: discord.Interaction, case_id: int):
 ])
 async def moderate_member(interaction: discord.Interaction, target: discord.Member,
                          action: str, reason: str, duration_seconds: int | None = None):
-    if not await _case_permission(interaction):
-        return
+    # Moderation actions use their own permission keys. Do not require the
+    # separate case-management permission for Warn: Low staff are explicitly
+    # granted moderation.warn but intentionally cannot manage case history.
+    if interaction.guild is None:
+        return await interaction.response.send_message("Use this command inside a server 💗", ephemeral=True)
     permission_key = {
         "warn": "moderation.warn",
         "timeout": "moderation.timeout",

@@ -518,5 +518,36 @@ class ModerateCommandFailureTests(unittest.TestCase):
         asyncio.run(run())
 
 
+    def test_moderate_success_reports_case_and_suppresses_target_mentions(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.guild.owner_id = 1
+            interaction.user.id = 55
+            interaction.user.roles = []
+            interaction.response.defer = AsyncMock()
+            interaction.followup.send = AsyncMock()
+            target = MagicMock()
+            target.mention = "<@77>"
+
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+                 patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \\
+                 patch("security_moderation.execute_member_action", AsyncMock(return_value=19)) as execute:
+                await security.moderate_member(interaction, target, "kick", "Test reason")
+
+            execute.assert_awaited_once_with(interaction.guild, target, interaction.user, "kick", "Test reason", None)
+            interaction.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+            interaction.followup.send.assert_awaited_once()
+            response = interaction.followup.send.await_args
+            self.assertIn("Action applied: **kick**", response.args[0])
+            self.assertIn("Case: **#19**", response.args[0])
+            self.assertIn(target.mention, response.args[0])
+            self.assertIn("Test reason", response.args[0])
+            self.assertTrue(response.kwargs["ephemeral"])
+            self.assertEqual(response.kwargs["allowed_mentions"], __import__("discord").AllowedMentions.none())
+
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

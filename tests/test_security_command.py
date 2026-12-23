@@ -277,5 +277,29 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
         asyncio.run(run())
 
+    def test_case_add_validation_error_returns_private_message_without_success_claim(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.user.id = 55
+            interaction.response.send_message = AsyncMock()
+            target = MagicMock()
+            target.id = 77
+            target.mention = "<@77>"
+
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
+                 patch("security_moderation.create_case", AsyncMock(side_effect=ValueError("Invalid case type"))) as create_case:
+                await security.case_add(interaction, target, "invalid", "Test reason")
+
+            create_case.assert_awaited_once_with(123, 77, 55, "invalid", "Test reason")
+            interaction.response.send_message.assert_awaited_once_with("Invalid case type", ephemeral=True)
+            response = interaction.response.send_message.await_args
+            self.assertTrue(response.kwargs["ephemeral"])
+            self.assertNotIn("Created CUTIE case", response.args[0])
+            self.assertNotIn(target.mention, response.args[0])
+
+        asyncio.run(run())
+
+
 if __name__ == "__main__":
     unittest.main()

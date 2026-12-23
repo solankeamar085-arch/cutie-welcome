@@ -35,25 +35,27 @@ class ModerateCommandPermissionTests(unittest.TestCase):
 
         asyncio.run(run())
 
-    def test_case_permission_denial_stops_before_staff_check_or_action(self):
+    def test_low_profile_warn_does_not_require_case_management_permission(self):
         async def run():
             interaction = MagicMock()
             interaction.guild.id = 123
             interaction.guild.owner_id = 1
             interaction.user.id = 55
             interaction.user.roles = []
-            interaction.response.send_message = AsyncMock()
+            interaction.response.defer = AsyncMock()
+            interaction.followup.send = AsyncMock()
             target = MagicMock()
+            target.mention = "<@77>"
 
-            with patch.object(security, "_case_permission", AsyncMock(return_value=False)) as case_check, \
-                 patch("security_staff.staff_permission_allowed", AsyncMock()) as staff_check, \
-                 patch("security_moderation.execute_member_action", AsyncMock()) as execute:
-                await security.moderate_member.callback(interaction, target, "kick", "Denied test")
+            with patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)) as staff_check, \\
+                 patch("security_moderation.execute_member_action", AsyncMock(return_value=12)) as execute:
+                await security.moderate_member.callback(interaction, target, "warn", "Low profile warn test")
 
-            case_check.assert_awaited_once()
-            staff_check.assert_not_awaited()
-            execute.assert_not_awaited()
-            interaction.response.send_message.assert_not_awaited()
+            staff_check.assert_awaited_once()
+            self.assertEqual(staff_check.await_args.args[-1], "moderation.warn")
+            execute.assert_awaited_once_with(interaction.guild, target, interaction.user, "warn", "Low profile warn test", None)
+            interaction.response.defer.assert_awaited_once()
+            interaction.followup.send.assert_awaited_once()
 
         asyncio.run(run())
 

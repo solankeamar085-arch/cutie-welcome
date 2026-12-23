@@ -144,7 +144,7 @@ class CategorySelect(discord.ui.Select):
             discord.SelectOption(label="Security", value="security", emoji="🛡️", description="Permission checks and protection status"),
             discord.SelectOption(label="Utility", value="utility", emoji="🧰", description="Utility commands and availability"),
             discord.SelectOption(label="Welcome & Community", value="welcome", emoji="🌸", description="Welcome and Goodbye"),
-            discord.SelectOption(label="Roles & Auto Role", value="roles", emoji="🎭", description="Member/Bot Auto Role and role panels"),
+            discord.SelectOption(label="Roles & Role Panels", value="roles", emoji="🎭", description="Configured role panels status"),
             discord.SelectOption(label="Level & XP", value="level", emoji="📈", description="Leveling configuration"),
             discord.SelectOption(label="Support & Management", value="support", emoji="🎫", description="Tickets, reports and applications"),
         ]

@@ -214,5 +214,24 @@ class ModerateCommandFailureTests(unittest.TestCase):
             self.assertTrue(response.kwargs["ephemeral"])
         asyncio.run(run())
 
+    def test_case_list_empty_result_is_private_and_does_not_claim_cases_exist(self):
+        async def run():
+            interaction = MagicMock()
+            interaction.guild.id = 123
+            interaction.response.send_message = AsyncMock()
+
+            with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \\
+                 patch("security_moderation.list_cases", AsyncMock(return_value=[])) as list_cases:
+                await security.case_list(interaction)
+
+            list_cases.assert_awaited_once_with(123, None, limit=10)
+            interaction.response.send_message.assert_awaited_once()
+            response = interaction.response.send_message.await_args
+            self.assertIn("no moderation cases found", response.args[0].lower())
+            self.assertTrue(response.kwargs["ephemeral"])
+            self.assertNotIn("allowed_mentions", response.kwargs)
+
+        asyncio.run(run())
+
 if __name__ == "__main__":
     unittest.main()

@@ -13,8 +13,9 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
     def test_destructive_actions_are_manual_review_only(self):
         self.assertTrue({"kick", "tempban", "ban", "strip_roles"} <=
                         security_antinuke_events.HIGH_IMPACT_MANUAL)
-        self.assertFalse({"kick", "tempban", "ban", "strip_roles"} &
+        self.assertFalse({"warn", "kick", "tempban", "ban", "strip_roles"} &
                          security_antinuke_events.AUTO_ACTIONS)
+        self.assertIn("warn", security_antinuke_events.MANUAL_REVIEW_ACTIONS)
 
     def test_ordinary_role_addition_is_not_dangerous(self):
         class Role:
@@ -46,7 +47,7 @@ class AntiNukeEventHandlerTests(unittest.TestCase):
 
     def test_auto_actions_are_conservative(self):
         self.assertEqual(security_antinuke_events.AUTO_ACTIONS,
-                         {"alert", "warn", "timeout", "quarantine"})
+                         {"alert", "timeout", "quarantine"})
 
 
 if __name__ == "__main__":

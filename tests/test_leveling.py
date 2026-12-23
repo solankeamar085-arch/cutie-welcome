@@ -215,7 +215,8 @@ class LevelingTests(unittest.TestCase):
 
     def test_level_announcement_and_studio_test_include_real_member_ping(self):
         source = Path(leveling.__file__).read_text(encoding="utf-8")
-        self.assertIn("content=message.author.mention", source)\n        self.assertIn("embed=announcement", source)
+        self.assertIn("content=message.author.mention", source)
+        self.assertIn("embed=announcement", source)
         self.assertIn('label="Test Level-Up"', source)
         self.assertIn("content=i.user.mention + \"\\n\" + message_text", source)
         self.assertIn("AllowedMentions(users=[i.user], roles=False, everyone=False)", source)

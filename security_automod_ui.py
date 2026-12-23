@@ -1,0 +1,57 @@
+"""Owner/staff-gated Discord panel for saving Automod rule settings."""
+import logging
+import discord
+from security_automod import RULES, get_automod_config, save_automod_config
+from security_staff import staff_permission_allowed
+
+log = logging.getLogger("cutie.security.automod.ui")
+
+class AutomodConfigModal(discord.ui.Modal):
+    def __init__(self, panel, rule, config):
+        super().__init__(title=f"Automod • {RULES[rule]}")
+        self.panel, self.rule, self.config = panel, rule, config
+        self.enabled = discord.ui.TextInput(label="Enabled? true / false", default=str(config["enabled"]).lower(), max_length=5)
+        self.threshold = discord.ui.TextInput(label="Trigger count (2–100)", default=str(config["threshold"]), max_length=3)
+        self.window = discord.ui.TextInput(label="Window seconds (2–3600)", default=str(config["window_seconds"]), max_length=4)
+        self.timeout = discord.ui.TextInput(label="Timeout seconds (60–2419200)", default=str(config["timeout_seconds"]), max_length=7)
+        self.actions = discord.ui.TextInput(label="Actions, comma-separated", default=",".join(config["punishments"]), max_length=100)
+        for item in (self.enabled, self.threshold, self.window, self.timeout, self.actions): self.add_item(item)
+
+    async def on_submit(self, interaction):
+        try:
+            raw_enabled = str(self.enabled.value).strip().lower()
+            if raw_enabled not in {"true", "false"}: raise ValueError("Enabled must be true or false.")
+            cfg = {**self.config, "enabled": raw_enabled == "true",
+                   "threshold": int(self.threshold.value), "window_seconds": int(self.window.value),
+                   "timeout_seconds": int(self.timeout.value),
+                   "punishments": [x.strip() for x in self.actions.value.split(",") if x.strip()]}
+            saved = await save_automod_config(interaction.guild_id, self.rule, cfg, interaction.user.id)
+            await interaction.response.send_message(f"Saved {RULES[self.rule]} settings. Enabled: {saved['enabled']}. Config is stored; live message enforcement is a separate unfinished stage.", ephemeral=True)
+        except (ValueError, TypeError) as exc:
+            await interaction.response.send_message(f"Invalid setting: {str(exc)[:250]}", ephemeral=True)
+        except Exception:
+            log.exception("Automod settings save failed")
+            if not interaction.response.is_done(): await interaction.response.send_message("Automod save failed safely. Check host logs.", ephemeral=True)
+
+class AutomodConfigPanel(discord.ui.View):
+    def __init__(self, guild_id, user_id):
+        super().__init__(timeout=300); self.guild_id, self.user_id = guild_id, user_id
+        options = [discord.SelectOption(label=name, value=key) for key,name in RULES.items()]
+        self.rule_select = discord.ui.Select(placeholder="Choose Automod rule", options=options, row=0)
+        self.rule_select.callback = self.select_rule; self.add_item(self.rule_select)
+
+    async def interaction_check(self, interaction):
+        if interaction.guild_id != self.guild_id or not interaction.guild:
+            await interaction.response.send_message("This panel belongs to another server.", ephemeral=True); return False
+        if not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message("Manage Server permission is required.", ephemeral=True); return False
+        allowed = await staff_permission_allowed(self.guild_id, interaction.user.id, interaction.guild.owner_id,
+            {r.id for r in getattr(interaction.user,"roles",[])}, "automod.configure")
+        if not allowed:
+            await interaction.response.send_message("Your CUTIE staff profile doesn't allow Automod configuration.", ephemeral=True); return False
+        return True
+
+    async def select_rule(self, interaction):
+        rule = self.rule_select.values[0]
+        cfg = await get_automod_config(self.guild_id, rule)
+        await interaction.response.send_modal(AutomodConfigModal(self, rule, cfg))

@@ -122,3 +122,54 @@ class ModerationCaseTests(unittest.TestCase):
         self.assertEqual(len(asyncio.run(moderation.list_cases(1,target_id=2))),1)
         with self.assertRaises(ValueError): asyncio.run(moderation.list_cases(1,limit=100))
 if __name__=="__main__": unittest.main()
+
+
+    def test_bot_missing_kick_permission_blocks_action(self):
+        async def run():
+            guild = SimpleNamespace(id=82, owner_id=1)
+            guild.me = SimpleNamespace(id=9, top_role=20,
+                guild_permissions=SimpleNamespace(kick_members=False))
+            target = SimpleNamespace(id=22, guild=guild, top_role=10)
+            moderator = SimpleNamespace(id=33, guild=guild, top_role=15)
+            async def kick(reason=None):
+                raise AssertionError("Discord kick must not be called without permission")
+            target.kick = kick
+            with self.assertRaisesRegex(PermissionError, "Kick Members"):
+                await moderation.execute_member_action(
+                    guild, target, moderator, "kick", "Missing bot permission test")
+            self.assertEqual(await moderation.list_cases(82), [])
+        asyncio.run(run())
+
+    def test_bot_role_hierarchy_blocks_action_before_discord_call(self):
+        async def run():
+            guild = SimpleNamespace(id=83, owner_id=1)
+            guild.me = SimpleNamespace(id=9, top_role=10,
+                guild_permissions=SimpleNamespace(kick_members=True))
+            target = SimpleNamespace(id=22, guild=guild, top_role=15)
+            moderator = SimpleNamespace(id=33, guild=guild, top_role=20)
+            async def kick(reason=None):
+                raise AssertionError("Discord kick must not be called below target role")
+            target.kick = kick
+            with self.assertRaisesRegex(PermissionError, "CUTIE's highest role"):
+                await moderation.execute_member_action(
+                    guild, target, moderator, "kick", "Bot hierarchy regression test")
+            self.assertEqual(await moderation.list_cases(83), [])
+        asyncio.run(run())
+
+    def test_target_and_moderator_must_belong_to_same_guild(self):
+        async def run():
+            guild = SimpleNamespace(id=84, owner_id=1)
+            guild.me = SimpleNamespace(id=9, top_role=20,
+                guild_permissions=SimpleNamespace(kick_members=True))
+            target = SimpleNamespace(id=22, guild=SimpleNamespace(id=999), top_role=10)
+            moderator = SimpleNamespace(id=33, guild=guild, top_role=15)
+            with self.assertRaisesRegex(ValueError, "Target must be a member"):
+                await moderation.execute_member_action(
+                    guild, target, moderator, "kick", "Membership validation test")
+            target.guild = guild
+            moderator.guild = SimpleNamespace(id=999)
+            with self.assertRaisesRegex(ValueError, "Moderator must be a member"):
+                await moderation.execute_member_action(
+                    guild, target, moderator, "kick", "Moderator membership test")
+            self.assertEqual(await moderation.list_cases(84), [])
+        asyncio.run(run())

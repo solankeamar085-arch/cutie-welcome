@@ -14,6 +14,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 - Welcome ON/OFF, channel selection, editable title/message/footer, preview and banner upload/remove
 - Optional member/server placeholders in welcome and goodbye messages
 - Role React Studio: `/role-setup` opens Button Studio, React Studio, Role Panel Manager and Role Permission Studio
+- `/imp roles` — owner-locked Important Roles Studio to create/reuse 14 named role presets and assign a selected preset to a selected member; high-privilege presets can only be assigned by the Discord server owner
 - Persistent button/reaction role panels, manager-role permission checks, role hierarchy validation and exclusive-role setting
 - `/ticket setup` — private Ticket & Apply Control Center with Ticket Studio, Apply Studio, Permission Studio, Ticket Role and Apply Role Studio
 - Ticket Studio: choose public panel channel, optional ticket category and transcript archive channel; publish one panel message with its description, wide banner below the text, and Need Help / Report Member buttons. Support channels are numbered sequentially per server as `Ticket-01`, `Ticket-02`… Reports use staff-only `Report-01`, `Report-02`… channels.

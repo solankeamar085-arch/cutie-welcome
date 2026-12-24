@@ -434,7 +434,7 @@ async def bot_wait_ready():
 
 
 def register_commands(bot):
-    @bot.command(name="c.collection", aliases=["c.animecollection"])
+    @bot.command(name="collection", aliases=["animecollection"])
     async def member_anime_collection(ctx, member: discord.Member = None):
         """Show how many anime cards a member owns and list their collection."""
         if ctx.guild is None:
@@ -449,9 +449,9 @@ def register_commands(bot):
         embed = discord.Embed(
             title=f"📚 {target.display_name}'s Anime Card Collection",
             description=(
-                f"**Unique cards:** {len(rows)}\\n"
-                f"**Total cards owned:** {total}\\n\\n"
-                + ("\\n".join(f"🎴 **{name}** — *{series}* ×{count}" for name, series, count in rows[:35])
+                f"**Unique cards:** {len(rows)}\n"
+                f"**Total cards owned:** {total}\n\n"
+                + ("\n".join(f"🎴 **{name}** — *{series}* ×{count}" for name, series, count in rows[:35])
                    or "This member hasn't collected any anime cards yet. ♡")
             ),
             color=PINK,

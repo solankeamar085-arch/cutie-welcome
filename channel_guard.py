@@ -20,6 +20,32 @@ CONFIG_FIELDS = {
 }
 
 
+def valid_invite_message(content: str) -> bool:
+    text = (content or "").strip()
+    return bool(INVITE_PATTERN.findall(text)) and INVITE_PATTERN.sub("", text).strip() == ""
+
+
+def valid_media_message(content: str, attachments) -> bool:
+    return (
+        not (content or "").strip()
+        and bool(attachments)
+        and all(
+            (attachment.content_type or "").lower().startswith(("image/", "video/"))
+            for attachment in attachments
+        )
+    )
+
+
+def valid_count_message(content: str, attachment_count: int, expected: int, last_user, author_id: int) -> bool:
+    text = (content or "").strip()
+    return (
+        text.isdigit()
+        and int(text) == expected
+        and author_id != last_user
+        and attachment_count == 0
+    )
+
+
 async def init_db():
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("""
@@ -222,33 +248,17 @@ async def handle_message(message: discord.Message):
 
     allowed = False
     if mode == "link":
-        text = message.content.strip()
-        matches = INVITE_PATTERN.findall(text)
-        allowed = bool(matches) and INVITE_PATTERN.sub("", text).strip() == ""
+        allowed = valid_invite_message(message.content)
     elif mode == "media":
-        allowed = (
-            not message.content.strip()
-            and bool(message.attachments)
-            and all(
-                (attachment.content_type or "").lower().startswith(("image/", "video/"))
-                for attachment in message.attachments
-            )
-        )
+        allowed = valid_media_message(message.content, message.attachments)
     elif mode == "count":
         lock = count_locks.setdefault(message.guild.id, asyncio.Lock())
         async with lock:
             cfg = await get_config(message.guild.id)
             expected = int(cfg["count_next"] or 1)
             last_user = cfg["count_last_user"]
-            try:
-                number = int(message.content.strip())
-                is_number = message.content.strip().isdigit()
-            except (TypeError, ValueError):
-                number, is_number = -1, False
-            allowed = (
-                is_number and number == expected
-                and message.author.id != last_user
-                and not message.attachments
+            allowed = valid_count_message(
+                message.content, len(message.attachments), expected, last_user, message.author.id
             )
             if allowed:
                 await save_count_state(message.guild.id, expected + 1, message.author.id)

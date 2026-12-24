@@ -512,7 +512,7 @@ class PokemonGame:
         embed = pokemon_embed(wild["pokemon_name"], wild["sprite_url"], f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}**!
 
 🎉 Added to your collection at Level 1.", "🎉 Pokémon caught!")
-        await ctx.send(embed=embed)
+        await animate_prefix_success(ctx, "Pokémon Caught! 🎉", f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}** and added it to their collection! 💗", 0xA7D8F4, "🎉  ✧  🌿  ✧  🎒", final_embed=embed)
 
     async def start_command(self, ctx: commands.Context):
         if not ctx.guild:
@@ -588,7 +588,7 @@ class PokemonGame:
             channel = ctx.guild.get_channel(config.get("level_channel_id"))
             if channel:
                 await channel.send(f"✨ {winner.mention}'s **{winner_pokemon['pokemon_name']}** reached Level **{reward['level']}**! 🎉")
-        await ctx.send(embed=embed)
+        await animate_prefix_success(ctx, "Trainer Battle Complete! ⚔️", f"**{discord.utils.escape_markdown(winner.display_name)}** won the battle and earned **25 XP**! 🏆", 0xF4B8D7, "⚔️  ✧  🏆  ✧  💗", final_embed=embed)
 
     async def spawn_loop(self):
         await self.bot.wait_until_ready()

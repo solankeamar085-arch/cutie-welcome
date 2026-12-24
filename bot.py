@@ -13,6 +13,7 @@ import role_react
 import ticket_apply
 import leveling
 import overview
+import imp_roles
 import security
 import channel_guard
 import embed_message
@@ -46,6 +47,7 @@ class CutieBot(commands.Bot):
         await channel_guard.setup(self)
         await embed_message.setup(self)
         cute_interactions.register_commands(self)
+        imp_roles.register_command(self)
         self.weekly_leaderboard_task = asyncio.create_task(leveling.weekly_leaderboard_scheduler(self))
         self.add_view(overview.OverviewView())
         embed_message.register_command(self)

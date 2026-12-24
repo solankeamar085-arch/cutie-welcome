@@ -31,14 +31,14 @@ def role_embed():
     embed = discord.Embed(
         title="୨୧ CUTIE • Important Roles Studio",
         description=(
-            "Create all 14 role presets with one click, then select a member and role below to assign.\\n"
-            "♡ Matching existing roles are reused, not duplicated.\\n"
-            "🔐 Only the Discord server owner can open/use this panel and assign privileged roles.\\n"
+            "Create all 14 role presets with one click, then select a member and role below to assign.\n"
+            "♡ Matching existing roles are reused, not duplicated.\n"
+            "🔐 Only the Discord server owner can open/use this panel and assign privileged roles.\n"
             "⚠️ Mute Role has no permissions by default. Set channel overwrites manually to avoid replacing existing rules."
         ),
         color=discord.Color(ACCENT),
     )
-    embed.add_field(name="🧩 14 Role Presets", value="\\n".join(f"{name} — " + ("Full Administrator" if perms.administrator else "Server / role management" if perms.manage_guild or perms.manage_roles else "Channel management" if perms.manage_channels else "Moderation" if perms.kick_members or perms.ban_members or perms.moderate_members else "Support / basic staff" if name != "🔇 Mute Role" else "Restricted chat (configure per channel)") for name, perms in ROLE_DEFINITIONS), inline=False)
+    embed.add_field(name="🧩 14 Role Presets", value="\n".join(f"{name} — " + ("Full Administrator" if perms.administrator else "Server / role management" if perms.manage_guild or perms.manage_roles else "Channel management" if perms.manage_channels else "Moderation" if perms.kick_members or perms.ban_members or perms.moderate_members else "Support / basic staff" if name != "🔇 Mute Role" else "Restricted chat (configure per channel)") for name, perms in ROLE_DEFINITIONS), inline=False)
     embed.set_footer(text="CUTIE • Owner-locked role setup • Discord role hierarchy applies ♡")
     return embed
 
@@ -106,10 +106,10 @@ class ImportantRolesView(discord.ui.View):
                 failed.append(f"{name} (permission / role hierarchy)")
             except discord.HTTPException:
                 failed.append(f"{name} (Discord API error)")
-        result = f"✨ Created: **{len(created)}**\\n♻️ Already existed: **{len(reused)}**"
+        result = f"✨ Created: **{len(created)}**\n♻️ Already existed: **{len(reused)}**"
         if failed:
-            result += "\\n⚠️ Failed: " + ", ".join(failed)
-        result += "\\n🔇 Mute Role created with no global overwrite. Configure deny permissions in each intended channel."
+            result += "\n⚠️ Failed: " + ", ".join(failed)
+        result += "\n🔇 Mute Role created with no global overwrite. Configure deny permissions in each intended channel."
         await interaction.followup.send(result, ephemeral=True)
 
     @discord.ui.button(label="Assign Selected Role", emoji="🎁", style=discord.ButtonStyle.primary, row=2)

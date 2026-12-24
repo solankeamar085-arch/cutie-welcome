@@ -298,13 +298,13 @@ class PokemonPanel(discord.ui.View):
             return False
         return True
 
-    @discord.ui.channel_select(placeholder="Choose wild Pokémon spawn channel", channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=0)
+    @discord.ui.select(cls=discord.ui.ChannelSelect, placeholder="Choose wild Pokémon spawn channel", channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=0)
     async def spawn_channel(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect):
         channel = select.values[0]
         await save_config(self.guild_id, spawn_channel_id=channel.id)
         await interaction.response.send_message(f"Wild Pokémon will spawn in {channel.mention}. 🌿", ephemeral=True)
 
-    @discord.ui.channel_select(placeholder="Choose Pokémon level-up channel", channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=1)
+    @discord.ui.select(cls=discord.ui.ChannelSelect, placeholder="Choose Pokémon level-up channel", channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=1)
     async def level_channel(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect):
         channel = select.values[0]
         await save_config(self.guild_id, level_channel_id=channel.id)

@@ -12,6 +12,8 @@ from dataclasses import dataclass
 import discord
 from discord import app_commands
 
+from role_management import RoleManagementButton
+
 log = logging.getLogger("cutie.security.protection")
 
 # Permissions which can materially expose a server or enable broad abuse.
@@ -67,19 +69,13 @@ def scan_guild(
     channels: list[discord.abc.GuildChannel] | None = None,
     bot_member: discord.Member | None = None,
 ) -> list[Finding]:
-    """Inspect role grants, channel overwrites, and CUTIE's effective permissions.
-
-    Optional fetched snapshots let the post-remediation scan avoid relying only
-    on the guild's cached roles, channels, and bot member permissions.
-    """
+    """Inspect role grants, channel overwrites, and CUTIE's effective permissions."""
     findings: list[Finding] = []
     roles = guild.roles if roles is None else roles
     channels = guild.channels if channels is None else channels
     bot_member = guild.me if bot_member is None else bot_member
     for role in roles:
         if role.is_default():
-            # @everyone's base permissions affect every member. Report them
-            # separately and read-only; they must never enter role auto-fix UI.
             for perm, (title, explanation) in DANGEROUS_ROLE_PERMISSIONS.items():
                 if getattr(role.permissions, perm, False):
                     findings.append(Finding(
@@ -103,11 +99,8 @@ def scan_guild(
                 ))
     for channel in channels:
         for target, overwrite in channel.overwrites.items():
-            # Do not flag member-level overwrites; scan role ACLs only.
             if not isinstance(target, discord.Role) or target.managed:
                 continue
-            # Include @everyone channel overrides in the read-only scan too;
-            # these can expose permissions even when the base role is clean.
             for perm in CHANNEL_DANGEROUS:
                 if getattr(overwrite, perm, None) is True:
                     title = DANGEROUS_ROLE_PERMISSIONS.get(perm, (perm, ""))[0]
@@ -135,26 +128,11 @@ def scan_guild(
 
 
 def _remediation_preflight(bot_member: discord.Member | None, actor: discord.Member) -> bool:
-    """Fail closed unless fresh Discord member snapshots authorize role edits."""
-    return bool(
-        bot_member is not None
-        and bot_member.guild_permissions.manage_roles
-        and actor.guild_permissions.manage_roles
-    )
+    return bool(bot_member is not None and bot_member.guild_permissions.manage_roles and actor.guild_permissions.manage_roles)
 
 
-def _role_hierarchy_allows_edit(
-    role: discord.Role,
-    bot_top_role: discord.Role,
-    actor_top_role: discord.Role,
-) -> bool:
-    """Discord requires target roles to be below both the bot and acting moderator."""
-    return bool(
-        not role.is_default()
-        and not role.managed
-        and role < bot_top_role
-        and role < actor_top_role
-    )
+def _role_hierarchy_allows_edit(role: discord.Role, bot_top_role: discord.Role, actor_top_role: discord.Role) -> bool:
+    return bool(not role.is_default() and not role.managed and role < bot_top_role and role < actor_top_role)
 
 
 def _report_embed(guild: discord.Guild, findings: list[Finding], dangerous_only: bool = False) -> discord.Embed:
@@ -163,26 +141,14 @@ def _report_embed(guild: discord.Guild, findings: list[Finding], dangerous_only:
     high = sum(f.severity == "HIGH" for f in filtered)
     medium = sum(f.severity == "MEDIUM" for f in filtered)
     title = "CUTIE • Dangerous Permissions" if dangerous_only else "CUTIE • Protection Scan"
-    embed = discord.Embed(
-        title=title,
+    embed = discord.Embed(title=title,
         description=f"Server: **{guild.name}**\nFindings: **{len(filtered)}** • Critical: **{critical}** • High: **{high}** • Medium: **{medium}**\n\nThis scan is read-only. A finding is a review recommendation, not proof of compromise.",
-        color=discord.Color.red() if critical else discord.Color.orange() if high else discord.Color.green(),
-        timestamp=discord.utils.utcnow(),
-    )
+        color=discord.Color.red() if critical else discord.Color.orange() if high else discord.Color.green(), timestamp=discord.utils.utcnow())
     if not filtered:
         embed.add_field(name="✅ No flagged permissions", value="The scanner found no permissions in its current rule set.", inline=False)
     for finding in filtered[:12]:
-        embed.add_field(
-            name=f"[{finding.severity}] {finding.label}"[:256],
-            value=f"{finding.explanation}\n**Recommended:** {finding.recommendation}"[:1024],
-            inline=False,
-        )
-    eligible_count = sum(
-        f.target_kind == "Role"
-        and f.permission in DANGEROUS_ROLE_PERMISSIONS
-        and f.severity != "CRITICAL"
-        for f in findings
-    )
+        embed.add_field(name=f"[{finding.severity}] {finding.label}"[:256], value=f"{finding.explanation}\n**Recommended:** {finding.recommendation}"[:1024], inline=False)
+    eligible_count = sum(f.target_kind == "Role" and f.permission in DANGEROUS_ROLE_PERMISSIONS and f.severity != "CRITICAL" for f in findings)
     footer_parts = ["CUTIE Protection • Read-only permission audit"]
     if len(filtered) > 12:
         footer_parts.append(f"Report shows first 12 of {len(filtered)} findings")
@@ -194,7 +160,6 @@ def _report_embed(guild: discord.Guild, findings: list[Finding], dangerous_only:
 
 class ProtectionFixView(discord.ui.View):
     """Opt-in role-permission remediation with preview and confirmation."""
-
     def __init__(self, guild: discord.Guild, findings: list[Finding], actor: discord.Member):
         super().__init__(timeout=180)
         self.guild = guild
@@ -204,17 +169,12 @@ class ProtectionFixView(discord.ui.View):
         self.confirmed = False
         self.previewed = False
         self.previewed_selection: frozenset[str] = frozenset()
-        # Only server role permission findings are eligible for this safe fix UI.
-        self.eligible = {
-            f.key: f for f in findings
-            if f.target_kind == "Role"
-            and f.permission in DANGEROUS_ROLE_PERMISSIONS
-            and f.severity != "CRITICAL"
-        }
+        self.eligible = {f.key: f for f in findings if f.target_kind == "Role" and f.permission in DANGEROUS_ROLE_PERMISSIONS and f.severity != "CRITICAL"}
         if self.eligible:
             self.add_item(ProtectionSelect(self))
         self.add_item(ProtectionPreviewButton(self))
         self.add_item(ProtectionConfirmButton(self))
+        self.add_item(RoleManagementButton(guild, actor.id))
 
     async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.user.id != self.actor_id:
@@ -231,7 +191,6 @@ class ProtectionSelect(discord.ui.Select):
         self.parent_view = parent
         options = [discord.SelectOption(label=f.label[:100], value=f.key, description=f"{f.severity} • {f.permission}"[:100]) for f in list(parent.eligible.values())[:25]]
         super().__init__(placeholder="Select role permission findings to fix (max 15)", min_values=0, max_values=min(15, len(options)), options=options)
-
     async def callback(self, interaction: discord.Interaction):
         self.parent_view.selected = set(self.values)
         self.parent_view.previewed = False
@@ -243,7 +202,6 @@ class ProtectionPreviewButton(discord.ui.Button):
     def __init__(self, parent: ProtectionFixView):
         self.parent_view = parent
         super().__init__(label="Preview Selected Fixes", style=discord.ButtonStyle.secondary)
-
     async def callback(self, interaction: discord.Interaction):
         selected = [self.parent_view.eligible[k] for k in self.parent_view.selected if k in self.parent_view.eligible]
         if not selected:
@@ -269,18 +227,11 @@ class ProtectionConfirmButton(discord.ui.Button):
     def __init__(self, parent: ProtectionFixView):
         self.parent_view = parent
         super().__init__(label="Confirm Fix Selected", style=discord.ButtonStyle.danger)
-
     async def callback(self, interaction: discord.Interaction):
         if not self.parent_view.selected or not self.parent_view.previewed or self.parent_view.selected != set(self.parent_view.previewed_selection):
             await interaction.response.send_message("Select findings, then click Preview before final confirmation.", ephemeral=True)
             return
-        await interaction.response.send_message(
-            "Final confirmation: this removes only the selected permission flags from eligible roles. "
-            "It skips @everyone, managed roles, and roles at/above CUTIE. "
-            "Use the button below to apply.",
-            ephemeral=True,
-            view=ProtectionApplyView(self.parent_view),
-        )
+        await interaction.response.send_message("Final confirmation: this removes only the selected permission flags from eligible roles. It skips @everyone, managed roles, and roles at/above CUTIE. Use the button below to apply.", ephemeral=True, view=ProtectionApplyView(self.parent_view))
 
 
 class ProtectionApplyView(discord.ui.View):
@@ -289,7 +240,6 @@ class ProtectionApplyView(discord.ui.View):
         self.parent_view = parent
         self.selected_snapshot = frozenset(parent.previewed_selection)
         self.applied = False
-
     @discord.ui.button(label="Apply Selected Changes", style=discord.ButtonStyle.danger)
     async def apply(self, interaction: discord.Interaction, button: discord.ui.Button):
         parent = self.parent_view
@@ -303,30 +253,16 @@ class ProtectionApplyView(discord.ui.View):
         await interaction.response.defer(ephemeral=True, thinking=True)
         changed, skipped, errors = 0, 0, []
         try:
-            # Refresh role and member snapshots before editing. Discord role.edit
-            # submits the complete permission bitset, so stale role data could
-            # revert unrelated permissions; stale bot hierarchy data could also
-            # incorrectly permit an edit. Fail closed if either refresh fails.
             fresh_roles = {role.id: role for role in await parent.guild.fetch_roles()}
             fresh_bot_member = await parent.guild.fetch_member(parent.guild.me.id) if parent.guild.me else None
             fresh_actor = await parent.guild.fetch_member(interaction.user.id)
         except discord.HTTPException as exc:
-            await interaction.followup.send(
-                f"Could not refresh roles/member hierarchy safely; no changes were made ({type(exc).__name__}).",
-                ephemeral=True,
-            )
+            await interaction.followup.send(f"Could not refresh roles/member hierarchy safely; no changes were made ({type(exc).__name__}).", ephemeral=True)
             return
         if not _remediation_preflight(fresh_bot_member, fresh_actor):
-            await interaction.followup.send(
-                "Fresh Discord snapshot verification failed: CUTIE and the actor both need Manage Roles; no changes were made. Run a new scan.",
-                ephemeral=True,
-            )
+            await interaction.followup.send("Fresh Discord snapshot verification failed: CUTIE and the actor both need Manage Roles; no changes were made. Run a new scan.", ephemeral=True)
             return
-        fresh_bot_top_role = fresh_bot_member.top_role
-        fresh_actor_top_role = fresh_actor.top_role
-        # Group selected flags by role so each role is edited only once. Discord
-        # role.edit sends the entire permission bitset; repeated edits from a
-        # stale snapshot could accidentally restore a flag removed in a prior edit.
+        fresh_bot_top_role, fresh_actor_top_role = fresh_bot_member.top_role, fresh_actor.top_role
         grouped: dict[int, set[str]] = {}
         for key in self.selected_snapshot:
             finding = parent.eligible.get(key)
@@ -352,24 +288,14 @@ class ProtectionApplyView(discord.ui.View):
             except (discord.Forbidden, discord.HTTPException) as exc:
                 errors.append(f"{role.name}: {type(exc).__name__}")
         try:
-            # Use fresh Discord API snapshots for the post-fix report instead of
-            # relying only on cached guild roles/channels/member permissions.
-            rescan_roles = await parent.guild.fetch_roles()
-            rescan_channels = await parent.guild.fetch_channels()
+            rescan_roles, rescan_channels = await parent.guild.fetch_roles(), await parent.guild.fetch_channels()
             rescan_me = await parent.guild.fetch_member(parent.guild.me.id) if parent.guild.me else None
-            fresh = scan_guild(
-                parent.guild, roles=rescan_roles, channels=rescan_channels, bot_member=rescan_me
-            )
+            fresh = scan_guild(parent.guild, roles=rescan_roles, channels=rescan_channels, bot_member=rescan_me)
             rescan_text = f"Fresh Discord API rescan found **{len(fresh)}** remaining findings."
         except discord.HTTPException as exc:
             rescan_text = f"Changes were processed, but fresh rescan could not complete ({type(exc).__name__}); run /protection again."
-        await interaction.followup.send(
-            f"**Protection fix complete**\nChanged: {changed} • Skipped: {skipped} • Failed: {len(errors)}\n"
-            f"{rescan_text}\n" + ("Failures: " + ", ".join(errors[:5]) if errors else "No API errors reported."),
-            ephemeral=True,
-        )
-        log.warning("Protection remediation guild=%s actor=%s changed=%s skipped=%s errors=%s",
-                    parent.guild.id, interaction.user.id, changed, skipped, len(errors))
+        await interaction.followup.send(f"**Protection fix complete**\nChanged: {changed} • Skipped: {skipped} • Failed: {len(errors)}\n{rescan_text}\n" + ("Failures: " + ", ".join(errors[:5]) if errors else "No API errors reported."), ephemeral=True)
+        log.warning("Protection remediation guild=%s actor=%s changed=%s skipped=%s errors=%s", parent.guild.id, interaction.user.id, changed, skipped, len(errors))
 
 
 def register(bot: commands.Bot) -> None:
@@ -381,11 +307,7 @@ def register(bot: commands.Bot) -> None:
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
         findings = scan_guild(interaction.guild)
-        await interaction.followup.send(
-            embed=_report_embed(interaction.guild, findings),
-            view=ProtectionFixView(interaction.guild, findings, interaction.user),
-            ephemeral=True,
-        )
+        await interaction.followup.send(embed=_report_embed(interaction.guild, findings), view=ProtectionFixView(interaction.guild, findings, interaction.user), ephemeral=True)
 
     @bot.tree.command(name="dangerous", description="Show critical and high-risk server permissions")
     @app_commands.guild_only()

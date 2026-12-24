@@ -11,7 +11,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from config import DATA_DIR
+from config import DATA_DIR\nfrom success_messages import animate_interaction_success, animate_prefix_success
 
 log = logging.getLogger("cutie.pokemon")
 DB_PATH = DATA_DIR / "cutie.sqlite3"

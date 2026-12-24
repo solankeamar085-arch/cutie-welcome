@@ -162,4 +162,6 @@ def detect_rule(rule, message, text, cfg, now, key):
         return len(text) >= 10 and bool(letters) and sum(ch.isupper() for ch in letters) / len(letters) * 100 >= cfg["max_caps_percent"]
     if rule == "attachments":
         return bool(message.attachments)
+    if rule == "everyone_here":
+        return bool(getattr(message, "mention_everyone", False))
     return False

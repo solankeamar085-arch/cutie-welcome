@@ -110,9 +110,9 @@ class TriggerModal(discord.ui.Modal, title="🌸 Trigger Customization"):
         success = discord.Embed(
             title="✨ Trigger Saved Successfully! ♡",
             description=(
-                f"୨୧ **Phrase:** {discord.utils.escape_markdown(phrase)}\\n"
-                f"🎀 **Auto-delete:** {'Never' if seconds == 0 else f'{seconds} seconds'}\\n"
-                f"🎨 **Embed color:** #{int(raw, 16):06X}\\n\\n"
+                f"୨୧ **Phrase:** {discord.utils.escape_markdown(phrase)}\n"
+                f"🎀 **Auto-delete:** {'Never' if seconds == 0 else f'{seconds} seconds'}\n"
+                f"🎨 **Embed color:** #{int(raw, 16):06X}\n\n"
                 "Your custom reply is ready to use!"
             ),
             color=discord.Color(int(raw, 16)),
@@ -252,7 +252,7 @@ def panel_embed(rows):
         title="୨୧ CUTIE • TRIGGER STUDIO ♡",
         description=(
             "Create custom phrase replies and manage them from this panel.\n\n"
-            "✨ Create • 🎨 Edit response/embed • 🔁 Enable/Disable • 🗑️ Delete • 🔄 Refresh\n"
+            "✨ Add New • 🎨 Customize Selected (or create if none selected) • 🔁 Enable/Disable • 🗑️ Delete • 🔄 Refresh\n"
             "⏱️ Auto-delete timer in seconds (0 = never; max 24 hours).\n"
             "Match is case-insensitive and checks if the phrase appears in a message. Bot messages ignored."
         ),

@@ -103,7 +103,7 @@ def make_interaction_command(command_name: str, api_action: str, caption_key: st
             await ctx.reply("૮꒰ ˶• ༝ •˶꒱ The cute GIF is taking a little nap. Please try again soon! 💗", mention_author=False)
 
     callback.__name__ = f"command_{command_name}"
-    return commands.Command(callback, name=command_name)
+    return commands.Command(callback, name=command_name[1:] if command_name.startswith("c") else command_name)
 
 
 def register_commands(bot: commands.Bot):

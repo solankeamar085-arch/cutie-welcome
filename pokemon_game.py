@@ -561,7 +561,13 @@ class PokemonGame:
                         await db.commit()
                     channel = guild.get_channel(config["spawn_channel_id"])
                     if isinstance(channel, discord.TextChannel):
-                        embed = pokemon_embed(pokemon["name"], pokemon["sprite"], f"୨୧ **A wild {pokemon['name']} appeared!** ୨୧\\n\\nA new friend is waiting to be caught! 🌿\\n\\n**Quick!** Use `+catch {pokemon['name'].lower()}` before it disappears. ⏳\\n\\n*Good luck, Trainer! ✨*)
+                        message = (
+                            f"୨୧ **A wild {pokemon['name']} appeared!** ୨୧\\n\\n"
+                            "A new friend is waiting to be caught! 🌿\\n\\n"
+                            f"**Quick!** Use `+catch {pokemon['name'].lower()}` before it disappears. ⏳\\n\\n"
+                            "*Good luck, Trainer! ✨*"
+                        )
+                        embed = pokemon_embed(pokemon["name"], pokemon["sprite"], message)
                         await channel.send(embed=embed)
             except Exception:
                 log.exception("Pokémon spawn scheduler error")

@@ -333,14 +333,14 @@ class ChannelConfigView(discord.ui.View):
     async def spawn_channel(self, interaction, select):
         channel = select.values[0]
         await update_config(self.guild_id, spawn_channel_id=channel.id)
-        await interaction.response.send_message(f"Anime spawn channel set to {channel.mention} 🌸", ephemeral=True)
+        await animate_interaction_success(interaction, "Anime Spawn Channel Saved!", f"Anime cards will spawn in {channel.mention} 🌸", PINK, "📍  ✧  🎴  ✧  🌸")
 
     @discord.ui.select(cls=discord.ui.ChannelSelect, channel_types=[discord.ChannelType.text],
                        placeholder="Choose Anime Leaderboard Channel", min_values=1, max_values=1, row=1)
     async def leaderboard_channel(self, interaction, select):
         channel = select.values[0]
         await update_config(self.guild_id, leaderboard_channel_id=channel.id)
-        await interaction.response.send_message(f"Anime leaderboard channel set to {channel.mention} 🏆", ephemeral=True)
+        await animate_interaction_success(interaction, "Anime Leaderboard Channel Saved!", f"The Anime leaderboard will use {channel.mention} 🏆", PINK, "🏆  ✧  📚  ✧  💗")
 
 
 class TimerConfigView(discord.ui.View):
@@ -365,8 +365,7 @@ class TimerConfigView(discord.ui.View):
     async def choose_timer(self, interaction):
         seconds = int(interaction.data["values"][0])
         await update_config(self.guild_id, interval_seconds=seconds, next_spawn_at=time.time() + seconds)
-        await interaction.response.send_message(
-            f"Anime spawn timer set to **{seconds // 60} minutes**. ♡", ephemeral=True)
+        await animate_interaction_success(interaction, "Anime Spawn Timer Saved!", f"A new anime card will spawn every **{seconds // 60} minutes**. ♡", PINK, "⏱️  ✧  🎴  ✧  🌸")
 
 
 class AnimePanelView(discord.ui.View):
@@ -410,8 +409,7 @@ class AnimePanelView(discord.ui.View):
         cfg = await get_config(self.guild_id)
         enabled = not bool(cfg["enabled"])
         await update_config(self.guild_id, enabled=int(enabled), next_spawn_at=time.time() + cfg["interval_seconds"])
-        await interaction.response.send_message(
-            f"Automatic anime spawning is now **{'ON' if enabled else 'OFF'}**. 🌸", ephemeral=True)
+        await animate_interaction_success(interaction, "Anime Auto Spawn Updated!", f"Automatic anime spawning is now **{'ON' if enabled else 'OFF'}**. 🌸", PINK, "🔄  ✧  🌸  ✧  💗")
 
 
 def format_member_collection(rows):

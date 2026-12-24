@@ -14,7 +14,8 @@ from security_staff import staff_permission_allowed
 log = logging.getLogger("cutie.security.whitelist.ui")
 CATEGORY_LABELS = {
     "antinuke": "AntiNuke", "automod": "Automod", "moderation": "Moderation",
-    "antiraid": "AntiRaid", "antispam": "AntiSpam", "link_filter": "Link Filter",\n    "everyone_here": "Everyone / Here Mention",
+    "antiraid": "AntiRaid", "antispam": "AntiSpam", "link_filter": "Link Filter",
+    "everyone_here": "Everyone / Here Mention",
 }
 
 
@@ -139,6 +140,9 @@ class WhitelistPanel(discord.ui.View):
                 break
             lines.append(line)
         shown = len(lines)
-        suffix = f"\n…showing {shown} of {len(entries)} entries." if shown < len(entries) else ""
-        content = f"**{label} Whitelist**\n" + "\n".join(lines) + suffix
+        suffix = f"
+…showing {shown} of {len(entries)} entries." if shown < len(entries) else ""
+        content = f"**{label} Whitelist**
+" + "
+".join(lines) + suffix
         await interaction.response.send_message(content, ephemeral=True)

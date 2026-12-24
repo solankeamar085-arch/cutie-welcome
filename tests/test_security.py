@@ -227,7 +227,10 @@ class SecuritySettingsTests(unittest.TestCase):
         custom_staff_overwrite = discord.PermissionOverwrite(view_channel=True, send_messages=False)
         category.overwrites = {custom_staff_role: custom_staff_overwrite}
         log_channel.category = category
-        log_channel.overwrites = {}
+        # A custom member/role ACL on the reused channel must survive setup too.
+        custom_channel_role = MagicMock(spec=discord.Role)
+        custom_channel_overwrite = discord.PermissionOverwrite(view_channel=True, send_messages=False)
+        log_channel.overwrites = {custom_channel_role: custom_channel_overwrite}
         guild.text_channels = [log_channel]
         guild.categories = [category]
         guild.roles = []
@@ -257,6 +260,7 @@ class SecuritySettingsTests(unittest.TestCase):
         # Existing explicit staff access is retained on the category instead
         # of being silently removed by Auto Setup.
         self.assertEqual(category_base_acl[custom_staff_role], custom_staff_overwrite)
+        self.assertEqual(channel_base_acl[custom_channel_role], custom_channel_overwrite)
         for acl in (category_staff_acl, channel_staff_acl):
             self.assertIn(created_roles[1], acl)
             self.assertIn(created_roles[2], acl)

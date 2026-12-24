@@ -10,6 +10,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 
 - `/setup` — private main panel for Welcome, Goodbye, Banner and Refresh
 - `/hex set` — private Welcome/Goodbye Color Studio with pastel presets and custom HEX
+- `/channelguard setup` — private three-channel purpose-only control panel: Discord invite links, image/video attachments, and sequential counting; per-server settings and automatic deletion of off-purpose messages
 - Welcome ON/OFF, channel selection, editable title/message/footer, preview and banner upload/remove
 - Optional member/server placeholders in welcome and goodbye messages
 - Role React Studio: `/role-setup` opens Button Studio, React Studio, Role Panel Manager and Role Permission Studio

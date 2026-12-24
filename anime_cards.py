@@ -274,15 +274,6 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
                     DO UPDATE SET count=count+1,collected_at=excluded.collected_at""",
                     (self.guild_id, interaction.user.id, self.expected_name, self.anime_title, time.time()))
                 await db.commit()
-        success_embed = discord.Embed(
-            title="🎉 Anime Card Collected! 🎴",
-            description=(
-                f"**{self.expected_name}** — *{self.anime_title}*\n\n"
-                "Added to your collection successfully! 💗"
-            ),
-            color=PINK,
-            timestamp=discord.utils.utcnow(),
-        )
         art_url = await fetch_character_art(self.expected_name)
         if art_url:
             success_embed.set_image(url=art_url)

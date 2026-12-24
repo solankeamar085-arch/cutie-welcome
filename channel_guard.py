@@ -155,6 +155,24 @@ class ChannelGuardPanel(discord.ui.View):
     def __init__(self, guild_id: int):
         super().__init__(timeout=600)
         self.guild_id = guild_id
+        self.link_select = discord.ui.ChannelSelect(
+            placeholder="Choose Discord invite-link channel",
+            channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=0,
+        )
+        self.media_select = discord.ui.ChannelSelect(
+            placeholder="Choose image/video-only channel",
+            channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=1,
+        )
+        self.count_select = discord.ui.ChannelSelect(
+            placeholder="Choose counting channel",
+            channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=2,
+        )
+        self.link_select.callback = self.link_channel
+        self.media_select.callback = self.media_channel
+        self.count_select.callback = self.count_channel
+        self.add_item(self.link_select)
+        self.add_item(self.media_select)
+        self.add_item(self.count_select)
 
     async def interaction_check(self, interaction: discord.Interaction):
         if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
@@ -168,29 +186,14 @@ class ChannelGuardPanel(discord.ui.View):
     async def refresh(self, interaction: discord.Interaction):
         await interaction.response.edit_message(embed=panel_embed(await get_config(self.guild_id)), view=self)
 
-    @discord.ui.channel_select(
-        placeholder="Choose Discord invite-link channel",
-        channel_types=[discord.ChannelType.text],
-        min_values=1, max_values=1, row=0,
-    )
     async def link_channel(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect):
         await update_config(self.guild_id, link_channel_id=select.values[0].id)
         await self.refresh(interaction)
 
-    @discord.ui.channel_select(
-        placeholder="Choose image/video-only channel",
-        channel_types=[discord.ChannelType.text],
-        min_values=1, max_values=1, row=1,
-    )
     async def media_channel(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect):
         await update_config(self.guild_id, media_channel_id=select.values[0].id)
         await self.refresh(interaction)
 
-    @discord.ui.channel_select(
-        placeholder="Choose counting channel",
-        channel_types=[discord.ChannelType.text],
-        min_values=1, max_values=1, row=2,
-    )
     async def count_channel(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect):
         await update_config(self.guild_id, count_channel_id=select.values[0].id)
         await self.refresh(interaction)

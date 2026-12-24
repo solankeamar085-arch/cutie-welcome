@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 import aiosqlite
 import discord
+from success_messages import animate_interaction_success
 from discord import app_commands
 
 from config import DB_PATH
@@ -197,7 +198,7 @@ class SecurityLogsPanel(discord.ui.View):
         if errors:
             result += "\n⚠️ Failed: " + ", ".join(errors)
         result += "\n🔒 Private by default: server owner + CUTIE. Give trusted staff read-only access manually if desired."
-        await interaction.followup.send(result, ephemeral=True)
+        await animate_interaction_success(interaction, "Security Log Channels Ready! 🛡️", result, 0xA7D8F4, "🛡️  ✧  📚  ✧  🔒")
         if len(channel_ids) == len(CHANNELS):
             await send_log(
                 guild, "cutie", "🛡️ Security Logs Created / Repaired",

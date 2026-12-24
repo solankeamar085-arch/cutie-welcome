@@ -10,49 +10,16 @@ from config import ALLOWED_IMAGE_EXTENSIONS, IMAGE_DIR, MAX_IMAGE_BYTES
 def status(value):
     return "🟢 **ON**" if value else "⚪ **OFF**"
 
-def cute_success(title, description, color=0xECA9D2, theme="✨  ♡  ✦  ♡  ✨"):
-    e=discord.Embed(
-        title=f"🎀 {title}",
-        description=f"{theme}\n\n{description}\n\n╰┈➤ **Done with love by CUTIE** 💗",
-        color=discord.Color(color),
-    )
-    e.set_footer(text="CUTIE • Sweet little updates 🌸")
-    return e
-
-
-def cute_loading(title, color=0xECA9D2, theme="🌸  →  ✨  →  💗"):
-    e=discord.Embed(
-        title=f"⏳ {title}",
-        description=f"{theme}\n\nA tiny moment… CUTIE is working on it ♡",
-        color=discord.Color(color),
-    )
-    e.set_footer(text="CUTIE • Please wait a little 🌷")
-    return e
+from success_messages import success_embed as cute_success, loading_embed as cute_loading
+from success_messages import animate_interaction_success, animate_prefix_success
 
 
 async def send_success(interaction, title, description, color=0xECA9D2, theme="✨  ♡  ✦  ♡  ✨"):
-    await interaction.response.send_message(
-        embed=cute_loading("Saving your cute changes…",color,theme),
-        ephemeral=True,
-    )
-    await asyncio.sleep(0.35)
-    await interaction.edit_original_response(
-        embed=cute_loading("✨ Almost ready…",color,"🌸  →  💫  →  🎀")
-    )
-    await asyncio.sleep(0.35)
-    await interaction.edit_original_response(embed=cute_success(title,description,color,theme))
+    await animate_interaction_success(interaction, title, description, color, theme)
 
 
 async def send_followup_success(interaction, title, description, color=0xECA9D2, theme="✨  ♡  ✦  ♡  ✨"):
-    msg=await interaction.followup.send(
-        embed=cute_loading("Finishing up…",color,theme),
-        ephemeral=True,
-        wait=True,
-    )
-    await asyncio.sleep(0.35)
-    await msg.edit(embed=cute_loading("✨ Almost ready…",color,"🌸  →  💫  →  🎀"))
-    await asyncio.sleep(0.35)
-    await msg.edit(embed=cute_success(title,description,color,theme))
+    await animate_interaction_success(interaction, title, description, color, theme)
 
 
 def home_embed(guild, settings):

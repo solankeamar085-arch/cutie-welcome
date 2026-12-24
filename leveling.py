@@ -10,6 +10,7 @@ import discord
 from discord import app_commands
 
 from config import DB_PATH
+from success_messages import animate_interaction_success
 from panel import send_success
 
 log = logging.getLogger("cutie.leveling")
@@ -293,7 +294,7 @@ class LevelMessageModal(discord.ui.Modal, title="💌 Edit Level-Up Message"):
         self.message.default = current.get("level_message") or DEFAULT_LEVEL_MESSAGE
     async def on_submit(self, interaction):
         await save_config(self.guild_id, level_message=self.message.value.strip())
-        await interaction.response.send_message("Level-up message saved 💗", ephemeral=True)
+        await animate_interaction_success(interaction, "Level-Up Message Saved!", "Your level-up message has been saved.", 0xBFE8D0, "🌸  ✧  ⭐  ✧  💗")
 
 
 class RankedCardModal(discord.ui.Modal, title="🏆 Customize Ranked Card"):
@@ -309,7 +310,7 @@ class RankedCardModal(discord.ui.Modal, title="🏆 Customize Ranked Card"):
     async def on_submit(self, interaction):
         await save_config(self.guild_id, rank_title=self.title_text.value.strip(),
                           rank_message=self.message.value.strip(), rank_footer=self.footer.value.strip())
-        await interaction.response.send_message("Ranked card text customization saved 🎨 Use Upload Banner to add an image, then Preview My Card.", ephemeral=True)
+        await animate_interaction_success(interaction, "Ranked Card Text Saved!", "Your ranked card text customization is saved. Use Upload Banner to add an image, then Preview My Card.", 0xBFE8D0, "🎨  ✧  🏆  ✧  💗")
 
 
 class XPSettingsModal(discord.ui.Modal, title="⚙️ Level XP Settings"):
@@ -330,7 +331,7 @@ class XPSettingsModal(discord.ui.Modal, title="⚙️ Level XP Settings"):
         except ValueError:
             return await interaction.response.send_message("Valid settings: XP min 1–100, max min–150, cooldown 10–600 seconds 💗", ephemeral=True)
         await save_config(self.guild_id, xp_min=low, xp_max=high, cooldown=cooldown)
-        await interaction.response.send_message(f"XP settings saved: **{low}–{high} XP**, **{cooldown}s cooldown** ⚙️", ephemeral=True)
+        await animate_interaction_success(interaction, "XP Settings Saved!", f"**{low}–{high} XP**, **{cooldown}s cooldown** ⚙️", 0xBFE8D0, "⚙️  ✧  ⭐  ✧  💗")
 
 
 class LevelStudio(discord.ui.View):

@@ -1,6 +1,7 @@
 """Owner/staff-gated Discord panel for saving Automod rule settings."""
 import logging
 import discord
+from success_messages import animate_interaction_success
 from security_automod import RULES, get_automod_config, save_automod_config
 from security_staff import staff_permission_allowed
 
@@ -75,10 +76,7 @@ class AutomodConfigModal(discord.ui.Modal):
                 })
             saved = await save_automod_config(interaction.guild_id, self.rule, cfg, interaction.user.id)
             section_name = "basic" if self.section == "basic" else "advanced"
-            await interaction.response.send_message(
-                f"Saved {section_name} settings for {RULES[self.rule]}. Enabled: {saved['enabled']}.",
-                ephemeral=True,
-            )
+            await animate_interaction_success(interaction, "Automod Settings Saved!", f"Saved {section_name} settings for {RULES[self.rule]}. Enabled: {saved['enabled']}.", 0xF4B8D7, "🛡️  ✧  ⚙️  ✧  💗")
         except (ValueError, TypeError) as exc:
             await interaction.response.send_message(f"Invalid setting: {str(exc)[:250]}", ephemeral=True)
         except Exception:

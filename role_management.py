@@ -10,6 +10,7 @@ import logging
 import re
 
 import discord
+from success_messages import animate_interaction_success
 
 log = logging.getLogger("cutie.role_management")
 ACCENT = 0xECA9D2
@@ -139,7 +140,7 @@ class CreateRoleModal(discord.ui.Modal, title="CUTIE • Create Server Role"):
             role = await i.guild.create_role(name=self.name.value.strip(), color=color,
                 permissions=SAFE_PRESETS[preset_key][1], mentionable=False, hoist=False,
                 reason=f"CUTIE Role Management by {i.user} ({i.user.id})")
-            await i.response.send_message(embed=role_embed("✅ Role Created", f"Created {role.mention}\n**Color:** `#{role.color.value:06X}`\n**Preset:** {SAFE_PRESETS[preset_key][0]}\n\nRole position is set by Discord at creation. Move it in Server Settings if needed."), ephemeral=True)
+            await animate_interaction_success(i, "Role Created!", f"Created {role.mention}\n**Color:** `#{role.color.value:06X}`\n**Preset:** {SAFE_PRESETS[preset_key][0]}\n\nRole position is set by Discord at creation. Move it in Server Settings if needed.", ACCENT, "🎀  ✧  🛡️  ✧  💗")
         except discord.Forbidden:
             await i.response.send_message("Discord blocked role creation. Check CUTIE's Manage Roles permission and highest role position.", ephemeral=True)
         except discord.HTTPException as exc:
@@ -193,7 +194,7 @@ class EditRoleModal(discord.ui.Modal, title="CUTIE • Edit Role"):
         try:
             await role.edit(name=self.name.value.strip(), color=color, permissions=SAFE_PRESETS[preset_key][1],
                 reason=f"CUTIE Role Management edit by {i.user} ({i.user.id})")
-            await i.response.send_message(embed=role_embed("✅ Role Updated", f"Role **{discord.utils.escape_markdown(self.name.value.strip())}** saved.\n**Color:** `{color}`\n**Preset:** {SAFE_PRESETS[preset_key][0]}\n\nNote: the preset replaces the role's permission set with this safe preset. Existing custom permissions are not retained."), ephemeral=True)
+            await animate_interaction_success(i, "Role Updated!", f"Role **{discord.utils.escape_markdown(self.name.value.strip())}** saved.\n**Color:** `{color}`\n**Preset:** {SAFE_PRESETS[preset_key][0]}\n\nNote: the preset replaces the role's permission set with this safe preset. Existing custom permissions are not retained.", ACCENT, "✏️  ✧  🛡️  ✧  💗")
         except discord.Forbidden:
             await i.response.send_message("Discord blocked the role edit. Check Manage Roles and hierarchy.", ephemeral=True)
         except discord.HTTPException as exc:
@@ -238,7 +239,7 @@ class DeleteRoleConfirm(discord.ui.View):
             return await i.response.send_message("Role is missing or no longer editable. No action taken.", ephemeral=True)
         try:
             await role.delete(reason=f"CUTIE Role Management confirmed delete by {i.user} ({i.user.id})")
-            await i.response.edit_message(embed=role_embed("✅ Role Deleted", "The selected role was deleted successfully."), view=None)
+            await i.response.edit_message(embed=role_embed("⏳ Deleting role…", "🌸  →  💫  →  🎀\n\nDiscord confirmed the role was deleted."), view=None)
         except discord.Forbidden:
             await i.response.send_message("Discord blocked role deletion. Check CUTIE's Manage Roles permission and hierarchy.", ephemeral=True)
         except discord.HTTPException as exc:

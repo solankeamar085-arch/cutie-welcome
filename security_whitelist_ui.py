@@ -5,6 +5,7 @@ import asyncio
 import logging
 
 import discord
+from success_messages import animate_interaction_success
 from security_whitelist import (
     add_whitelist_entry, list_whitelist_entries, remove_whitelist_entry,
     validate_category,
@@ -84,6 +85,12 @@ class WhitelistTargetPicker(discord.ui.View):
             name = getattr(target, "display_name", getattr(target, "name", str(target_id)))
             if changed:
                 status = "Added" if self.operation == "add" else "Removed"
+                embed = discord.Embed(
+                    title="CUTIE • Whitelist Success",
+                    description=f"**{label}**\n{result}\nTarget: {name}",
+                    color=discord.Color(0xF4B8D7),
+                )
+                embed.set_footer(text="CUTIE Security • Saved successfully 💗")
                 embed = discord.Embed(
                     title="CUTIE • Whitelist Success",
                     description=f"**{label}**\n{result}\nTarget: {name}",

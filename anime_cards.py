@@ -11,6 +11,7 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 from config import DB_PATH, DATA_DIR
+from success_messages import animate_interaction_success
 
 log = logging.getLogger("cutie.anime_cards")
 PINK = discord.Color(0xF4B8D7)
@@ -273,9 +274,14 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
                     DO UPDATE SET count=count+1,collected_at=excluded.collected_at""",
                     (self.guild_id, interaction.user.id, self.expected_name, self.anime_title, time.time()))
                 await db.commit()
-        await interaction.response.send_message(
-            f"🎉 **Anime card collected!** Added to your collection. ♡",
-            ephemeral=True,
+        art_url = await fetch_character_art(self.expected_name)
+        if art_url:
+            success_embed.set_image(url=art_url)
+        success_embed.set_footer(text="CUTIE Anime Cards • Collection updated ♡")
+        await animate_interaction_success(
+            interaction, f"{self.expected_name} Collected! 🎴",
+            f"**{self.expected_name}** — *{self.anime_title}*\\n\\nAdded to your collection successfully! 💗",
+            PINK, "🎴  ✧  🌸  ✧  💗", image_url=art_url,
         )
         await post_leaderboard(interaction.client, self.guild_id)
 
@@ -293,6 +299,15 @@ class SpawnCardView(discord.ui.View):
 
 
 class ChannelConfigView(discord.ui.View):
+    async def interaction_check(self, interaction: discord.Interaction):
+        if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message(
+                "Manage Server permission is required to change Anime Cards settings. 🌸",
+                ephemeral=True,
+            )
+            return False
+        return True
+
     def __init__(self, guild_id):
         super().__init__(timeout=180)
         self.guild_id = guild_id
@@ -302,17 +317,26 @@ class ChannelConfigView(discord.ui.View):
     async def spawn_channel(self, interaction, select):
         channel = select.values[0]
         await update_config(self.guild_id, spawn_channel_id=channel.id)
-        await interaction.response.send_message(f"Anime spawn channel set to {channel.mention} 🌸", ephemeral=True)
+        await animate_interaction_success(interaction, "Anime Spawn Channel Saved!", f"Anime cards will spawn in {channel.mention} 🌸", PINK, "📍  ✧  🎴  ✧  🌸")
 
     @discord.ui.select(cls=discord.ui.ChannelSelect, channel_types=[discord.ChannelType.text],
                        placeholder="Choose Anime Leaderboard Channel", min_values=1, max_values=1, row=1)
     async def leaderboard_channel(self, interaction, select):
         channel = select.values[0]
         await update_config(self.guild_id, leaderboard_channel_id=channel.id)
-        await interaction.response.send_message(f"Anime leaderboard channel set to {channel.mention} 🏆", ephemeral=True)
+        await animate_interaction_success(interaction, "Anime Leaderboard Channel Saved!", f"The Anime leaderboard will use {channel.mention} 🏆", PINK, "🏆  ✧  📚  ✧  💗")
 
 
 class TimerConfigView(discord.ui.View):
+    async def interaction_check(self, interaction: discord.Interaction):
+        if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message(
+                "Manage Server permission is required to change Anime Cards settings. 🌸",
+                ephemeral=True,
+            )
+            return False
+        return True
+
     def __init__(self, guild_id):
         super().__init__(timeout=180)
         self.guild_id = guild_id
@@ -325,11 +349,19 @@ class TimerConfigView(discord.ui.View):
     async def choose_timer(self, interaction):
         seconds = int(interaction.data["values"][0])
         await update_config(self.guild_id, interval_seconds=seconds, next_spawn_at=time.time() + seconds)
-        await interaction.response.send_message(
-            f"Anime spawn timer set to **{seconds // 60} minutes**. ♡", ephemeral=True)
+        await animate_interaction_success(interaction, "Anime Spawn Timer Saved!", f"A new anime card will spawn every **{seconds // 60} minutes**. ♡", PINK, "⏱️  ✧  🎴  ✧  🌸")
 
 
 class AnimePanelView(discord.ui.View):
+    async def interaction_check(self, interaction: discord.Interaction):
+        if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message(
+                "Manage Server permission is required to change Anime Cards settings. 🌸",
+                ephemeral=True,
+            )
+            return False
+        return True
+
     def __init__(self, guild_id):
         super().__init__(timeout=240)
         self.guild_id = guild_id
@@ -361,8 +393,7 @@ class AnimePanelView(discord.ui.View):
         cfg = await get_config(self.guild_id)
         enabled = not bool(cfg["enabled"])
         await update_config(self.guild_id, enabled=int(enabled), next_spawn_at=time.time() + cfg["interval_seconds"])
-        await interaction.response.send_message(
-            f"Automatic anime spawning is now **{'ON' if enabled else 'OFF'}**. 🌸", ephemeral=True)
+        await animate_interaction_success(interaction, "Anime Auto Spawn Updated!", f"Automatic anime spawning is now **{'ON' if enabled else 'OFF'}**. 🌸", PINK, "🔄  ✧  🌸  ✧  💗")
 
 
 def format_member_collection(rows):

@@ -7,6 +7,7 @@ younger than 14 days; older messages are removed individually.
 from datetime import timedelta
 
 import discord
+from success_messages import animate_interaction_success
 from discord.ext import commands
 
 ACCENT = 0xECA9D2
@@ -118,7 +119,7 @@ class ClearConfirmView(discord.ui.View):
         )
         if failed:
             result += f"\n⚠️ Could not delete: **{failed}** messages (permissions, age/API limits, or messages already removed)."
-        await interaction.followup.send(result, ephemeral=True)
+        await animate_interaction_success(interaction, "Channel Clear Finished! 🧹", result, 0xF4B8D7, "🧹  ✧  🗑️  ✧  💗")
 
     @discord.ui.button(label="Cancel", emoji="✖️", style=discord.ButtonStyle.secondary)
     async def cancel_clear(self, interaction, button):

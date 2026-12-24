@@ -6,6 +6,7 @@ import asyncio
 from unittest.mock import AsyncMock
 
 from security_automod_runtime import _execute_actions
+from security_automod import validate_config
 
 
 class AutomodDetectorTests(unittest.TestCase):

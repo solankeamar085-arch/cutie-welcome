@@ -208,3 +208,25 @@ class AutomodRulePriorityTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(matches, ["spam"])
         execute.assert_awaited_once_with(message, "spam", configs["spam"])
 
+
+
+class AutomodConfiguredAlertChannelTests(unittest.IsolatedAsyncioTestCase):
+    async def test_alert_prefers_rule_configured_channel_over_security_log(self):
+        from unittest.mock import MagicMock, patch
+        import discord
+        configured = MagicMock(spec=discord.TextChannel)
+        fallback = MagicMock(spec=discord.TextChannel)
+        guild = SimpleNamespace(
+            id=7,
+            owner=SimpleNamespace(id=1),
+            me=SimpleNamespace(guild_permissions=SimpleNamespace(manage_messages=True, moderate_members=True)),
+            get_channel=lambda channel_id: {88: configured, 99: fallback}.get(channel_id),
+        )
+        member = SimpleNamespace(id=42, top_role=1)
+        message = SimpleNamespace(guild=guild, author=member, channel=SimpleNamespace(name="general"), delete=AsyncMock())
+        with patch("security.get_security_settings", new=AsyncMock(return_value={"log_channel_id": 99})):
+            await _execute_actions(message, "spam", {
+                "punishments": ["alert"], "timeout_seconds": 300, "alert_channel_id": 88,
+            })
+        configured.send.assert_awaited_once()
+        fallback.send.assert_not_awaited()

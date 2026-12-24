@@ -65,7 +65,7 @@ class WhitelistModalGuardTests(unittest.IsolatedAsyncioTestCase):
         panel = WhitelistPanel(guild_id=123, user_id=456)
         interaction = self.make_interaction()
         with patch.object(security_whitelist_ui, "list_whitelist_entries", AsyncMock(side_effect=RuntimeError("db down"))):
-            await panel.view_entries.callback(interaction, SimpleNamespace())
+            await panel.view_entries.callback(interaction)
         interaction.response.send_message.assert_awaited_once()
         message = interaction.response.send_message.await_args.args[0]
         self.assertIn("couldn't be loaded", message)

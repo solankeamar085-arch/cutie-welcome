@@ -4,6 +4,7 @@ import logging
 
 import aiosqlite
 import discord
+from success_messages import animate_interaction_success
 
 from config import DB_PATH
 from security_permissions import LOW, MEDIUM, MELIUM, HIGH, PERMISSIONS
@@ -301,10 +302,7 @@ class StaffPermissionManager(discord.ui.View):
                 ephemeral=True)
         target = interaction.guild.get_role(self.target_id) if self.target_type == "role" else interaction.guild.get_member(self.target_id)
         target_label = target.mention if target else f"{self.target_type} ID {self.target_id}"
-        await interaction.response.send_message(
-            f"🎀 Saved **{self.profile.title()}** profile for {target_label}.\\n"
-            "Permission assignment is stored and audit-logged. Bot action handlers must call the permission guard before granting any action 💗",
-            ephemeral=True)
+        await animate_interaction_success(interaction, "Staff Profile Saved!", f"🎀 Saved **{self.profile.title()}** profile for {target_label}.\\nPermission assignment is stored and audit-logged. Bot action handlers must call the permission guard before granting any action 💗", 0xF4B8D7, "🛡️  ✧  🎀  ✧  💗")
 
     @discord.ui.button(label="Remove Assignment", emoji="🗑️", style=discord.ButtonStyle.danger, row=4)
     async def remove_assignment(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -318,4 +316,4 @@ class StaffPermissionManager(discord.ui.View):
             return await interaction.response.send_message(
                 "Couldn't remove the staff assignment because the database is unavailable. No success was recorded; check host logs and retry after resolving the issue 💗",
                 ephemeral=True)
-        await interaction.response.send_message("Assignment removed and recorded in the security audit log 💗", ephemeral=True)
+        await animate_interaction_success(interaction, "Staff Assignment Removed!", "Assignment removed and recorded in the security audit log 💗", 0xF4B8D7, "🧹  ✧  🛡️  ✧  💗")

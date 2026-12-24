@@ -272,14 +272,14 @@ async def cute_ping(interaction: discord.Interaction):
         title="୨୧  CUTIE • LIVE STATUS",
         description=(
             "୨୧ **I'm awake & ready to help!**\n"
-            "╰・🌷 **Status**  \`ONLINE\`  ·  All systems purring\n\n"
+            "╰・🌷 **Status**  `ONLINE`  ·  All systems purring\n\n"
             "♡ **LIVE DIAGNOSTICS**\n"
-            "📡 **Gateway**  \`Checking…\`\n"
-            "💗 **Command response**  \`Checking…\`\n"
-            "⏳ **Uptime**  \`Checking…\`\n\n"
+            "📡 **Gateway**  `Checking…`\n"
+            "💗 **Command response**  `Checking…`\n"
+            "⏳ **Uptime**  `Checking…`\n\n"
             "୨୧ **COMMUNITY**\n"
-            f"🏡 **Servers**  \`{len(bot.guilds):,}\`\n"
-            f"🐾 **Members**  \`{member_total:,}\`"
+            f"🏡 **Servers**  `{len(bot.guilds):,}`\n"
+            f"🐾 **Members**  `{member_total:,}`"
         ),
         color=discord.Color(0xF4B8D7),
         timestamp=discord.utils.utcnow(),
@@ -311,14 +311,14 @@ async def cute_ping(interaction: discord.Interaction):
     )
     embed.description = (
         "୨୧ **I'm awake & ready to help!**\n"
-        "╰・🌷 **Status**  \`ONLINE\`  ·  All systems purring\n\n"
+        "╰・🌷 **Status**  `ONLINE`  ·  All systems purring\n\n"
         "♡ **LIVE DIAGNOSTICS**\n"
-        f"📡 **Gateway**  \`{gateway_value}\`\n"
-        f"💗 **Command response**  \`{response_ms:.1f} ms\`\n"
-        f"⏳ **Uptime**  \`{uptime}\`\n\n"
+        f"📡 **Gateway**  `{gateway_value}`\n"
+        f"💗 **Command response**  `{response_ms:.1f} ms`\n"
+        f"⏳ **Uptime**  `{uptime}`\n\n"
         "୨୧ **COMMUNITY**\n"
-        f"🏡 **Servers**  \`{len(bot.guilds):,}\`\n"
-        f"🐾 **Members**  \`{member_total:,}\`"
+        f"🏡 **Servers**  `{len(bot.guilds):,}`\n"
+        f"🐾 **Members**  `{member_total:,}`"
     )
     await interaction.edit_original_response(embed=embed)
 

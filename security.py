@@ -652,18 +652,18 @@ async def case_list(interaction: discord.Interaction, target: discord.Member | N
     lines = [_format_case_list_line(c) for c in cases]
     # Discord limits ordinary message content to 2,000 characters. Reasons can
     # make ten valid case rows exceed that limit, so trim safely before sending.
-    header = "**Recent CUTIE Cases**\\n"
+    header = "**Recent CUTIE Cases**\n"
     output_lines = []
     truncated = False
     for line in lines:
-        candidate = header + "\\n".join(output_lines + [line])
+        candidate = header + "\n".join(output_lines + [line])
         if len(candidate) > 1850:
             truncated = True
             break
         output_lines.append(line)
-    content = header + "\\n".join(output_lines)
+    content = header + "\n".join(output_lines)
     if truncated:
-        content += "\\n…Some cases omitted to fit Discord's message limit. Use /case-view for details."
+        content += "\n…Some cases omitted to fit Discord's message limit. Use /case-view for details."
     await interaction.response.send_message(
         content, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 

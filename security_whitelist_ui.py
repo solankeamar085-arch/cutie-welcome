@@ -78,12 +78,12 @@ class WhitelistTargetModal(discord.ui.Modal):
 
 
 class WhitelistPanel(discord.ui.View):
-    def __init__(self, guild_id: int, user_id: int):
+    def __init__(self, guild_id: int, user_id: int, category: str = "antinuke"):
         super().__init__(timeout=300)
         self.guild_id = guild_id
         self.user_id = user_id
-        self.category = "antinuke"
-        options = [discord.SelectOption(label=CATEGORY_LABELS[key], value=key) for key in sorted(CATEGORY_LABELS)]
+        self.category = category if category in CATEGORY_LABELS else "antinuke"
+        options = [discord.SelectOption(label=CATEGORY_LABELS[key], value=key, default=(key == self.category)) for key in sorted(CATEGORY_LABELS)]
         self.category_select = discord.ui.Select(placeholder="Choose whitelist category", options=options, row=0)
         self.category_select.callback = self.select_category
         self.add_item(self.category_select)

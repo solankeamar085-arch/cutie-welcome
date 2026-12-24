@@ -19,6 +19,25 @@ class ProtectionScannerTests(unittest.TestCase):
         self.assertFalse(protection._remediation_preflight(bot_member, actor))
         self.assertFalse(protection._remediation_preflight(None, actor))
 
+    def test_role_fix_requires_target_below_bot_and_actor_hierarchy(self):
+        class FakeRole:
+            def __init__(self, position, default=False, managed=False):
+                self.position = position
+                self.default = default
+                self.managed = managed
+            def is_default(self):
+                return self.default
+            def __lt__(self, other):
+                return self.position < other.position
+
+        bot_top = FakeRole(10)
+        actor_top = FakeRole(8)
+        self.assertTrue(protection._role_hierarchy_allows_edit(FakeRole(5), bot_top, actor_top))
+        self.assertFalse(protection._role_hierarchy_allows_edit(FakeRole(9), bot_top, actor_top))
+        self.assertFalse(protection._role_hierarchy_allows_edit(FakeRole(10), bot_top, FakeRole(12)))
+        self.assertFalse(protection._role_hierarchy_allows_edit(FakeRole(1, default=True), bot_top, actor_top))
+        self.assertFalse(protection._role_hierarchy_allows_edit(FakeRole(1, managed=True), bot_top, actor_top))
+
     def test_ignores_everyone_and_managed_roles(self):
         guild = MagicMock()
         everyone = MagicMock()

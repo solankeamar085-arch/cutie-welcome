@@ -14,7 +14,7 @@ from security_staff import staff_permission_allowed
 log = logging.getLogger("cutie.security.whitelist.ui")
 CATEGORY_LABELS = {
     "antinuke": "AntiNuke", "automod": "Automod", "moderation": "Moderation",
-    "antiraid": "AntiRaid", "antispam": "AntiSpam", "link_filter": "Link Filter",
+    "antiraid": "AntiRaid", "antispam": "AntiSpam", "link_filter": "Link Filter",\n    "everyone_here": "Everyone / Here Mention",
 }
 
 

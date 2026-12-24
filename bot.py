@@ -20,6 +20,7 @@ import embed_message
 import security_scan
 import cute_interactions
 import anime_cards
+import pokemon_game
 import trigger_system
 
 from welcome import build_welcome, format_message
@@ -39,6 +40,7 @@ class CutieBot(commands.Bot):
     async def setup_hook(self):
         await init_db()
         await anime_cards.setup(self)
+        await pokemon_game.setup(self)
         await trigger_system.setup(self)
         await role_react.setup(self)
         await ticket_apply.setup(self)

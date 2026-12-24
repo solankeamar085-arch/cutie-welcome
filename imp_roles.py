@@ -154,4 +154,6 @@ async def imp_roles_command(interaction):
 def register_command(bot):
     group = app_commands.Group(name="imp", description="Important server roles panel")
     group.add_command(app_commands.Command(name="roles", description="Create and assign CUTIE's 14 important role presets", callback=imp_roles_command))
+    import cutie_audit_logs
+    group.add_command(app_commands.Command(name="logs", description="Create and configure CUTIE's six private security log channels", callback=cutie_audit_logs.imp_logs_command))
     bot.tree.add_command(group)

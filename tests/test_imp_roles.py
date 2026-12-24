@@ -49,7 +49,7 @@ class ImportantRolesPresetTests(unittest.TestCase):
         self.assertEqual(len(bot.tree.commands), 1)
         group = bot.tree.commands[0]
         self.assertEqual(group.name, "imp")
-        self.assertEqual([command.name for command in group.commands], ["roles"])
+        self.assertEqual([command.name for command in group.commands], ["roles", "logs"])
 
 
 if __name__ == "__main__":

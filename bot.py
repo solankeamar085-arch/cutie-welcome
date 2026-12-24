@@ -11,6 +11,7 @@ from database import get_settings, init_db
 from panel import HomePanel, home_embed, ColorStudioPanel
 import role_react
 import imp_roles
+import cutie_audit_logs
 import ticket_apply
 import leveling
 import overview
@@ -45,6 +46,7 @@ class CutieBot(commands.Bot):
         await trigger_system.setup(self)
         await role_react.setup(self)
         imp_roles.register_command(self)
+        await cutie_audit_logs.setup(self)
         await ticket_apply.setup(self)
         await leveling.setup(self)
         await security.setup(self)

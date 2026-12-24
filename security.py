@@ -185,11 +185,13 @@ async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextC
         )
 
     if existing:
-        # A channel found by name may have been public or misconfigured. Repair
-        # its overwrites before saving/reusing it; do not trust its old ACL.
+        # Repair public/default access and bot/owner baseline while preserving
+        # explicit custom role/member ACLs on the reused log channel.
+        # A full replacement would silently revoke owner-configured access.
+        safe_channel_overwrites = {**existing.overwrites, **overwrites}
         await existing.edit(
             category=category,
-            overwrites=overwrites,
+            overwrites=safe_channel_overwrites,
             topic="Private CUTIE security, moderation and protection event logs. Configure staff access in /security.",
             reason="Secure existing CUTIE Security Auto Setup log channel",
         )

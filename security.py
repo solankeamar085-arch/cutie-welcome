@@ -602,7 +602,7 @@ class SecurityPanel(discord.ui.View):
             )
         from security_whitelist_ui import WhitelistPanel
         await interaction.response.send_message(
-            content="Choose a category, then add/remove a member or role by Discord ID, or view current entries. 💗",
+            content="Choose a category, then add/remove a member or role using Discord native select menus, or view current entries. 💗",
             view=WhitelistPanel(guild.id, interaction.user.id), ephemeral=True,
         )
 

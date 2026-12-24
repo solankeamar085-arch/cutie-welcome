@@ -174,8 +174,15 @@ async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextC
             reason="CUTIE Security Auto Setup — dedicated private category",
         )
     else:
-        # This category is dedicated to CUTIE security, so securing its ACL is safe.
-        await category.edit(overwrites=overwrites, reason="Secure dedicated CUTIE Security category")
+        # Tighten public/default access while preserving explicit role/member
+        # overwrites. A category with only the log channel can still have custom
+        # staff ACLs; replacing the full map would silently revoke them.
+        # Unrelated categories are never edited.
+        safe_category_overwrites = {**category.overwrites, **overwrites}
+        await category.edit(
+            overwrites=safe_category_overwrites,
+            reason="Secure CUTIE Security category while preserving custom role/member access",
+        )
 
     if existing:
         # A channel found by name may have been public or misconfigured. Repair

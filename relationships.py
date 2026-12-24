@@ -88,6 +88,38 @@ async def init_relationship_db():
         await db.commit()
 
 
+async def get_relationship_settings(guild_id: int):
+    """Return persisted settings for a guild, creating safe defaults if absent."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        await db.execute("INSERT OR IGNORE INTO relationship_settings (guild_id) VALUES (?)", (guild_id,))
+        await db.commit()
+        cur = await db.execute("SELECT * FROM relationship_settings WHERE guild_id=?", (guild_id,))
+        row = await cur.fetchone()
+        return dict(row)
+
+
+async def update_relationship_settings(guild_id: int, **changes):
+    """Persist only explicitly supported settings using bound SQL values."""
+    allowed = {
+        "enabled", "banner_url", "proposal_banner_url", "proposal_title",
+        "proposal_message", "love_title", "love_message", "color",
+        "cooldown_seconds", "leaderboard_enabled",
+    }
+    values = {key: value for key, value in changes.items() if key in allowed}
+    if not values:
+        return await get_relationship_settings(guild_id)
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("INSERT OR IGNORE INTO relationship_settings (guild_id) VALUES (?)", (guild_id,))
+        assignments = ", ".join(f"{key}=?" for key in values)
+        await db.execute(
+            f"UPDATE relationship_settings SET {assignments} WHERE guild_id=?",
+            (*values.values(), guild_id),
+        )
+        await db.commit()
+    return await get_relationship_settings(guild_id)
+
+
 async def get_saved_love(guild_id: int, first: int, second: int):
     one, two = pair_key(first, second)
     async with aiosqlite.connect(DB_PATH) as db:

@@ -11,7 +11,8 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
-from config import DATA_DIR\nfrom success_messages import animate_interaction_success, animate_prefix_success
+from config import DATA_DIR
+from success_messages import animate_interaction_success, animate_prefix_success
 
 log = logging.getLogger("cutie.pokemon")
 DB_PATH = DATA_DIR / "cutie.sqlite3"
@@ -302,7 +303,10 @@ async def fetch_pokemon(pokemon_id: int) -> dict:
 def pokemon_embed(name: str, sprite: str, description: str, title: str = "🌿 A wild Pokémon appeared!", type_label: str = "🔹 Unknown", stage: str = "Stage 1 • Basic"):
     embed = discord.Embed(
         title=title,
-        description=f"{description}\n\n**Type**  {type_label}\n**Evolution**  🌱 {stage}",
+        description=f"{description}
+
+**Type**  {type_label}
+**Evolution**  🌱 {stage}",
         color=discord.Color(0xB9E6D3),
     )
     # Large official artwork in the embed; keep the animated sprite as a small thumbnail.
@@ -335,8 +339,11 @@ class StarterView(discord.ui.View):
             await interaction.response.edit_message(content="Your Pokémon journey has already started! Use C.pokemon to view your collection.", embed=None, view=None)
             return
         sprite = ANIMATED_SPRITE.format(pokemon_id=pokemon_id)
-        embed = pokemon_embed(name.title(), sprite, f"**{discord.utils.escape_markdown(interaction.user.display_name)}**, your journey begins with **{name.title()}**!\n\nUse C.catch pokemon-name when a wild Pokémon appears, and C.battle @member to challenge another trainer.", "🎉 Starter chosen!")
-        await interaction.response.edit_message(embed=embed, content=None, view=None)\n        await animate_interaction_success(interaction, \"Starter Selected! 🌱\", f\"Your Pokémon journey begins with **{name.title()}**! 🎉\", 0xA7D8F4, \"🌱  ✧  🎒  ✧  💗\")
+        embed = pokemon_embed(name.title(), sprite, f"**{discord.utils.escape_markdown(interaction.user.display_name)}**, your journey begins with **{name.title()}**!
+
+Use C.catch pokemon-name when a wild Pokémon appears, and C.battle @member to challenge another trainer.", "🎉 Starter chosen!")
+        await interaction.response.edit_message(embed=embed, content=None, view=None)
+        await animate_interaction_success(interaction, \"Starter Selected! 🌱\", f\"Your Pokémon journey begins with **{name.title()}**! 🎉\", 0xA7D8F4, \"🌱  ✧  🎒  ✧  💗\")
 
     @discord.ui.button(label="Bulbasaur", emoji="🌱", style=discord.ButtonStyle.success)
     async def bulbasaur(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -419,7 +426,8 @@ async def send_leaderboard(interaction: discord.Interaction):
             member = interaction.guild.get_member(row["user_id"])
             name = member.display_name if member else f"Trainer {row['user_id']}"
             lines.append(f"**{rank}. {discord.utils.escape_markdown(name)}** — highest Lv. {row['highest_level']} • Power {row['highest_power']} • caught {row['caught_count']} • total levels {row['total_levels']}")
-        embed.description = "\n".join(lines)
+        embed.description = "
+".join(lines)
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
@@ -434,11 +442,17 @@ async def pokemon_panel(interaction: discord.Interaction):
     embed = discord.Embed(
         title="🌿 CUTIE Pokémon • Control Panel",
         description=(
-            "Configure wild spawns, timer, level-up notices and leaderboard.\n\n"
-            f"**Spawn channel:** {spawn_channel.mention if spawn_channel else 'Not set'}\n"
-            f"**Level channel:** {level_channel.mention if level_channel else 'Not set'}\n"
-            f"**Auto spawn:** {'ON 🟢' if config['enabled'] else 'OFF ⚪'}\n"
-            f"**Spawn interval:** {config['spawn_interval']//60} minutes\n"
+            "Configure wild spawns, timer, level-up notices and leaderboard.
+
+"
+            f"**Spawn channel:** {spawn_channel.mention if spawn_channel else 'Not set'}
+"
+            f"**Level channel:** {level_channel.mention if level_channel else 'Not set'}
+"
+            f"**Auto spawn:** {'ON 🟢' if config['enabled'] else 'OFF ⚪'}
+"
+            f"**Spawn interval:** {config['spawn_interval']//60} minutes
+"
             f"**Wild Pokémon expires:** {config['despawn_seconds']//60} minutes"
         ),
         color=discord.Color(0xA7D8F4),
@@ -495,7 +509,9 @@ class PokemonGame:
             if current and current["expires_at"] > time.time():
                 return await ctx.send("That Pokémon name didn't match! Try again, Trainer. 🌱")
             return await ctx.send("No wild Pokémon is here right now. Wait for the next spawn in the spawn channel! 🌱")
-        embed = pokemon_embed(wild["pokemon_name"], wild["sprite_url"], f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}**!\n\n🎉 Added to your collection at Level 1.", "🎉 Pokémon caught!")
+        embed = pokemon_embed(wild["pokemon_name"], wild["sprite_url"], f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}**!
+
+🎉 Added to your collection at Level 1.", "🎉 Pokémon caught!")
         await ctx.send(embed=embed)
 
     async def start_command(self, ctx: commands.Context):
@@ -506,7 +522,16 @@ class PokemonGame:
             return await ctx.send("Your Pokémon journey already started! Use C.pokemon to see your collection. 🎀")
         embed = discord.Embed(
             title="🌿 CUTIE Pokémon • Trainer Rules",
-            description="Welcome, Trainer!\n\n• Choose one starter Pokémon below.\n• Wild Pokémon spawn in the configured server channel.\n• Catch them with C.catch pokemon-name before they disappear.\n• Battle other trainers with C.battle @member.\n• Pokémon gain levels and strength from battles.\n• Be kind, play fair, and have fun! 💗\n\n**Choose your first Pokémon:**",
+            description="Welcome, Trainer!
+
+• Choose one starter Pokémon below.
+• Wild Pokémon spawn in the configured server channel.
+• Catch them with C.catch pokemon-name before they disappear.
+• Battle other trainers with C.battle @member.
+• Pokémon gain levels and strength from battles.
+• Be kind, play fair, and have fun! 💗
+
+**Choose your first Pokémon:**",
             color=discord.Color(0xA7D8F4),
         )
         await ctx.send(embed=embed, view=StarterView(ctx.guild.id, ctx.author.id))
@@ -522,7 +547,8 @@ class PokemonGame:
         if not collection:
             embed.description = "Your collection is empty. Catch a wild Pokémon to begin!"
         else:
-            embed.description = "\n".join(f"**{p['pokemon_name']}** — Level {p['level']} • Power {pokemon_power(p)} • {'Starter' if p['is_starter'] else 'Caught'}" for p in collection[:20])
+            embed.description = "
+".join(f"**{p['pokemon_name']}** — Level {p['level']} • Power {pokemon_power(p)} • {'Starter' if p['is_starter'] else 'Caught'}" for p in collection[:20])
             embed.set_footer(text=f"Pokémon owned: {len(collection)} • CUTIE Pokémon ♡")
             embed.set_thumbnail(url=ANIMATED_SPRITE.format(pokemon_id=collection[0]["pokemon_id"]))
         await ctx.send(embed=embed)
@@ -547,9 +573,13 @@ class PokemonGame:
         reward = await add_battle_xp(ctx.guild.id, winner.id, winner_pokemon["id"], 25)
         embed = discord.Embed(title="⚔️ Pokémon Trainer Battle", color=discord.Color(0xF4B8D7))
         embed.description = (
-            f"{discord.utils.escape_markdown(ctx.author.display_name)} sent out **{left['pokemon_name']} Lv.{left['level']}** (Power {left_power})\n"
-            f"{discord.utils.escape_markdown(opponent.display_name)} sent out **{right['pokemon_name']} Lv.{right['level']}** (Power {right_power})\n\n"
-            f"🏆 **{discord.utils.escape_markdown(winner.display_name)} wins!**\n"
+            f"{discord.utils.escape_markdown(ctx.author.display_name)} sent out **{left['pokemon_name']} Lv.{left['level']}** (Power {left_power})
+"
+            f"{discord.utils.escape_markdown(opponent.display_name)} sent out **{right['pokemon_name']} Lv.{right['level']}** (Power {right_power})
+
+"
+            f"🏆 **{discord.utils.escape_markdown(winner.display_name)} wins!**
+"
             f"**{winner_pokemon['pokemon_name']}** earned 25 XP."
         )
         if reward and reward["leveled"]:
@@ -593,8 +623,11 @@ class PokemonGame:
                         log.warning("Pokémon spawn skipped for guild %s: configured channel is missing/not text", guild.id)
                         continue
                     message = (
-                        f"୨୧ **A wild {discord.utils.escape_markdown(pokemon['name'])} appeared!** 🌿\\n\\n"
-                        f"💞 **Catch:** `C.catch {pokemon['name']}`\\n"
+                        f"୨୧ **A wild {discord.utils.escape_markdown(pokemon['name'])} appeared!** 🌿\
+\
+"
+                        f"💞 **Catch:** `C.catch {pokemon['name']}`\
+"
                         "*Quick, before it escapes! ⏳*"
                     )
                     embed = pokemon_embed(

@@ -1,4 +1,4 @@
-"""Discord UI for managing CUTIE's category-scoped security whitelist."""
+""""Discord UI for managing CUTIE's category-scoped security whitelist.""""
 from __future__ import annotations
 
 import logging
@@ -70,10 +70,10 @@ class WhitelistTargetModal(discord.ui.Modal):
                 changed = await remove_whitelist_entry(guild.id, self.category, target_type, target_id, interaction.user.id)
                 result = "Removed from whitelist" if changed else "No matching whitelist entry found"
             await interaction.response.send_message(f"**{CATEGORY_LABELS[self.category]}** • {result} 💗", ephemeral=True)
-        except Exception as exc:
+        except Exception:
             log.exception("Whitelist UI operation failed")
             if not interaction.response.is_done():
-                await interaction.response.send_message(f"Whitelist operation failed safely: {str(exc)[:300]}", ephemeral=True)
+                await interaction.response.send_message("Whitelist operation failed safely. Check host logs; no success was reported.", ephemeral=True)
 
 
 class WhitelistPanel(discord.ui.View):
@@ -117,12 +117,28 @@ class WhitelistPanel(discord.ui.View):
 
     @discord.ui.button(label="View Entries", emoji="📋", style=discord.ButtonStyle.primary, row=2)
     async def view_entries(self, interaction: discord.Interaction, button: discord.ui.Button):
-        entries = await list_whitelist_entries(self.guild_id, self.category)
+        try:
+            entries = await list_whitelist_entries(self.guild_id, self.category)
+        except Exception:
+            log.exception("Whitelist entries load failed for guild=%s category=%s", self.guild_id, self.category)
+            return await interaction.response.send_message(
+                "Whitelist entries couldn't be loaded due to a database error. Check host logs; no changes were made.",
+                ephemeral=True,
+            )
+        label = CATEGORY_LABELS[self.category]
         if not entries:
-            return await interaction.response.send_message(f"**{CATEGORY_LABELS[self.category]}** whitelist is empty.", ephemeral=True)
+            return await interaction.response.send_message(f"**{label}** whitelist is empty.", ephemeral=True)
+
+        # Discord message content is capped at 2,000 characters. Keep a margin
+        # for the title and truncation notice rather than attempting huge output.
         lines = []
-        for item in entries[:40]:
+        for item in entries:
             target = f"<@{item['target_id']}>" if item["target_type"] == "member" else f"<@&{item['target_id']}>"
-            lines.append(f"• {item['target_type'].title()}: {target} — added by <@{item['added_by']}> ({item['added_at']})")
-        suffix = f"\n…and {len(entries)-40} more." if len(entries) > 40 else ""
-        await interaction.response.send_message(f"**{CATEGORY_LABELS[self.category]} Whitelist**\n" + "\n".join(lines) + suffix, ephemeral=True)
+            line = f"• {item['target_type'].title()}: {target} — added by <@{item['added_by']}> ({item['added_at']})"
+            if sum(len(part) for part in lines) + len(lines) + len(line) + 120 > 1800:
+                break
+            lines.append(line)
+        shown = len(lines)
+        suffix = f"\n…showing {shown} of {len(entries)} entries." if shown < len(entries) else ""
+        content = f"**{label} Whitelist**\n" + "\n".join(lines) + suffix
+        await interaction.response.send_message(content, ephemeral=True)

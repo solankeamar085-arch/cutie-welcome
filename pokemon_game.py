@@ -590,7 +590,7 @@ class PokemonGame:
                         message = (
                             "୨୧ **A wild Pokémon friend appeared!** ୨୧\n\n"
                             "A cute new friend is waiting for a Trainer! 🌿\n\n"
-                            f"**Catch it:** `+catch {pokemon['name'].lower()}`\n"
+                            "**Catch it:** `+catch <pokemon-name>`\n"
                             "**Hurry** before it returns to the wild! ⏳\n\n"
                             "*Good luck, Trainer! ✨*"
                         )

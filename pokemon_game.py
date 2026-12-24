@@ -260,16 +260,40 @@ async def fetch_pokemon(pokemon_id: int) -> dict:
     sprites = data.get("sprites", {})
     animated = sprites.get("versions", {}).get("generation-v", {}).get("black-white", {}).get("animated", {})
     sprite = animated.get("front_default") or sprites.get("front_default") or ANIMATED_SPRITE.format(pokemon_id=pokemon_id)
-    return {"id": pokemon_id, "name": str(data.get("name", f"pokemon-{pokemon_id}")).title(), "sprite": sprite}
+    types = [entry["type"]["name"].title() for entry in data.get("types", [])]
+    type_icons = {"Normal":"⚪","Fire":"🔥","Water":"💧","Electric":"⚡","Grass":"🌿","Ice":"❄️","Fighting":"🥊","Poison":"☠️","Ground":"🟤","Flying":"🪽","Psychic":"🔮","Bug":"🐛","Rock":"🪨","Ghost":"👻","Dragon":"🐉","Dark":"🌑","Steel":"⚙️","Fairy":"✨"}
+    type_label = " / ".join(f"{type_icons.get(kind, '🔹')} {kind}" for kind in types) or "🔹 Unknown"
+    stage = "Stage 1 • Basic"
+    try:
+        async with session.get(data["species"]["url"]) as species_response:
+            if species_response.status == 200:
+                species_data = await species_response.json()
+                chain_url = species_data.get("evolution_chain", {}).get("url")
+                if chain_url:
+                    async with session.get(chain_url) as chain_response:
+                        if chain_response.status == 200:
+                            node = (await chain_response.json()).get("chain", {})
+                            stage_names = []
+                            while node:
+                                stage_names.append(node.get("species", {}).get("name", ""))
+                                choices = node.get("evolves_to", [])
+                                node = choices[0] if choices else None
+                            current = data.get("name", "").lower()
+                            if current in stage_names:
+                                index = stage_names.index(current)
+                                stage = f"Stage {index + 1} • " + ("Basic" if index == 0 else "Evolution")
+    except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, ValueError):
+        pass
+    return {"id": pokemon_id, "name": str(data.get("name", f"pokemon-{pokemon_id}")).title(), "sprite": sprite, "types": types, "type_label": type_label, "stage": stage}
 
 
-def pokemon_embed(name: str, sprite: str, description: str, title: str = "🌿 A wild Pokémon appeared!"):
+def pokemon_embed(name: str, sprite: str, description: str, title: str = "🌿 A wild Pokémon appeared!", type_label: str = "🔹 Unknown", stage: str = "Stage 1 • Basic"):
     embed = discord.Embed(
         title=title,
-        description=f"୨୧ **{discord.utils.escape_markdown(name)}** ୨୧\n\n{description}",
+        description=f"{description}\n\n**Type**  {type_label}\n**Evolution**  🌱 {stage}",
         color=discord.Color(0xB9E6D3),
     )
-    # High-resolution official art fills the main embed image; animated sprite stays as thumbnail.
+    # Large official artwork in the embed; keep the animated sprite as a small thumbnail.
     match = re.search(r"/(\d+)\.(?:gif|png)$", sprite)
     if match:
         pokemon_id = match.group(1)
@@ -277,7 +301,7 @@ def pokemon_embed(name: str, sprite: str, description: str, title: str = "🌿 A
     else:
         embed.set_image(url=sprite)
     embed.set_thumbnail(url=sprite)
-    embed.set_footer(text="♡ CUTIE Pokémon • +catch pokemon-name • Gotta catch 'em all! ♡")
+    embed.set_footer(text="♡ CUTIE Pokémon • Catch it with the command above • Gotta catch 'em all! ♡")
     return embed
 
 
@@ -562,12 +586,17 @@ class PokemonGame:
                     channel = guild.get_channel(config["spawn_channel_id"])
                     if isinstance(channel, discord.TextChannel):
                         message = (
-                            f"୨୧ **A wild {pokemon['name']} appeared!** ୨୧\\n\\n"
-                            "A new friend is waiting to be caught! 🌿\\n\\n"
-                            f"**Quick!** Use `+catch {pokemon['name'].lower()}` before it disappears. ⏳\\n\\n"
+                            "୨୧ **A wild Pokémon friend appeared!** ୨୧\\n\\n"
+                            "A cute new friend is waiting for a Trainer! 🌿\\n\\n"
+                            f"**Catch it:** `+catch {pokemon['name'].lower()}`\\n"
+                            "**Hurry** before it returns to the wild! ⏳\\n\\n"
                             "*Good luck, Trainer! ✨*"
                         )
-                        embed = pokemon_embed(pokemon["name"], pokemon["sprite"], message)
+                        embed = pokemon_embed(
+                            pokemon["name"], pokemon["sprite"], message,
+                            type_label=pokemon.get("type_label", "🔹 Unknown"),
+                            stage=pokemon.get("stage", "Stage 1 • Basic"),
+                        )
                         await channel.send(embed=embed)
             except Exception:
                 log.exception("Pokémon spawn scheduler error")

@@ -74,6 +74,17 @@ async def init_relationship_db():
                 leaderboard_enabled INTEGER NOT NULL DEFAULT 1
             )
         """)
+        # Add proposal customization columns to older server databases.
+        for column, definition in (
+            ("proposal_banner_url", "TEXT"),
+            ("proposal_title", "TEXT NOT NULL DEFAULT '୨୧ CUTIE • A LITTLE PROPOSAL 💍'"),
+            ("proposal_message", "TEXT NOT NULL DEFAULT '💌 {proposer} has a special question for you…\\n\\nWill you marry me? ❤️'"),
+        ):
+            try:
+                await db.execute(f"ALTER TABLE relationship_settings ADD COLUMN {column} {definition}")
+            except aiosqlite.OperationalError as exc:
+                if "duplicate column" not in str(exc).lower():
+                    raise
         await db.commit()
 
 

@@ -17,6 +17,7 @@ import security
 import channel_guard
 import embed_message
 import security_scan
+import cute_interactions
 
 from welcome import build_welcome, format_message
 
@@ -40,6 +41,7 @@ class CutieBot(commands.Bot):
         await security.setup(self)
         await channel_guard.setup(self)
         await embed_message.setup(self)
+        cute_interactions.register_commands(self)
         self.weekly_leaderboard_task = asyncio.create_task(leveling.weekly_leaderboard_scheduler(self))
         self.add_view(overview.OverviewView())
         embed_message.register_command(self)

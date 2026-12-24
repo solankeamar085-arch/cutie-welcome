@@ -179,3 +179,32 @@ class AutomodAlertLoggingTests(unittest.IsolatedAsyncioTestCase):
             await _execute_actions(message, "spam", {"punishments": ["alert", "delete_message"], "timeout_seconds": 300})
         channel.send.assert_awaited_once()
         message.delete.assert_awaited_once()
+
+class AutomodRulePriorityTests(unittest.IsolatedAsyncioTestCase):
+    async def test_only_first_matching_enabled_rule_executes_actions(self):
+        from unittest.mock import patch
+        import security_automod_runtime as runtime
+
+        guild = SimpleNamespace(id=800)
+        author = SimpleNamespace(id=801, bot=False, roles=[])
+        message = SimpleNamespace(guild=guild, author=author, content="matches several rules")
+        configs = {
+            rule: {"enabled": True, "punishments": ["alert"], "timeout_seconds": 300}
+            for rule in runtime.RULES
+        }
+        matches = []
+
+        def fake_detect(rule, *_args):
+            matches.append(rule)
+            return rule in ("spam", "mentions")
+
+        with patch.object(runtime, "is_whitelisted", new=AsyncMock(return_value=False)), \\
+             patch.object(runtime, "get_all_automod_configs", new=AsyncMock(return_value=configs)), \\
+             patch.object(runtime, "_record_message"), \\
+             patch.object(runtime, "detect_rule", side_effect=fake_detect), \\
+             patch.object(runtime, "_execute_actions", new=AsyncMock()) as execute:
+            await runtime.handle_message(message)
+
+        self.assertEqual(matches, ["spam"])
+        execute.assert_awaited_once_with(message, "spam", configs["spam"])
+

@@ -155,7 +155,26 @@ async def build_overview(guild, bot=None):
     )
     e.add_field(name="🌸 Active Modules", value=f"**{percent}%**  •  {active}/{total} enabled\n{_progress(percent)}", inline=True)
     e.add_field(name="🫧 Disabled Modules", value=f"**{100-percent}%**  •  {total-active}/{total} off\n{'🩶' * round((100-percent) / 10)}{'▫️' * (10-round((100-percent) / 10))}", inline=True)
-    security_detail_lines = (\n        f"🧹 Automod rules ON: **{sec_detail['automod_on']}/{sec_detail['automod_total']}**"\n        f"\\n🌋 AntiNuke rules ON: **{sec_detail['antinuke_on']}/{sec_detail['antinuke_total']}**"\n        f"\\n📣 Everyone / Here protection: **{'ON' if sec_detail['everyone_here'] else 'OFF'}**"\n        f"\\n🧾 Whitelist entries: **{sec_detail['whitelist'] if sec_detail['whitelist'] is not None else 'Unknown'}**"\n        f"\\n👥 Staff profiles: **{sec_detail['staff'] if sec_detail['staff'] is not None else 'Unknown'}**"\n        f"\\n📚 Moderation cases: **{sec_detail['cases'] if sec_detail['cases'] is not None else 'Unknown'}**"\n        if sec_detail['known'] else "\\n⚠️ Saved security configuration could not be read. Counts shown as Unknown; refresh or check database logs.")\n    e.add_field(name="🛡️ Security Status", value=f"**Discord permission checks: {sec_ok}/{len(security_checks)}**\\n{_progress(sec_percent, '💚', '❤️‍🩹')}\\n{sec_lines}\\n\\n**Security Configuration**{security_detail_lines}\\n\\n_Enabled means saved as ON; this isn't a live detector/Discord permission health probe._", inline=False)\n    e.add_field(name="🧰 Utility Status", value=f"**{utility_percent}% available** • {utility_ok}/{utility_total} commands\n{_progress(utility_percent, '🩵', '🩶')}\n{utility_lines}\n🗃️ Database-backed settings", inline=False)
+    if sec_detail["known"]:
+        security_detail_lines = (
+            f"🧹 Automod rules ON: **{sec_detail['automod_on']}/{sec_detail['automod_total']}**"
+            f"\n🌋 AntiNuke rules ON: **{sec_detail['antinuke_on']}/{sec_detail['antinuke_total']}**"
+            f"\n📣 Everyone / Here protection: **{'ON' if sec_detail['everyone_here'] else 'OFF'}**"
+            f"\n🧾 Whitelist entries: **{sec_detail['whitelist']}**"
+            f"\n👥 Staff profiles: **{sec_detail['staff']}**"
+            f"\n📚 Moderation cases: **{sec_detail['cases']}**"
+        )
+    else:
+        security_detail_lines = "\n⚠️ Saved security configuration couldn't be read. Counts are Unknown; refresh or check database logs."
+    e.add_field(
+        name="🛡️ Security Status",
+        value=f"**Discord permission checks: {sec_ok}/{len(security_checks)}**\n"
+              f"{_progress(sec_percent, '💚', '❤️‍🩹')}\n{sec_lines}\n\n"
+              f"**Security Configuration**\n{security_detail_lines}\n\n"
+              "_Enabled means saved as ON; this isn't a live detector/Discord permission health probe._",
+        inline=False,
+    )
+    e.add_field(name="🧰 Utility Status", value=f"**{utility_percent}% available** • {utility_ok}/{utility_total} commands\n{_progress(utility_percent, '🩵', '🩶')}\n{utility_lines}\n🗃️ Database-backed settings", inline=False)
     e.add_field(name="🌷 Module Status", value=module_lines, inline=False)
     e.add_field(name="📊 Activity Snapshot", value=f"🎫 Tickets: **{tickets}**\n🚨 Reports: **{reports}**\n📝 Applications: **{applications}**\n🎀 Role panels: **{role_panels}**", inline=True)
     e.add_field(name="🏡 Server", value=f"Members: **{guild.member_count or 'Unknown'}**\nModules are counted from saved setup state.", inline=True)

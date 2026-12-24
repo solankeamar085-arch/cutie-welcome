@@ -365,6 +365,17 @@ class AnimePanelView(discord.ui.View):
             f"Automatic anime spawning is now **{'ON' if enabled else 'OFF'}**. 🌸", ephemeral=True)
 
 
+def format_member_collection(rows):
+    """Format a member collection with real line breaks and count summary."""
+    total = sum(int(row[2]) for row in rows)
+    return (
+        f"**Unique cards:** {len(rows)}\n"
+        f"**Total cards owned:** {total}\n\n"
+        + ("\n".join(f"🎴 **{name}** — *{series}* ×{count}" for name, series, count in rows[:35])
+           or "This member has not collected any anime cards yet. ♡")
+    )
+
+
 async def show_collection(interaction):
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute("""SELECT character_name,anime_title,count FROM anime_collection
@@ -445,15 +456,9 @@ def register_commands(bot):
                 WHERE guild_id=? AND user_id=? ORDER BY count DESC,character_name COLLATE NOCASE ASC""",
                 (ctx.guild.id, target.id))
             rows = await cur.fetchall()
-        total = sum(int(row[2]) for row in rows)
         embed = discord.Embed(
             title=f"📚 {target.display_name}'s Anime Card Collection",
-            description=(
-                f"**Unique cards:** {len(rows)}\n"
-                f"**Total cards owned:** {total}\n\n"
-                + ("\n".join(f"🎴 **{name}** — *{series}* ×{count}" for name, series, count in rows[:35])
-                   or "This member hasn't collected any anime cards yet. ♡")
-            ),
+            description=format_member_collection(rows),
             color=PINK,
             timestamp=discord.utils.utcnow(),
         )

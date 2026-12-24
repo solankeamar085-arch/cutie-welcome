@@ -248,6 +248,11 @@ async def setup(bot):
         if before.nick != after.nick:
             await send_log(after.guild, "members", "📝 Member Nickname Changed",
                            f"Member: {after.mention} ({after.id})\nBefore: {before.nick or before.name}\nAfter: {after.nick or after.name}")
+        if before.timed_out_until != after.timed_out_until:
+            state = "Timeout applied / extended" if after.timed_out_until else "Timeout removed / expired"
+            await send_log(after.guild, "moderation", "⏳ Member Timeout Changed",
+                           f"Member: {after.mention} ({after.id})\nAction: {state}\nUntil: {after.timed_out_until or 'Not timed out'}",
+                           color=0xE67E22)
 
     async def on_member_join(member):
         await send_log(member.guild, "members", "📥 Member Joined",

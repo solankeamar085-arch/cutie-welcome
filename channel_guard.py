@@ -186,16 +186,16 @@ class ChannelGuardPanel(discord.ui.View):
     async def refresh(self, interaction: discord.Interaction):
         await interaction.response.edit_message(embed=panel_embed(await get_config(self.guild_id)), view=self)
 
-    async def link_channel(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect):
-        await update_config(self.guild_id, link_channel_id=select.values[0].id)
+    async def link_channel(self, interaction: discord.Interaction):
+        await update_config(self.guild_id, link_channel_id=self.link_select.values[0].id)
         await self.refresh(interaction)
 
-    async def media_channel(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect):
-        await update_config(self.guild_id, media_channel_id=select.values[0].id)
+    async def media_channel(self, interaction: discord.Interaction):
+        await update_config(self.guild_id, media_channel_id=self.media_select.values[0].id)
         await self.refresh(interaction)
 
-    async def count_channel(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect):
-        await update_config(self.guild_id, count_channel_id=select.values[0].id)
+    async def count_channel(self, interaction: discord.Interaction):
+        await update_config(self.guild_id, count_channel_id=self.count_select.values[0].id)
         await self.refresh(interaction)
 
     @discord.ui.button(label="Invite Links ON/OFF", emoji="🔗", style=discord.ButtonStyle.primary, row=3)

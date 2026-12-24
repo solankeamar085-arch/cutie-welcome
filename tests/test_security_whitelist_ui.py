@@ -82,7 +82,7 @@ class WhitelistModalGuardTests(unittest.IsolatedAsyncioTestCase):
             for i in range(100)
         ]
         with patch.object(security_whitelist_ui, "list_whitelist_entries", AsyncMock(return_value=rows)):
-            await panel.view_entries.callback(interaction, SimpleNamespace())
+            await panel.view_entries.callback(interaction)
         interaction.response.send_message.assert_awaited_once()
         message = interaction.response.send_message.await_args.args[0]
         self.assertLessEqual(len(message), 2000)

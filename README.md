@@ -8,7 +8,8 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 
 ## Features
 
-- `/imp logs` — owner-only Security Logs Studio creates a private `CUTIE SECURITY LOGS` category with six channels: `#message-logs`, `#member-role-logs`, `#voice-logs`, `#moderation-logs`, `#server-change-logs`, and `#cutie-action-logs`. Tracks message edits/deletes, bulk deletes, member joins/leaves, role assignments, voice state, kick/ban/unban audit entries, role/channel changes, and CUTIE slash/prefix commands. Logs begin after setup; no historical backfill.\n
+- `/imp logs` — owner-only Security Logs Studio creates a private `CUTIE SECURITY LOGS` category with six channels: `#message-logs`, `#member-role-logs`, `#voice-logs`, `#moderation-logs`, `#server-change-logs`, and `#cutie-action-logs`. Tracks message edits/deletes, bulk deletes, member joins/leaves, role assignments, voice state, kick/ban/unban audit entries, role/channel changes, and CUTIE slash/prefix commands. Logs begin after setup; no historical backfill. 
+
 - `/setup` — private main panel for Welcome, Goodbye, Banner and Refresh
 - `/hex set` — private Welcome/Goodbye Color Studio with pastel presets and custom HEX
 - `/channelguard setup` — private three-channel purpose-only control panel: Discord invite links, image/video attachments, and sequential counting; per-server settings and automatic deletion of off-purpose messages
@@ -52,6 +53,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 ## Repository structure
 
 - `bot.py` — startup, slash commands, member join/leave events, logging and module registration
+- `cutie_audit_logs.py` — private six-channel security log setup, SQLite config and event listeners
 - `panel.py` — existing Welcome/Goodbye/Banner and color studios
 - `role_react.py` — existing button/reaction role panels, persistent role views and role permissions
 - `ticket_apply.py` — isolated Ticket & Apply studios, persistent buttons, private ticket creation, transcript, application forms and review controls

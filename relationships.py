@@ -78,7 +78,7 @@ async def init_relationship_db():
         for column, definition in (
             ("proposal_banner_url", "TEXT"),
             ("proposal_title", "TEXT NOT NULL DEFAULT '୨୧ CUTIE • A LITTLE PROPOSAL 💍'"),
-            ("proposal_message", "TEXT NOT NULL DEFAULT '💌 {proposer} has a special question for you…\\n\\nWill you marry me? ❤️'"),
+            ("proposal_message", "TEXT NOT NULL DEFAULT '💌 {proposer} has a special question for you…\n\nWill you marry me? ❤️'"),
         ):
             try:
                 await db.execute(f"ALTER TABLE relationship_settings ADD COLUMN {column} {definition}")
@@ -303,7 +303,7 @@ class RelationshipSetupPanel(discord.ui.View):
 
     @discord.ui.button(label="Restore Defaults ♡", style=discord.ButtonStyle.secondary)
     async def defaults(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await update_relationship_settings(self.guild_id, proposal_title="୨୧ CUTIE • A LITTLE PROPOSAL 💍", proposal_message="💌 {proposer} has a special question for you…\\n\\nWill you marry me? ❤️", proposal_banner_url=None, color=16029911, enabled=1)
+        await update_relationship_settings(self.guild_id, proposal_title="୨୧ CUTIE • A LITTLE PROPOSAL 💍", proposal_message="💌 {proposer} has a special question for you…\n\nWill you marry me? ❤️", proposal_banner_url=None, color=16029911, enabled=1)
         await interaction.response.send_message("Proposal defaults restored! 💗", ephemeral=True)
 
 
@@ -395,9 +395,18 @@ def register_commands(bot: discord.Client):
     @love_group.command(name="setup", description="Open the Love & Marriage customization panel")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)
-    async def love_setup(interaction: discord.Interaction):
+    async def love_setup(interaction: discord.Interaction, banner: discord.Attachment | None = None):
         settings = await get_relationship_settings(interaction.guild_id)
-        embed = discord.Embed(title="୨୧ CUTIE • LOVE & MARRIAGE SETUP ♡", description="Customize proposal title, message, banner, and feature status here. Settings save automatically per server. 💗\\n\\nPlaceholders: {proposer} and {recipient}", color=discord.Color(settings["color"]))
+        if banner is not None:
+            if not (banner.content_type or "").lower().startswith("image/"):
+                await interaction.response.send_message("Please attach an image file for the proposal banner. 🖼️", ephemeral=True)
+                return
+            if banner.size > 8 * 1024 * 1024:
+                await interaction.response.send_message("Banner image must be 8 MB or smaller. 💌", ephemeral=True)
+                return
+            await update_relationship_settings(interaction.guild_id, proposal_banner_url=banner.url)
+            settings = await get_relationship_settings(interaction.guild_id)
+        embed = discord.Embed(title="୨୧ CUTIE • LOVE & MARRIAGE SETUP ♡", description="Customize proposal title, message, and banner below. Settings save automatically per server. 💗\n\nPlaceholders: {proposer} and {recipient}\n\nTo upload a banner, run this setup command again and attach an image in its **banner** option. Use the Banner button to remove or set an HTTPS image URL.", color=discord.Color(settings["color"]))
         if settings["proposal_banner_url"]:
             embed.set_image(url=settings["proposal_banner_url"])
         await interaction.response.send_message(embed=embed, view=RelationshipSetupPanel(interaction.guild_id), ephemeral=True)
@@ -414,9 +423,9 @@ def register_commands(bot: discord.Client):
         settings = await get_relationship_settings(ctx.guild.id)
         if not settings["enabled"]:
             return await ctx.reply("Love & Marriage is disabled in this server. 💗")
-        message = (settings["proposal_message"] or "💌 {proposer} has a special question for you…\\n\\nWill you marry me? ❤️")
+        message = (settings["proposal_message"] or "💌 {proposer} has a special question for you…\n\nWill you marry me? ❤️")
         message = message.replace("{proposer}", ctx.author.mention).replace("{recipient}", member.mention)
-        embed = discord.Embed(title=(settings["proposal_title"] or "୨୧ CUTIE • A LITTLE PROPOSAL 💍")[:256], description=f"{message[:4000]}\\n\\nOnly {member.mention} can answer. 🌷", color=discord.Color(settings["color"]))
+        embed = discord.Embed(title=(settings["proposal_title"] or "୨୧ CUTIE • A LITTLE PROPOSAL 💍")[:256], description=f"{message[:4000]}\n\nOnly {member.mention} can answer. 🌷", color=discord.Color(settings["color"]))
         if settings["proposal_banner_url"]:
             embed.set_image(url=settings["proposal_banner_url"])
         embed.set_footer(text="୨୧ CUTIE • love, respect, and kindness ♡")

@@ -19,6 +19,7 @@ import embed_message
 import security_scan
 import cute_interactions
 import anime_cards
+import trigger_system
 
 from welcome import build_welcome, format_message
 
@@ -37,6 +38,7 @@ class CutieBot(commands.Bot):
     async def setup_hook(self):
         await init_db()
         await anime_cards.setup(self)
+        await trigger_system.setup(self)
         await role_react.setup(self)
         await ticket_apply.setup(self)
         await leveling.setup(self)
@@ -81,6 +83,10 @@ async def on_ready():
 
 @bot.event
 async def on_message(message: discord.Message):
+    try:
+        await trigger_system.handle_message(message)
+    except Exception:
+        log.exception('CUTIE trigger handler failed')
     try:
         await channel_guard.handle_message(message)
     except Exception:

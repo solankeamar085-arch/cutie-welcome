@@ -67,6 +67,10 @@ async def init_db():
             collected_at REAL NOT NULL, count INTEGER NOT NULL DEFAULT 1,
             PRIMARY KEY(guild_id, user_id, character_name)
         )""")
+        await db.execute("""CREATE TABLE IF NOT EXISTS anime_character_art_cache (
+            character_name TEXT PRIMARY KEY, image_url TEXT NOT NULL,
+            updated_at REAL NOT NULL
+        )""")
         await db.commit()
 
 
@@ -98,61 +102,94 @@ async def update_config(guild_id, **values):
 
 
 async def fetch_character_art(character_name):
-    """Find matching character artwork through Jikan, then AniList as a fallback."""
+    """Return exact-character artwork, preferring persistent cache before APIs."""
     wanted = " ".join(character_name.casefold().split())
-    timeout = aiohttp.ClientTimeout(total=20, connect=8, sock_connect=8, sock_read=12)
-    async with aiohttp.ClientSession(timeout=timeout) as session:
-        # Jikan often has the most useful character portraits. Accept exact
-        # English/alternative-name matches only to avoid showing the wrong character.
-        try:
-            async with session.get(
-                "https://api.jikan.moe/v4/characters",
-                params={"q": character_name, "limit": 8},
-            ) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    for item in data.get("data", []):
-                        names = [item.get("name", "")]
-                        names.extend(item.get("nicknames", []) or [])
-                        names.extend(item.get("name_kanji", "") and [item.get("name_kanji")] or [])
-                        if any(" ".join(str(n).casefold().split()) == wanted for n in names if n):
-                            images = item.get("images", {}).get("jpg", {})
-                            image_url = images.get("large_image_url") or images.get("image_url")
-                            if image_url and image_url.startswith("https://"):
-                                return image_url
-                else:
-                    log.warning("Jikan character art lookup returned HTTP %s", response.status)
-        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
-            log.warning("Jikan character art lookup failed or timed out; trying AniList.")
 
-        # AniList is a second independent source. Use the character's full name
-        # and alternatives for validation before accepting its portrait.
-        try:
-            query = """
-            query ($search: String) {
-              Character(search: $search) {
-                name { full alternative }
-                image { large }
-              }
-            }
-            """
-            async with session.post(
-                "https://graphql.anilist.co",
-                json={"query": query, "variables": {"search": character_name}},
-            ) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    character = data.get("data", {}).get("Character") or {}
-                    names = [character.get("name", {}).get("full", "")]
-                    names.extend(character.get("name", {}).get("alternative", []) or [])
-                    if any(" ".join(str(n).casefold().split()) == wanted for n in names if n):
-                        image_url = character.get("image", {}).get("large")
-                        if image_url and image_url.startswith("https://"):
-                            return image_url
-                else:
-                    log.warning("AniList character art lookup returned HTTP %s", response.status)
-        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
-            log.warning("AniList character art lookup failed or timed out.")
+    # Reuse a verified URL across spawns/restarts so external APIs aren't called
+    # every time a character appears. Cache contains only exact name matches.
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "SELECT image_url FROM anime_character_art_cache WHERE character_name=?",
+            (wanted,),
+        )
+        row = await cur.fetchone()
+    if row and row[0] and row[0].startswith("https://"):
+        return row[0]
+
+    timeout = aiohttp.ClientTimeout(total=9, connect=4, sock_connect=4, sock_read=6)
+    try:
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            # Jikan lookup: accept exact canonical name, nickname or kanji only.
+            try:
+                async with session.get(
+                    "https://api.jikan.moe/v4/characters",
+                    params={"q": character_name, "limit": 8},
+                ) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        for item in data.get("data", []):
+                            names = [item.get("name", ""), item.get("name_kanji", "")]
+                            names.extend(item.get("nicknames", []) or [])
+                            if any(
+                                " ".join(str(n).casefold().split()) == wanted
+                                for n in names if n
+                            ):
+                                images = item.get("images", {}).get("jpg", {})
+                                image_url = images.get("large_image_url") or images.get("image_url")
+                                if image_url and image_url.startswith("https://"):
+                                    async with aiosqlite.connect(DB_PATH) as db:
+                                        await db.execute(
+                                            "INSERT OR REPLACE INTO anime_character_art_cache "
+                                            "(character_name,image_url,updated_at) VALUES(?,?,?)",
+                                            (wanted, image_url, time.time()),
+                                        )
+                                        await db.commit()
+                                    return image_url
+                    else:
+                        log.warning("Jikan art API returned HTTP %s", response.status)
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+                log.warning("Jikan art lookup failed/timed out; trying AniList.")
+
+            # AniList fallback; validate canonical and alternative names before
+            # accepting its image, preventing unrelated search-result portraits.
+            try:
+                query = """
+                query ($search: String) {
+                  Character(search: $search) {
+                    name { full alternative }
+                    image { large }
+                  }
+                }
+                """
+                async with session.post(
+                    "https://graphql.anilist.co",
+                    json={"query": query, "variables": {"search": character_name}},
+                ) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        character = data.get("data", {}).get("Character") or {}
+                        names = [character.get("name", {}).get("full", "")]
+                        names.extend(character.get("name", {}).get("alternative", []) or [])
+                        if any(
+                            " ".join(str(n).casefold().split()) == wanted
+                            for n in names if n
+                        ):
+                            image_url = character.get("image", {}).get("large")
+                            if image_url and image_url.startswith("https://"):
+                                async with aiosqlite.connect(DB_PATH) as db:
+                                    await db.execute(
+                                        "INSERT OR REPLACE INTO anime_character_art_cache "
+                                        "(character_name,image_url,updated_at) VALUES(?,?,?)",
+                                        (wanted, image_url, time.time()),
+                                    )
+                                    await db.commit()
+                                return image_url
+                    else:
+                        log.warning("AniList art API returned HTTP %s", response.status)
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+                log.warning("AniList art lookup failed/timed out.")
+    except (aiohttp.ClientError, asyncio.TimeoutError):
+        log.warning("Anime art sources are unreachable right now.")
     return None
 
 

@@ -31,6 +31,19 @@ def _count(con, table, guild_id):
         return 0
 
 
+def _embed_studio_configured(con, guild_id):
+    """True when this guild has saved an Embed Studio publish channel."""
+    if not _table_exists(con, "cutie_custom_embeds"):
+        return False
+    try:
+        row = con.execute(
+            "SELECT channel_id FROM cutie_custom_embeds WHERE guild_id=?", (guild_id,)
+        ).fetchone()
+        return bool(row and row["channel_id"])
+    except sqlite3.Error:
+        return False
+
+
 async def _snapshot(guild):
     settings = await get_settings(guild.id)
     level_cfg = await leveling.get_config(guild.id)
@@ -40,6 +53,7 @@ async def _snapshot(guild):
         tickets = _count(con, "cutie_tickets", guild.id)
         reports = _count(con, "cutie_reports", guild.id)
         applications = _count(con, "cutie_applications", guild.id)
+        embed_studio = _embed_studio_configured(con, guild.id)
 
     modules = [
         ("🌷 Welcome", bool(settings.get("enabled") and settings.get("channel_id"))),
@@ -49,6 +63,7 @@ async def _snapshot(guild):
         ("🚨 Report", bool(ta and ta["report_staff_role"])),
         ("📝 Apply", bool(ta and ta["apply_panel_channel"] and ta["apply_review_channel"] and ta["apply_staff_role"])),
         ("🎀 Role Panels", role_panels > 0),
+        ("🖼️ Embed Message Studio", embed_studio),
     ]
     me = guild.me
     security = [
@@ -117,6 +132,7 @@ async def build_category_embed(guild, category, bot=None):
         "security": ("🛡️ Security", security, "Discord permission checks only; this is not a full security audit."),
         "welcome": ("🌸 Welcome & Community", [m for m in modules if m[0] in ("🌷 Welcome", "🌙 Goodbye")], "Welcome and Goodbye status comes from saved server settings."),
         "roles": ("🎭 Roles & Role Panels", [m for m in modules if m[0] == "🎀 Role Panels"], "Role Panels shows configured panels. Auto Role Studio is not present in the current main branch, so it is intentionally excluded from the status percentage."),
+        "embeds": ("🖼️ Embed Message Studio", [m for m in modules if m[0] == "🖼️ Embed Message Studio"], "ON means a publish channel is saved for this server; it does not confirm a successful live publish."),
         "level": ("📈 Level & XP", [m for m in modules if m[0] == "📈 Level / XP"], "Level / XP status comes from its saved configuration."),
         "support": ("🎫 Support & Management", [m for m in modules if m[0] in ("🎫 Ticket", "🚨 Report", "📝 Apply")], f"Activity snapshot: Tickets {tickets} • Reports {reports} • Applications {applications}."),
         "utility": ("🧰 Utility", None, "Utility commands are available bot-wide; this category shows command availability, not per-command toggles."),

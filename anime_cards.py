@@ -10,7 +10,8 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
-from config import DB_PATH, DATA_DIR\nfrom success_messages import animate_interaction_success
+from config import DB_PATH, DATA_DIR
+from success_messages import animate_interaction_success
 
 log = logging.getLogger("cutie.anime_cards")
 PINK = discord.Color(0xF4B8D7)
@@ -206,8 +207,11 @@ async def spawn_card(bot, guild_id, test=False):
     embed = discord.Embed(
         title="✨ A wild Anime Character appeared! ✨",
         description=(
-            "୨୧ A mysterious anime character appeared!\n\n"
-            "💗 **Collect:** Tap the button and guess their name.\n"
+            "୨୧ A mysterious anime character appeared!
+
+"
+            "💗 **Collect:** Tap the button and guess their name.
+"
             "⏳ Quick, before they disappear! ♡"
         ),
         color=PINK,
@@ -276,7 +280,9 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
         success_embed = discord.Embed(
             title="🎉 Anime Card Collected! 🎴",
             description=(
-                f"**{self.expected_name}** — *{self.anime_title}*\n\n"
+                f"**{self.expected_name}** — *{self.anime_title}*
+
+"
                 "Added to your collection successfully! 💗"
             ),
             color=PINK,
@@ -286,7 +292,13 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
         if art_url:
             success_embed.set_image(url=art_url)
         success_embed.set_footer(text="CUTIE Anime Cards • Collection updated ♡")
-        await animate_interaction_success(\n            interaction, f\"{self.expected_name} Collected! 🎴\",\n            f\"**{self.expected_name}** — *{self.anime_title}*\\n\\nAdded to your collection successfully! 💗\",\n            PINK, \"🎴  ✧  🌸  ✧  💗\", image_url=art_url,\n        )
+        await animate_interaction_success(
+            interaction, f\"{self.expected_name} Collected! 🎴\",
+            f\"**{self.expected_name}** — *{self.anime_title}*\
+\
+Added to your collection successfully! 💗\",
+            PINK, \"🎴  ✧  🌸  ✧  💗\", image_url=art_url,
+        )
         await post_leaderboard(interaction.client, self.guild_id)
 
 
@@ -406,9 +418,13 @@ def format_member_collection(rows):
     """Format a member collection with real line breaks and count summary."""
     total = sum(int(row[2]) for row in rows)
     return (
-        f"**Unique cards:** {len(rows)}\n"
-        f"**Total cards owned:** {total}\n\n"
-        + ("\n".join(f"🎴 **{name}** — *{series}* ×{count}" for name, series, count in rows[:35])
+        f"**Unique cards:** {len(rows)}
+"
+        f"**Total cards owned:** {total}
+
+"
+        + ("
+".join(f"🎴 **{name}** — *{series}* ×{count}" for name, series, count in rows[:35])
            or "This member has not collected any anime cards yet. ♡")
     )
 
@@ -421,7 +437,8 @@ async def show_collection(interaction):
         rows = await cur.fetchall()
     embed = discord.Embed(title=f"📚 {interaction.user.display_name}'s Anime Collection",
                           color=PINK, timestamp=discord.utils.utcnow())
-    embed.description = "\n".join(f"🎴 **{name}** — *{series}*  ×{count}" for name, series, count in rows) or "No cards yet! Catch an anime character to start your collection. ♡"
+    embed.description = "
+".join(f"🎴 **{name}** — *{series}*  ×{count}" for name, series, count in rows) or "No cards yet! Catch an anime character to start your collection. ♡"
     embed.set_footer(text="Showing your 20 most recently collected unique cards")
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
@@ -436,7 +453,8 @@ async def leaderboard_embed(guild_id):
             WHERE guild_id=? GROUP BY user_id ORDER BY COUNT(*) DESC,SUM(count) DESC LIMIT 10""", (guild_id,))
         rows = await cur.fetchall()
     embed = discord.Embed(title="🏆 Anime Card Leaderboard", color=PINK)
-    embed.description = "\n".join(f"**#{i}** <@{uid}> — **{unique}** unique cards · {total} total"
+    embed.description = "
+".join(f"**#{i}** <@{uid}> — **{unique}** unique cards · {total} total"
                                    for i, (uid, unique, total) in enumerate(rows, 1)) or "No anime cards collected yet!"
     embed.set_footer(text="CUTIE Anime Cards • Collect them all ♡")
     return embed
@@ -514,12 +532,19 @@ def register_commands(bot):
         embed = discord.Embed(
             title="୨୧ CUTIE • ANIME CARDS",
             description=(
-                "Collect anime characters from all kinds of anime—boys, girls and everyone! ✨\n\n"
+                "Collect anime characters from all kinds of anime—boys, girls and everyone! ✨
+
+"
                 "Use the buttons to set spawn/leaderboard channels, choose the timer, test a card, "
-                "view collections and rankings, or toggle automatic spawns.\n\n"
-                f"**Spawn channel:** <#{cfg['spawn_channel_id']}>\n"
-                f"**Leaderboard:** <#{cfg['leaderboard_channel_id']}>\n"
-                f"**Timer:** {cfg['interval_seconds'] // 60} minutes\n"
+                "view collections and rankings, or toggle automatic spawns.
+
+"
+                f"**Spawn channel:** <#{cfg['spawn_channel_id']}>
+"
+                f"**Leaderboard:** <#{cfg['leaderboard_channel_id']}>
+"
+                f"**Timer:** {cfg['interval_seconds'] // 60} minutes
+"
                 f"**Auto spawn:** {'ON' if cfg['enabled'] else 'OFF'}"
             ),
             color=PINK,

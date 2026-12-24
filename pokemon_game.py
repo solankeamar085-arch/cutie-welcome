@@ -31,9 +31,12 @@ async def init_db():
                 guild_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0,
                 spawn_channel_id INTEGER, level_channel_id INTEGER,
                 spawn_interval INTEGER NOT NULL DEFAULT 1800,
-                despawn_seconds INTEGER NOT NULL DEFAULT 900
+                despawn_seconds INTEGER NOT NULL DEFAULT 7200
             )
         """)
+        # Upgrade the previous 15-minute default to the requested 2-hour wild timer.
+        # Existing rows at 900 seconds were created by the old default.
+        await db.execute("UPDATE pokemon_guild_config SET despawn_seconds=7200 WHERE despawn_seconds=900")
         await db.execute("""
             CREATE TABLE IF NOT EXISTS pokemon_members (
                 guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
@@ -275,14 +278,20 @@ async def fetch_pokemon(pokemon_id: int) -> dict:
                         async with session.get(chain_url) as chain_response:
                             if chain_response.status == 200:
                                 node = (await chain_response.json()).get("chain", {})
-                                stage_names = []
-                                while node:
-                                    stage_names.append(node.get("species", {}).get("name", ""))
-                                    choices = node.get("evolves_to", [])
-                                    node = choices[0] if choices else None
                                 current = data.get("name", "").lower()
-                                if current in stage_names:
-                                    index = stage_names.index(current)
+
+                                def find_evolution_stage(evolution_node, depth=0):
+                                    species_name = evolution_node.get("species", {}).get("name", "").lower()
+                                    if species_name == current:
+                                        return depth
+                                    for evolved in evolution_node.get("evolves_to", []):
+                                        found = find_evolution_stage(evolved, depth + 1)
+                                        if found is not None:
+                                            return found
+                                    return None
+
+                                index = find_evolution_stage(node)
+                                if index is not None:
                                     stage = f"Stage {index + 1} • " + ("Basic" if index == 0 else "Evolution")
         except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, ValueError):
             log.warning("Could not fetch Pokémon evolution data for ID %s", pokemon_id)
@@ -483,7 +492,7 @@ class PokemonGame:
         if not wild:
             current = await get_wild(ctx.guild.id)
             if current and current["expires_at"] > time.time():
-                return await ctx.send(f"That name didn't match! A wild {current['pokemon_name']} is here. Try +catch {current['pokemon_name'].lower()}.")
+                return await ctx.send("That Pokémon name didn't match! Try again, Trainer. 🌱")
             return await ctx.send("No wild Pokémon is here right now. Wait for the next spawn in the spawn channel! 🌱")
         embed = pokemon_embed(wild["pokemon_name"], wild["sprite_url"], f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}**!\n\n🎉 Added to your collection at Level 1.", "🎉 Pokémon caught!")
         await ctx.send(embed=embed)

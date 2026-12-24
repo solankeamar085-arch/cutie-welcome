@@ -205,9 +205,9 @@ class EmbedStudioView(discord.ui.View):
     async def edit_fields(self, i, b):
         await i.response.send_modal(EmbedFieldsModal(self.guild_id))
 
-    @discord.ui.button(label="Banner URL", emoji="🖼️", style=discord.ButtonStyle.secondary, row=0)
-    async def banner_url(self, i, b):
-        await i.response.send_modal(EmbedBannerModal(self.guild_id))
+    @discord.ui.button(label="Banner Upload Help", emoji="🖼️", style=discord.ButtonStyle.secondary, row=0)
+    async def banner_upload_help(self, i, b):
+        await i.response.send_message("To upload a banner from your phone, run `/embedmessage` again and attach the image in its **banner** upload field. Supported: PNG, JPG/JPEG, WEBP or GIF, up to 8 MB. This studio does not use a banner URL picker.", ephemeral=True)
 
     @discord.ui.button(label="Preview", emoji="👀", style=discord.ButtonStyle.primary, row=1)
     async def preview(self, i, b):
@@ -232,6 +232,10 @@ class EmbedStudioView(discord.ui.View):
         except discord.Forbidden:
             return await i.response.send_message("CUTIE needs Send Messages, Embed Links and Attach Files permission in that channel.", ephemeral=True)
         await i.response.send_message(f"Embed published in {channel.mention}: {msg.jump_url}", ephemeral=True)
+
+    @discord.ui.button(label="Response Role Setup", emoji="🎭", style=discord.ButtonStyle.secondary, row=3)
+    async def response_role_setup(self, i, b):
+        await i.response.send_message("Choose roles for the Yes/No buttons:", view=EmbedRoleConfigView(self.guild_id), ephemeral=True)
 
     @discord.ui.button(label="Refresh Panel", emoji="🔄", style=discord.ButtonStyle.secondary, row=3)
     async def refresh(self, i, b):

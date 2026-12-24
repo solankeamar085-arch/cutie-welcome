@@ -80,6 +80,21 @@ class PokemonGamePersistenceTests(unittest.TestCase):
             self.assertEqual(rows[0]["highest_level"], 2)
         asyncio.run(run())
 
+    def test_battle_cooldown_applies_to_both_trainers_and_expires(self):
+        async def run():
+            self.assertEqual(await pokemon_game.claim_battle_cooldown(1, [100, 200], 60), 0)
+            remaining = await pokemon_game.claim_battle_cooldown(1, [200, 300], 60)
+            self.assertGreater(remaining, 0)
+            self.assertEqual(await pokemon_game.claim_battle_cooldown(2, [200, 300], 60), 0)
+            async with __import__("aiosqlite").connect(pokemon_game.DB_PATH) as db:
+                await db.execute(
+                    "UPDATE pokemon_battle_cooldowns SET last_battle_at=? WHERE guild_id=1",
+                    (0,),
+                )
+                await db.commit()
+            self.assertEqual(await pokemon_game.claim_battle_cooldown(1, [100, 200], 60), 0)
+        asyncio.run(run())
+
     def test_power_uses_level_and_species_id(self):
         self.assertGreater(
             pokemon_game.pokemon_power({"level": 5, "pokemon_id": 25}),

@@ -220,7 +220,6 @@ async def setup(bot):
         await interaction.response.send_message(embed=panel_embed(await get_log_settings(interaction.guild_id)),
                                                view=SecurityLogsPanel(interaction.guild_id), ephemeral=True)
 
-    @bot.event
     async def on_message_delete(message):
         if not message.guild or message.author.bot:
             return
@@ -229,7 +228,6 @@ async def setup(bot):
                        fields=[("Deleted content", message.content or "[No cached text / attachment-only message]"),
                                ("Attachments", "\n".join(a.url for a in message.attachments) or "None")])
 
-    @bot.event
     async def on_bulk_message_delete(messages):
         messages = list(messages)
         if not messages or not messages[0].guild:
@@ -238,7 +236,6 @@ async def setup(bot):
         await send_log(guild, "messages", "🗑️ Bulk Messages Deleted",
                        f"Channel: {messages[0].channel.mention}\nMessages: {len(messages)}\nIDs: " + ", ".join(str(m.id) for m in messages[:30]))
 
-    @bot.event
     async def on_message_edit(before, after):
         if not before.guild or before.author.bot or before.content == after.content:
             return
@@ -246,7 +243,6 @@ async def setup(bot):
                        f"Author: {before.author.mention} ({before.author.id})\nChannel: {before.channel.mention}\nMessage: https://discord.com/channels/{before.guild.id}/{before.channel.id}/{before.id}",
                        fields=[("Before", before.content or "[empty]"), ("After", after.content or "[empty]")])
 
-    @bot.event
     async def on_member_update(before, after):
         if before.guild is None:
             return
@@ -260,12 +256,10 @@ async def setup(bot):
             await send_log(after.guild, "members", "📝 Member Nickname Changed",
                            f"Member: {after.mention} ({after.id})\nBefore: {before.nick or before.name}\nAfter: {after.nick or after.name}")
 
-    @bot.event
     async def on_member_join(member):
         await send_log(member.guild, "members", "📥 Member Joined",
                        f"Member: {member.mention} ({member.id})\nAccount created: {discord.utils.format_dt(member.created_at, style='R')}")
 
-    @bot.event
     async def on_member_remove(member):
         actor, reason = await _audit_actor(member.guild, discord.AuditLogAction.kick, member.id)
         if actor:
@@ -275,19 +269,16 @@ async def setup(bot):
             await send_log(member.guild, "members", "📤 Member Left",
                            f"Member: {member} ({member.id})\nCould be a voluntary leave or kick; Discord audit entry wasn't available.")
 
-    @bot.event
     async def on_member_ban(guild, user):
         actor, reason = await _audit_actor(guild, discord.AuditLogAction.ban, user.id)
         await send_log(guild, "moderation", "🔨 Member Banned",
                        f"Target: {user} ({user.id})\nModerator: {actor.mention if actor else 'Unknown'}\nReason: {reason or 'No reason provided'}", color=0xE74C3C)
 
-    @bot.event
     async def on_member_unban(guild, user):
         actor, reason = await _audit_actor(guild, discord.AuditLogAction.unban, user.id)
         await send_log(guild, "moderation", "♻️ Member Unbanned",
                        f"Target: {user} ({user.id})\nModerator: {actor.mention if actor else 'Unknown'}\nReason: {reason or 'No reason provided'}", color=0x2ECC71)
 
-    @bot.event
     async def on_voice_state_update(member, before, after):
         changes = []
         if before.channel != after.channel:
@@ -301,13 +292,10 @@ async def setup(bot):
             await send_log(member.guild, "voice", "🔊 Voice State Changed",
                            f"Member: {member.mention} ({member.id})\n" + "\n".join(changes))
 
-    @bot.event
     async def on_guild_role_create(role):
         await send_log(role.guild, "server", "🎭 Role Created", f"Role: {role.name} ({role.id})")
-    @bot.event
     async def on_guild_role_delete(role):
         await send_log(role.guild, "server", "🗑️ Role Deleted", f"Role: {role.name} ({role.id})")
-    @bot.event
     async def on_guild_role_update(before, after):
         changes = []
         if before.name != after.name:
@@ -320,15 +308,12 @@ async def setup(bot):
             changes.append("Display / mention settings changed.")
         if changes:
             await send_log(after.guild, "server", "✏️ Role Updated", f"Role: {after.mention} ({after.id})\n" + "\n".join(changes))
-    @bot.event
     async def on_guild_channel_create(channel):
         if channel.guild:
             await send_log(channel.guild, "server", "📁 Channel Created", f"Channel: {channel.name} ({channel.id})")
-    @bot.event
     async def on_guild_channel_delete(channel):
         if channel.guild:
             await send_log(channel.guild, "server", "🗑️ Channel Deleted", f"Channel: {channel.name} ({channel.id})")
-    @bot.event
     async def on_guild_channel_update(before, after):
         changes = []
         if before.name != after.name:
@@ -340,7 +325,6 @@ async def setup(bot):
         if changes:
             await send_log(after.guild, "server", "✏️ Channel Updated", f"Channel: {after.mention} ({after.id})\n" + "\n".join(changes))
 
-    @bot.event
     async def on_app_command_completion(interaction, command):
         if not interaction.guild:
             return
@@ -353,7 +337,6 @@ async def setup(bot):
             await send_log(interaction.guild, "cutie", "✨ CUTIE Slash Command Used",
                            f"Command: /{path}\nMember: {interaction.user.mention} ({interaction.user.id})\nChannel: {interaction.channel.mention if interaction.channel else 'Unknown'}")
 
-    @bot.event
     async def on_command_completion(ctx):
         if not ctx.guild:
             return
@@ -361,3 +344,14 @@ async def setup(bot):
                        f"Command: {ctx.command.qualified_name if ctx.command else 'unknown'}\nMember: {ctx.author.mention} ({ctx.author.id})\nChannel: {ctx.channel.mention}")
 
     bot.tree.add_command(imp_logs)
+
+    # add_listener preserves existing welcome/goodbye and other bot.py event handlers.
+    for event_name in (
+        "on_message_delete", "on_bulk_message_delete", "on_message_edit",
+        "on_member_update", "on_member_join", "on_member_remove",
+        "on_member_ban", "on_member_unban", "on_voice_state_update",
+        "on_guild_role_create", "on_guild_role_delete", "on_guild_role_update",
+        "on_guild_channel_create", "on_guild_channel_delete", "on_guild_channel_update",
+        "on_app_command_completion", "on_command_completion",
+    ):
+        bot.add_listener(locals()[event_name], event_name)

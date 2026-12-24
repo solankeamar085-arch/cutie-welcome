@@ -101,8 +101,8 @@ def make_interaction_command(command_name: str, api_action: str, caption_key: st
 
     callback.__name__ = f"command_{command_name}"
     return commands.Command(
+        callback,
         name=command_name,
-        callback=callback,
         help=f"Cute {caption_key} GIF interaction. Use c.{command_name} @member (member optional for chug).",
     )
 

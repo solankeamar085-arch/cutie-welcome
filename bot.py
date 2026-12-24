@@ -14,6 +14,7 @@ import ticket_apply
 import leveling
 import overview
 import security
+import channel_guard
 
 from welcome import build_welcome, format_message
 
@@ -35,6 +36,7 @@ class CutieBot(commands.Bot):
         await ticket_apply.setup(self)
         await leveling.setup(self)
         await security.setup(self)
+        await channel_guard.setup(self)
         self.weekly_leaderboard_task = asyncio.create_task(leveling.weekly_leaderboard_scheduler(self))
         self.add_view(overview.OverviewView())
         # discord.py sync() bulk-overwrites the registered global command set
@@ -71,6 +73,10 @@ async def on_ready():
 
 @bot.event
 async def on_message(message: discord.Message):
+    try:
+        await channel_guard.handle_message(message)
+    except Exception:
+        log.exception('CUTIE ChannelGuard message handler failed')
     try:
         await leveling.handle_message(message)
     except Exception:

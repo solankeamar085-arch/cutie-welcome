@@ -79,7 +79,6 @@ class WhitelistPickerGuardTests(unittest.IsolatedAsyncioTestCase):
         panel = WhitelistPanel(guild_id=123, user_id=456)
         picker = WhitelistTargetPicker(panel, "add", "member")
         target = SimpleNamespace(id=987, display_name="Test Member")
-        picker.children[0].values = [target]
         interaction = self.make_interaction()
         interaction.guild = SimpleNamespace(id=123, owner_id=1, get_member=lambda _id: target)
         interaction.response.send_message = AsyncMock()

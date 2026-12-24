@@ -14,6 +14,7 @@ import ticket_apply
 import leveling
 import overview
 import security
+import security_protection
 import channel_guard
 
 from welcome import build_welcome, format_message
@@ -37,6 +38,7 @@ class CutieBot(commands.Bot):
         await leveling.setup(self)
         await security.setup(self)
         await channel_guard.setup(self)
+        security_protection.register(self)
         self.weekly_leaderboard_task = asyncio.create_task(leveling.weekly_leaderboard_scheduler(self))
         self.add_view(overview.OverviewView())
         # discord.py sync() bulk-overwrites the registered global command set

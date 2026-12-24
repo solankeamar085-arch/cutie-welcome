@@ -71,14 +71,13 @@ def save(guild_id: int, **values):
 
 def valid_image(data: bytes, ext: str):
     signatures = {
-        ".png": data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),
-        ".jpg": data.startswith(b"\\xff\\xd8\\xff"),
-        ".jpeg": data.startswith(b"\\xff\\xd8\\xff"),
+        ".png": data.startswith(bytes([137, 80, 78, 71, 13, 10, 26, 10])),
+        ".jpg": data.startswith(bytes([255, 216, 255])),
+        ".jpeg": data.startswith(bytes([255, 216, 255])),
         ".gif": data.startswith((b"GIF87a", b"GIF89a")),
         ".webp": data.startswith(b"RIFF") and data[8:12] == b"WEBP",
     }
     return signatures.get(ext.lower(), False)
-
 
 def make_embed(cfg):
     color = int(cfg.get("color") or ACCENT)

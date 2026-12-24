@@ -97,19 +97,27 @@ async def update_config(guild_id, **values):
         await db.commit()
 
 
-async def fetch_anime_gif():
-    # Public no-key API returns anime GIF/image art; card names remain from the roster.
+async def fetch_character_art(character_name):
+    """Fetch art for the exact character; never attach unrelated random anime art."""
     try:
-        timeout = aiohttp.ClientTimeout(total=8)
+        timeout = aiohttp.ClientTimeout(total=10)
         async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.get("https://nekos.best/api/v2/neko") as response:
-                if response.status == 200:
-                    data = await response.json()
-                    url = data.get("results", [{}])[0].get("url")
-                    if url and url.startswith("https://"):
-                        return url
+            async with session.get("https://api.jikan.moe/v4/characters",
+                                   params={"q": character_name, "limit": 5}) as response:
+                if response.status != 200:
+                    log.warning("Jikan character art lookup returned HTTP %s", response.status)
+                    return None
+                data = await response.json()
+                wanted = " ".join(character_name.casefold().split())
+                for item in data.get("data", []):
+                    found = " ".join(item.get("name", "").casefold().split())
+                    if found == wanted:
+                        images = item.get("images", {}).get("jpg", {})
+                        image_url = images.get("image_url") or images.get("large_image_url")
+                        if image_url and image_url.startswith("https://"):
+                            return image_url
     except Exception:
-        log.warning("Anime art API unavailable; sending text-only card.", exc_info=True)
+        log.warning("Exact anime character art lookup failed; posting card without art.", exc_info=True)
     return None
 
 
@@ -119,20 +127,20 @@ async def spawn_card(bot, guild_id, test=False):
     if not isinstance(channel, discord.TextChannel):
         return False, "Set a valid Anime Spawn Channel in /anime first."
     name, series = random.choice(CHARACTERS)
-    gif_url = await fetch_anime_gif()
+    art_url = await fetch_character_art(name)
     embed = discord.Embed(
         title="✨ A wild Anime Character appeared! ✨",
         description=(
-            f"୨୧ **{name}** has appeared from *{series}*!\n\n"
-            "💗 **Collect this card:** Press the button below and enter the character's name.\n"
-            "⏳ Hurry before the card expires!"
+            f"୨୧ A mysterious character from *{series}* appeared!\n\n"
+            "💗 **Collect:** Tap the button and guess their name.\n"
+            "⏳ Quick, before they disappear! ♡"
         ),
         color=PINK,
         timestamp=discord.utils.utcnow(),
     )
     embed.add_field(name="Anime", value=series, inline=True)
-    embed.add_field(name="Card type", value="Anime • Character", inline=True)
-    embed.set_footer(text="CUTIE Anime Cards • Collect your favorite characters ♡")
+    embed.add_field(name="Card", value="Mystery Character 🎴", inline=True)
+    embed.set_footer(text="CUTIE Anime Cards • Guess & collect ♡")
     if gif_url:
         embed.set_image(url=gif_url)
     view = SpawnCardView(guild_id, name, series, message_id=None)
@@ -149,7 +157,7 @@ async def spawn_card(bot, guild_id, test=False):
             character_name=excluded.character_name,anime_title=excluded.anime_title,
             gif_url=excluded.gif_url,spawned_at=excluded.spawned_at,expires_at=excluded.expires_at,
             message_id=excluded.message_id,channel_id=excluded.channel_id""",
-            (guild_id, name, series, gif_url, now, now + cfg["interval_seconds"], message.id, channel.id))
+            (guild_id, name, series, art_url, now, now + cfg["interval_seconds"], message.id, channel.id))
         await db.commit()
     await update_config(guild_id, next_spawn_at=now + cfg["interval_seconds"])
     if test:
@@ -159,7 +167,7 @@ async def spawn_card(bot, guild_id, test=False):
 
 class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
     character_name = discord.ui.TextInput(
-        label="Anime character name", placeholder="Enter the name shown on the card",
+        label="Guess the character name", placeholder="Who is this anime character?",
         max_length=80, required=True,
     )
 
@@ -172,7 +180,7 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
         expected = " ".join(self.expected_name.casefold().split())
         if entered != expected:
             return await interaction.response.send_message(
-                "That character name doesn't match this card. Check the card and try again! 💗",
+                "Not quite! Try another character name. 💗",
                 ephemeral=True,
             )
         async with DB_LOCK:
@@ -192,7 +200,7 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
                     (self.guild_id, interaction.user.id, self.expected_name, self.anime_title, time.time()))
                 await db.commit()
         await interaction.response.send_message(
-            f"🎉 **{self.expected_name}** from *{self.anime_title}* was added to your Anime Collection! ♡",
+            f"🎉 **Anime card collected!** Added to your collection. ♡",
             ephemeral=True,
         )
         await post_leaderboard(interaction.client, self.guild_id)

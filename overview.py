@@ -128,8 +128,16 @@ def _status_line(name, enabled):
 
 async def build_category_embed(guild, category, bot=None):
     settings, level_cfg, ta, modules, security, role_panels, tickets, reports, applications = await _snapshot(guild)
+    sec_detail = await _security_snapshot(guild.id)
+    security_items = list(security)
+    if sec_detail["known"]:
+        security_items.extend([
+            (f"🧹 AutoMod rules ({sec_detail['automod_on']}/{sec_detail['automod_total']} ON)", sec_detail["automod_on"] > 0),
+            (f"🌋 AntiNuke rules ({sec_detail['antinuke_on']}/{sec_detail['antinuke_total']} ON)", sec_detail["antinuke_on"] > 0),
+            ("📣 Everyone / Here protection", bool(sec_detail["everyone_here"])),
+        ])
     groups = {
-        "security": ("🛡️ Security", security, "Discord permission checks only; this is not a full security audit."),
+        "security": ("🛡️ Security", security_items, "Discord permission checks plus saved AutoMod / AntiNuke configuration. Green means some rules are enabled; this is not a live security audit."),
         "welcome": ("🌸 Welcome & Community", [m for m in modules if m[0] in ("🌷 Welcome", "🌙 Goodbye")], "Welcome and Goodbye status comes from saved server settings."),
         "roles": ("🎭 Roles & Role Panels", [m for m in modules if m[0] == "🎀 Role Panels"], "Role Panels shows configured panels. Auto Role Studio is not present in the current main branch, so it is intentionally excluded from the status percentage."),
         "embeds": ("🖼️ Embed Message Studio", [m for m in modules if m[0] == "🖼️ Embed Message Studio"], "ON means a publish channel is saved for this server; it does not confirm a successful live publish."),
@@ -192,6 +200,19 @@ async def build_overview(guild, bot=None):
     )
     e.add_field(name="🧰 Utility Status", value=f"**{utility_percent}% available** • {utility_ok}/{utility_total} commands\n{_progress(utility_percent, '🩵', '🩶')}\n{utility_lines}\n🗃️ Database-backed settings", inline=False)
     e.add_field(name="🌷 Module Status", value=module_lines, inline=False)
+    category_rows = [
+        ("🌸 Welcome", [m for m in modules if m[0] in ("🌷 Welcome", "🌙 Goodbye")]),
+        ("🎭 Roles", [m for m in modules if m[0] == "🎀 Role Panels"]),
+        ("📈 Level", [m for m in modules if m[0] == "📈 Level / XP"]),
+        ("🎫 Support", [m for m in modules if m[0] in ("🎫 Ticket", "🚨 Report", "📝 Apply")]),
+        ("🖼️ Embeds", [m for m in modules if m[0] == "🖼️ Embed Message Studio"]),
+    ]
+    category_summary = []
+    for label, category_items in category_rows:
+        on, count, pct = _percent(category_items)
+        category_summary.append(f"{label} **{pct}%** ({on}/{count})")
+    category_summary.extend([f"🛡️ Security **{sec_percent}%** ({sec_ok}/{len(security_checks)} perms)", f"🧰 Utility **{utility_percent}%** ({utility_ok}/{utility_total})"])
+    e.add_field(name="🗂️ Category Health", value="\n".join(category_summary), inline=False)
     e.add_field(name="📊 Activity Snapshot", value=f"🎫 Tickets: **{tickets}**\n🚨 Reports: **{reports}**\n📝 Applications: **{applications}**\n🎀 Role panels: **{role_panels}**", inline=True)
     e.add_field(name="🏡 Server", value=f"Members: **{guild.member_count or 'Unknown'}**\nModules are counted from saved setup state.", inline=True)
     e.set_footer(text="CUTIE • Live configuration overview ♡ | Green means configured/enabled, not a full security audit.")
@@ -207,6 +228,7 @@ class CategorySelect(discord.ui.Select):
             discord.SelectOption(label="Roles & Role Panels", value="roles", emoji="🎭", description="Configured role panels status"),
             discord.SelectOption(label="Level & XP", value="level", emoji="📈", description="Leveling configuration"),
             discord.SelectOption(label="Support & Management", value="support", emoji="🎫", description="Tickets, reports and applications"),
+            discord.SelectOption(label="Embed Studio", value="embeds", emoji="🖼️", description="Saved publish channel status"),
         ]
         super().__init__(placeholder="📂 Select a category to view its ON / OFF details…", min_values=1, max_values=1, options=options, custom_id="cutie:overview:category")
         self.guild_id = guild_id

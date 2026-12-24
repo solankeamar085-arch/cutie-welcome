@@ -103,9 +103,42 @@ class TriggerModal(discord.ui.Modal, title="🌸 Trigger Customization"):
                     delete_after=excluded.delete_after,enabled=1""",
                     (self.guild_id, phrase, reply, self.title_input.value.strip(), int(raw, 16), seconds))
             await db.commit()
-        await interaction.response.send_message(
-            f"🌷 Trigger **{discord.utils.escape_markdown(phrase)}** saved! Timer: **{'Never' if seconds == 0 else f'{seconds}s'}**.",
-            ephemeral=True)
+        await interaction.response.send_message("🌸 Saving your trigger…", ephemeral=True)
+        await asyncio.sleep(0.35)
+        await interaction.edit_original_response(content="💗 Saving settings…")
+        await asyncio.sleep(0.35)
+        success = discord.Embed(
+            title="✨ Trigger Saved Successfully! ♡",
+            description=(
+                f"୨୧ **Phrase:** {discord.utils.escape_markdown(phrase)}\\n"
+                f"🎀 **Auto-delete:** {'Never' if seconds == 0 else f'{seconds} seconds'}\\n"
+                f"🎨 **Embed color:** #{int(raw, 16):06X}\\n\\n"
+                "Your custom reply is ready to use!"
+            ),
+            color=discord.Color(int(raw, 16)),
+        )
+        success.set_footer(text="୨୧ CUTIE • Trigger Studio ♡")
+        await interaction.edit_original_response(content="🌸 💗 ✨", embed=success, view=TriggerSuccessView(self.guild_id))
+
+
+
+class TriggerSuccessView(discord.ui.View):
+    def __init__(self, guild_id):
+        super().__init__(timeout=120)
+        self.guild_id = guild_id
+
+    @discord.ui.button(label="Add Another Trigger", emoji="➕", style=discord.ButtonStyle.primary)
+    async def add_another(self, interaction, button):
+        if not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Manage Server permission is needed 💗", ephemeral=True)
+        await interaction.response.send_modal(TriggerModal(self.guild_id))
+
+    @discord.ui.button(label="Open Management Panel", emoji="🎀", style=discord.ButtonStyle.secondary)
+    async def manage(self, interaction, button):
+        if not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Manage Server permission is needed 💗", ephemeral=True)
+        rows = await get_triggers(self.guild_id)
+        await interaction.response.send_message(embed=panel_embed(rows), view=TriggerPanel(self.guild_id, rows), ephemeral=True)
 
 
 class TriggerPicker(discord.ui.Select):
@@ -146,17 +179,13 @@ class TriggerPanel(discord.ui.View):
             return False
         return True
 
-    @discord.ui.button(label="Create Trigger", emoji="✨", style=discord.ButtonStyle.primary, row=1)
+    @discord.ui.button(label="Add New Trigger", emoji="✨", style=discord.ButtonStyle.primary, row=1)
     async def create(self, i, b):
         await i.response.send_modal(TriggerModal(self.guild_id))
 
-    @discord.ui.button(label="Edit Selected", emoji="🎨", style=discord.ButtonStyle.secondary, row=1)
+    @discord.ui.button(label="Customize Selected / Add New", emoji="🎨", style=discord.ButtonStyle.secondary, row=1)
     async def edit(self, i, b):
-        if not self.selected_id:
-            return await i.response.send_message("First choose a trigger from the dropdown 🌸", ephemeral=True)
-        row = await get_trigger(self.selected_id, self.guild_id)
-        if not row:
-            return await i.response.send_message("Trigger not found. Reopen /trigger panel.", ephemeral=True)
+        row = await get_trigger(self.selected_id, self.guild_id) if self.selected_id else None
         await i.response.send_modal(TriggerModal(self.guild_id, row))
 
     @discord.ui.button(label="Enable / Disable", emoji="🔁", style=discord.ButtonStyle.secondary, row=1)

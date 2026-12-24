@@ -13,7 +13,7 @@ class CuteInteractionsTests(unittest.TestCase):
     def test_commands_register_as_prefix_commands_not_slash_commands(self):
         bot = commands.Bot(command_prefix=[\"!\", \"c.\"], intents=discord.Intents.none())
         register_commands(bot)
-        self.assertEqual(set(bot.commands), set(GIF_ACTIONS))
+        self.assertEqual({command.name for command in bot.commands}, set(GIF_ACTIONS))
         self.assertEqual(set(bot.tree.get_commands()), set())
         self.assertIsNotNone(bot.get_command(\"ckiss\"))
         self.assertIsNotNone(bot.get_command(\"chug\"))

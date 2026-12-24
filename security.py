@@ -453,7 +453,7 @@ async def build_security_live_overview(guild: discord.Guild) -> discord.Embed:
     embed.add_field(name="🌋 AntiNuke", value=f"**{antinuke_enabled}/{len(ANTINUKE_RULES)} ON**\n{len(ANTINUKE_RULES) - antinuke_enabled} OFF", inline=True)
     embed.add_field(name="📣 Everyone / Here", value=f"**{'ON' if automod_configs.get('everyone_here', {}).get('enabled') else 'OFF'}**", inline=True)
     embed.add_field(name="📁 Security Logs", value=f"{log_channel.mention if isinstance(log_channel, discord.TextChannel) else 'Not configured / channel missing'}\nAuto Setup: **{'Complete' if settings.get('auto_setup_completed') else 'Not completed'}**", inline=False)
-    embed.add_field(name="🔨 Moderation", value=f"**{len(recent_cases)} recent case(s)** loaded (up to 10 shown in storage query)", inline=True)
+    embed.add_field(name="🔨 Moderation", value=f"**{len(recent_cases)} latest case(s)** loaded (sample capped at 10; this is not the all-time total)", inline=True)
     embed.add_field(name="🧾 Whitelist", value="Category/member/role exemptions are stored separately; open Whitelist panel to inspect exact entries.", inline=True)
     embed.set_footer(text="CUTIE Security • Status is configuration-based; verify live behavior in a test server")
     return embed

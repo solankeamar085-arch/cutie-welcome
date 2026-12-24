@@ -8,6 +8,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from config import DATA_DIR, DB_PATH
+from success_messages import animate_interaction_success
 
 log = logging.getLogger("cutie.embedmessage")
 DB = Path(DB_PATH)
@@ -157,7 +158,7 @@ class EmbedEditorModal(discord.ui.Modal, title="CUTIE • Edit Embed Content"):
         save(self.guild_id, title=self.title_text.value or "Server Information",
              description=self.description_text.value, author=self.author_text.value,
              footer=self.footer_text.value, color=int(raw, 16) if raw else ACCENT, updated_by=i.user.id)
-        await i.response.send_message(embed=success_embed("Embed Updated", "Your content and color have been saved."), ephemeral=True)
+        await animate_interaction_success(i, "Embed Updated!", "Your content and color have been saved.", ACCENT, "📝  ✧  🎨  ✧  💗")
 
 
 class EmbedFieldsModal(discord.ui.Modal, title="CUTIE • Embed Fields"):
@@ -176,7 +177,7 @@ class EmbedFieldsModal(discord.ui.Modal, title="CUTIE • Embed Fields"):
         if len(lines) > 25 or any(len(x.split("|", 2)) < 2 for x in lines):
             return await i.response.send_message("Use Name | Value | Inline format; up to 25 fields.", ephemeral=True)
         save(self.guild_id, fields="\n".join(lines), updated_by=i.user.id)
-        await i.response.send_message(embed=success_embed("Fields Saved", f"{len(lines)} embed field(s) saved."), ephemeral=True)
+        await animate_interaction_success(i, "Embed Fields Saved!", f"{len(lines)} embed field(s) saved.", ACCENT, "📑  ✧  ✨  ✧  💗")
 
 
 class EmbedBannerModal(discord.ui.Modal, title="CUTIE • Banner Image URL"):
@@ -192,7 +193,7 @@ class EmbedBannerModal(discord.ui.Modal, title="CUTIE • Banner Image URL"):
         if value and not value.startswith(("https://", "http://")):
             return await i.response.send_message("Please use a direct HTTP or HTTPS image URL.", ephemeral=True)
         save(self.guild_id, banner_url=value, banner_path="", updated_by=i.user.id)
-        await i.response.send_message("Banner URL saved. You can also upload an image using /embedmessage banner.", ephemeral=True)
+        await animate_interaction_success(i, "Banner URL Saved!", "The banner URL is saved. You can also upload an image using /embedmessage banner.", ACCENT, "🖼️  ✧  🎀  ✧  💗")
 
 
 class EmbedStudioView(discord.ui.View):
@@ -229,7 +230,7 @@ class EmbedStudioView(discord.ui.View):
     @discord.ui.button(label="Clear Banner", emoji="🧹", style=discord.ButtonStyle.secondary, row=1)
     async def clear_banner(self, i, b):
         save(self.guild_id, banner_path="", banner_url="", updated_by=i.user.id)
-        await i.response.send_message(embed=success_embed("Banner Removed", "The banner has been cleared from this server embed."), ephemeral=True)
+        await animate_interaction_success(i, "Banner Removed!", "The banner has been cleared from this server embed.", ACCENT, "🧹  ✧  🖼️  ✧  💗")
 
     @discord.ui.button(label="Publish Embed", emoji="📣", style=discord.ButtonStyle.success, row=2)
     async def publish(self, i, b):
@@ -280,7 +281,7 @@ class EmbedResponseView(discord.ui.View):
                 DO UPDATE SET choice=excluded.choice,updated_at=CURRENT_TIMESTAMP""",
                 (i.guild.id, i.message.id, i.user.id, choice))
         label = cfg["yes_label"] if choice == "yes" else cfg["no_label"]
-        await i.response.send_message(embed=success_embed("Response Recorded", f"Your choice **{label}** has been saved."), ephemeral=True)
+        await animate_interaction_success(i, "Response Recorded!", f"Your choice **{label}** has been saved.", ACCENT, "🔘  ✧  💗  ✧  🎀")
 
     @discord.ui.button(label="Yes", emoji="✅", style=discord.ButtonStyle.success, custom_id="cutie:embed:yes", row=0)
     async def yes(self, i, b):
@@ -300,7 +301,7 @@ class EmbedPublishChannelSelect(discord.ui.ChannelSelect):
         if i.guild_id != self.guild_id or not i.user.guild_permissions.manage_guild:
             return await i.response.send_message("Manage Server permission required.", ephemeral=True)
         save(self.guild_id, channel_id=self.values[0].id, updated_by=i.user.id)
-        await i.response.send_message(embed=success_embed("Publish Channel Set", f"Selected {self.values[0].mention}. Tap Refresh Panel to update the studio preview."), ephemeral=True)
+        await animate_interaction_success(i, "Publish Channel Set!", f"Selected {self.values[0].mention}. Tap Refresh Panel to update the studio preview.", ACCENT, "📍  ✧  📣  ✧  💗")
 
 
 class EmbedChannelView(discord.ui.View):
@@ -332,7 +333,7 @@ class EmbedRoleSelect(discord.ui.RoleSelect):
             return await i.response.send_message("Choose a normal server role, not @everyone or a managed role.", ephemeral=True)
         key = "yes_role_id" if self.choice == "yes" else "no_role_id"
         save(self.guild_id, **{key: role.id if role else None, "updated_by": i.user.id})
-        await i.response.send_message(f"{self.choice.upper()} response role saved: {role.mention if role else 'No role'}", ephemeral=True)
+        await animate_interaction_success(i, f"{self.choice.upper()} Response Role Saved!", f"{role.mention if role else 'No role'} is now configured.", ACCENT, "🛡️  ✧  🔘  ✧  💗")
 
 
 class EmbedRoleConfigView(discord.ui.View):

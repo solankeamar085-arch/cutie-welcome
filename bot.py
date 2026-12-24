@@ -18,6 +18,7 @@ import channel_guard
 import embed_message
 import security_scan
 import cute_interactions
+import anime_cards
 
 from welcome import build_welcome, format_message
 
@@ -35,6 +36,7 @@ intents.message_content = True  # Enable Message Content Intent in the Developer
 class CutieBot(commands.Bot):
     async def setup_hook(self):
         await init_db()
+        await anime_cards.setup(self)
         await role_react.setup(self)
         await ticket_apply.setup(self)
         await leveling.setup(self)

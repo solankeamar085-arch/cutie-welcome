@@ -54,7 +54,7 @@ class CutieBot(commands.Bot):
         synced = await self.tree.sync()
         log.info("Synced %d application commands.", len(synced))
 
-bot = CutieBot(command_prefix="!", intents=intents)
+bot = CutieBot(command_prefix=["!", "C."], case_insensitive=True, intents=intents)
 BOT_STARTED_AT = time.monotonic()
 # Run legacy guild-command cleanup once per process only. Later reconnects must
 # preserve guild-scoped command overrides installed by signature-mismatch recovery.

@@ -251,40 +251,42 @@ async def leaderboard(guild_id: int, limit: int = 10):
 
 
 async def fetch_pokemon(pokemon_id: int) -> dict:
-    timeout = aiohttp.ClientTimeout(total=10)
+    timeout = aiohttp.ClientTimeout(total=15)
     async with aiohttp.ClientSession(timeout=timeout) as session:
         async with session.get(POKE_API.format(pokemon_id=pokemon_id)) as response:
             if response.status != 200:
                 raise RuntimeError(f"PokeAPI returned HTTP {response.status}")
             data = await response.json()
-    sprites = data.get("sprites", {})
-    animated = sprites.get("versions", {}).get("generation-v", {}).get("black-white", {}).get("animated", {})
-    sprite = animated.get("front_default") or sprites.get("front_default") or ANIMATED_SPRITE.format(pokemon_id=pokemon_id)
-    types = [entry["type"]["name"].title() for entry in data.get("types", [])]
-    type_icons = {"Normal":"⚪","Fire":"🔥","Water":"💧","Electric":"⚡","Grass":"🌿","Ice":"❄️","Fighting":"🥊","Poison":"☠️","Ground":"🟤","Flying":"🪽","Psychic":"🔮","Bug":"🐛","Rock":"🪨","Ghost":"👻","Dragon":"🐉","Dark":"🌑","Steel":"⚙️","Fairy":"✨"}
-    type_label = " / ".join(f"{type_icons.get(kind, '🔹')} {kind}" for kind in types) or "🔹 Unknown"
-    stage = "Stage 1 • Basic"
-    try:
-        async with session.get(data["species"]["url"]) as species_response:
-            if species_response.status == 200:
-                species_data = await species_response.json()
-                chain_url = species_data.get("evolution_chain", {}).get("url")
-                if chain_url:
-                    async with session.get(chain_url) as chain_response:
-                        if chain_response.status == 200:
-                            node = (await chain_response.json()).get("chain", {})
-                            stage_names = []
-                            while node:
-                                stage_names.append(node.get("species", {}).get("name", ""))
-                                choices = node.get("evolves_to", [])
-                                node = choices[0] if choices else None
-                            current = data.get("name", "").lower()
-                            if current in stage_names:
-                                index = stage_names.index(current)
-                                stage = f"Stage {index + 1} • " + ("Basic" if index == 0 else "Evolution")
-    except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, ValueError):
-        pass
-    return {"id": pokemon_id, "name": str(data.get("name", f"pokemon-{pokemon_id}")).title(), "sprite": sprite, "types": types, "type_label": type_label, "stage": stage}
+
+        sprites = data.get("sprites", {})
+        animated = sprites.get("versions", {}).get("generation-v", {}).get("black-white", {}).get("animated", {})
+        sprite = animated.get("front_default") or sprites.get("front_default") or ANIMATED_SPRITE.format(pokemon_id=pokemon_id)
+        types = [entry["type"]["name"].title() for entry in data.get("types", [])]
+        type_icons = {"Normal":"⚪","Fire":"🔥","Water":"💧","Electric":"⚡","Grass":"🌿","Ice":"❄️","Fighting":"🥊","Poison":"☠️","Ground":"🟤","Flying":"🪽","Psychic":"🔮","Bug":"🐛","Rock":"🪨","Ghost":"👻","Dragon":"🐉","Dark":"🌑","Steel":"⚙️","Fairy":"✨"}
+        type_label = " / ".join(f"{type_icons.get(kind, '🔹')} {kind}" for kind in types) or "🔹 Unknown"
+        stage = "Stage 1 • Basic"
+        try:
+            # Reuse the still-open session for species and evolution-chain lookups.
+            async with session.get(data["species"]["url"]) as species_response:
+                if species_response.status == 200:
+                    species_data = await species_response.json()
+                    chain_url = species_data.get("evolution_chain", {}).get("url")
+                    if chain_url:
+                        async with session.get(chain_url) as chain_response:
+                            if chain_response.status == 200:
+                                node = (await chain_response.json()).get("chain", {})
+                                stage_names = []
+                                while node:
+                                    stage_names.append(node.get("species", {}).get("name", ""))
+                                    choices = node.get("evolves_to", [])
+                                    node = choices[0] if choices else None
+                                current = data.get("name", "").lower()
+                                if current in stage_names:
+                                    index = stage_names.index(current)
+                                    stage = f"Stage {index + 1} • " + ("Basic" if index == 0 else "Evolution")
+        except (aiohttp.ClientError, asyncio.TimeoutError, KeyError, ValueError):
+            log.warning("Could not fetch Pokémon evolution data for ID %s", pokemon_id)
+        return {"id": pokemon_id, "name": str(data.get("name", f"pokemon-{pokemon_id}")).title(), "sprite": sprite, "types": types, "type_label": type_label, "stage": stage}
 
 
 def pokemon_embed(name: str, sprite: str, description: str, title: str = "🌿 A wild Pokémon appeared!", type_label: str = "🔹 Unknown", stage: str = "Stage 1 • Basic"):

@@ -119,7 +119,7 @@ class RoleManagementButton(discord.ui.Button):
 class CreateRoleModal(discord.ui.Modal, title="CUTIE • Create Server Role"):
     name = discord.ui.TextInput(label="Role name", max_length=100, min_length=1, placeholder="e.g. Community Helper")
     color = discord.ui.TextInput(label="HEX color", max_length=7, min_length=6, required=False, default="#ECA9D7")
-    preset = discord.ui.TextInput(label="Permission preset: none / member / helper / moderator", max_length=12, required=False, default="none")
+    preset = discord.ui.TextInput(label="Preset: none/member/helper/moderator", max_length=12, required=False, default="none")
 
     def __init__(self, guild_id: int, actor_id: int):
         super().__init__(timeout=120)
@@ -169,7 +169,7 @@ class EditRoleSelect(discord.ui.RoleSelect):
 class EditRoleModal(discord.ui.Modal, title="CUTIE • Edit Role"):
     name = discord.ui.TextInput(label="New role name", max_length=100, min_length=1)
     color = discord.ui.TextInput(label="HEX color", max_length=7, min_length=6)
-    preset = discord.ui.TextInput(label="Permission preset: none / member / helper / moderator", max_length=12, required=False, default="none")
+    preset = discord.ui.TextInput(label="Preset: none/member/helper/moderator", max_length=12, required=False, default="none")
 
     def __init__(self, guild_id: int, actor_id: int, role_id: int, current_name: str, current_color: int):
         super().__init__(timeout=120)

@@ -2,6 +2,7 @@ import asyncio
 import logging
 import random
 from urllib.parse import urlparse
+from typing import Optional
 
 import aiohttp
 import discord
@@ -10,19 +11,41 @@ from discord.ext import commands
 log = logging.getLogger("cutie.interactions")
 
 GIF_API_BASE = "https://api.gifukai.com/v1"
+
+# Deletes the user's command message only. CUTIE's GIF and caption stay.
+COMMAND_DELETE_SECONDS = 15
+
+# command name: (GIF API action, caption category, message)
+# With the bot's c./C. prefix, these become C.hug, C.kiss, C.gift, etc.
 GIF_ACTIONS = {
-    "chug": ("hug", "hug", "૮ ˶ᵔ ᵕ ᵔ˶ ა {actor} gets a big, cozy hug! ♡"),
-    "ckiss": ("kiss", "kiss", "૮₍ ˶ᵔ ᵕ ᵔ˶ ₎ა {actor} sends {target} a sweet little kiss! 💗"),
-    "cmiss": ("cry", "miss", "૮꒰ ˶• ༝ •˶꒱ა {actor} misses {target} so much! 💌"),
-    "cpat": ("pat", "pat", "୨୧ {actor} gently pats {target}. Good job, cutie! 🎀"),
-    "ccuddle": ("cuddle", "cuddle", "૮ ˶ᵔ ᵕ ᵔ˶ ა {actor} cuddles up with {target}! 🧸"),
-    "cwave": ("wave", "wave", "૮₍ ˶ᵔ ᵕ ᔿ ₎ა {actor} waves happily at {target}! 🌷"),
-    "cslap": ("slap", "slap", "🙈 {actor} gives {target} a silly cartoon bonk! Just playful fun ♡"),
-    "csmile": ("smile", "smile", "૮ ˶ᵔ ᵕ ᔿ ₎ა {actor} shares a sweet smile with {target}! ✨"),
-    "cblush": ("blush", "blush", "૮꒰ ˶ᵔ ᵕ ᔿ ₎ა {actor} gets all shy around {target}! 💞"),
-    "ccomfort": ("pat", "comfort", "🧸 {actor} is here for {target} with a warm, comforting hug. You matter ♡"),
-    "ccompliment": ("smile", "compliment", "🌸 {actor} tells {target} they're wonderful and deserve a little kindness!"),
-    "cgift": ("hug", "gift", "🎁 {actor} sends {target} a tiny virtual gift filled with love and sparkles!"),
+    "hug": ("hug", "hug", "૮ ˶ᵔ ᕵ ᔿ ˶ ა {actor} gives {target} a big, cozy hug! ♡"),
+    "kiss": ("kiss", "kiss", "૮₍ ˶ᵔ ᕵ ᔿ ₎ა {actor} sends {target} a sweet little kiss! 💗"),
+    "miss": ("cry", "miss", "૮꒰ ˶• ༝ •˶꒱ა {actor} misses {target} so much! 💌"),
+    "pat": ("pat", "pat", "୨୧ {actor} gently pats {target}. Good job, cutie! 🎀"),
+    "cuddle": ("cuddle", "cuddle", "૮ ˶ᵔ ᕵ ᔿ ˶ ა {actor} cuddles up with {target}! 🧸"),
+    "wave": ("wave", "wave", "૮₍ ˶ᵔ ᕵ ᔿ ₎ა {actor} waves happily at {target}! 🌷"),
+    "slap": ("slap", "slap", "🙈 {actor} gives {target} a silly cartoon bonk! Just playful fun ♡"),
+    "smile": ("smile", "smile", "૮ ˶ᵔ ᕵ ᔿ ˶ ა {actor} shares a sweet smile with {target}! ✨"),
+    "blush": ("blush", "blush", "૮꒰ ˶ᵔ ᕵ ᔿ ₎ა {actor} gets all shy around {target}! 💞"),
+    "comfort": ("pat", "comfort", "🧸 {actor} gives {target} a warm, comforting hug. You matter ♡"),
+    "compliment": ("smile", "compliment", "🌸 {actor} tells {target} they're wonderful and deserve a little kindness!"),
+    "gift": ("hug", "gift", "🎁 {actor} sends {target} a tiny virtual gift filled with love and sparkles!"),
+}
+
+# Keep old command names as aliases so existing users aren't broken.
+LEGACY_ALIASES = {
+    "hug": ["chug"],
+    "kiss": ["ckiss"],
+    "miss": ["cmiss"],
+    "pat": ["cpat"],
+    "cuddle": ["ccuddle"],
+    "wave": ["cwave"],
+    "slap": ["cslap"],
+    "smile": ["csmile"],
+    "blush": ["cblush"],
+    "comfort": ["ccomfort"],
+    "compliment": ["ccompliment"],
+    "gift": ["cgift"],
 }
 
 CAPTIONS = {
@@ -40,21 +63,34 @@ CAPTIONS = {
     "gift": ["A little virtual gift, just because 🎁", "This tiny gift comes with lots of kindness ♡"],
 }
 
+SELF_ALLOWED_COMMANDS = {"hug", "smile", "blush"}
+
 
 def valid_gif_url(url: str) -> bool:
-    """Only accept HTTPS GIF media URLs from the configured GIF service."""
-    parsed = urlparse(url)
-    return parsed.scheme == "https" and parsed.hostname == "cdn.gifukai.com" and parsed.path.lower().endswith(".gif")
+    """Accept only HTTPS GIF URLs from the configured GIF service."""
+    try:
+        parsed = urlparse(url)
+        return (
+            parsed.scheme == "https"
+            and parsed.hostname == "cdn.gifukai.com"
+            and parsed.path.lower().endswith(".gif")
+            and parsed.username is None
+            and parsed.password is None
+            and parsed.port in (None, 443)
+        )
+    except (TypeError, ValueError):
+        return False
 
 
 async def fetch_gif(action: str) -> str:
-    """Fetch a random GIF URL from Gifukai; raise a friendly handled error on failure."""
+    """Fetch a random GIF URL and validate the API response."""
     timeout = aiohttp.ClientTimeout(total=8)
     async with aiohttp.ClientSession(timeout=timeout) as session:
         async with session.get(f"{GIF_API_BASE}/{action}") as response:
             if response.status != 200:
                 raise RuntimeError(f"GIF service returned HTTP {response.status}")
             data = await response.json(content_type=None)
+
     url = data.get("url") if isinstance(data, dict) else None
     if not isinstance(url, str) or not valid_gif_url(url):
         raise RuntimeError("GIF service returned an invalid media URL")
@@ -62,21 +98,32 @@ async def fetch_gif(action: str) -> str:
 
 
 def build_caption(action_key: str, actor: str, target: str) -> str:
-    """Create a short, cute, non-explicit caption for the interaction."""
+    """Create a short, cute caption for the interaction."""
     message = GIF_ACTIONS[action_key][2].format(actor=actor, target=target)
-    extra = random.choice(CAPTIONS[GIF_ACTIONS[action_key][1]])
+    extra = random.choice(CAPTIONS.get(action_key, ["Sending cute vibes ♡"]))
     return f"{message}\n\n╰・{extra}"
 
 
 def make_interaction_command(command_name: str, api_action: str, caption_key: str):
-    async def callback(ctx: commands.Context, member: discord.Member | None = None):
+    async def callback(ctx: commands.Context, member: Optional[discord.Member] = None):
+        if ctx.guild is None:
+            await ctx.send("Please use this command inside a server! 🎀")
+            return
+
         target = member or ctx.author
         if target.bot:
             await ctx.send("Choose a real server member for this cute interaction, please. 🎀")
             return
-        if target.id == ctx.author.id and command_name not in {"chug", "csmile", "cblush"}:
+
+        if target.id == ctx.author.id and command_name not in SELF_ALLOWED_COMMANDS:
             await ctx.send("Please mention a member to share this cute moment with. ♡")
             return
+
+        # Schedule deletion of the user's invocation only. Never delete our GIF/caption.
+        try:
+            await ctx.message.delete(delay=COMMAND_DELETE_SECONDS)
+        except discord.HTTPException:
+            log.warning("Could not schedule deletion of command message for %s", command_name)
 
         try:
             gif_url = await fetch_gif(api_action)
@@ -87,27 +134,51 @@ def make_interaction_command(command_name: str, api_action: str, caption_key: st
             )
             embed.set_image(url=gif_url)
             embed.set_footer(text="୨୧ CUTIE • cute moments, kind vibes ♡")
+
+            # No delete_after here: this bot message and the GIF remain in Discord.
             await ctx.send(embed=embed)
+
             caption = build_caption(command_name, ctx.author.mention, target.mention)
             await ctx.send(
                 caption,
-                allowed_mentions=discord.AllowedMentions(users=[ctx.author, target], roles=False, everyone=False),
+                allowed_mentions=discord.AllowedMentions(
+                    users=[ctx.author, target],
+                    roles=False,
+                    everyone=False,
+                ),
             )
-        except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError, ValueError):
+        except (
+            aiohttp.ClientError,
+            asyncio.TimeoutError,
+            RuntimeError,
+            ValueError,
+            discord.HTTPException,
+        ):
             log.exception("GIF interaction failed for command %s", command_name)
-            await ctx.send(
-                "૮꒰ ˶• ༝ •˶꒱ა The cute GIF is taking a little nap. Please try again soon! 💗"
-            )
+            try:
+                await ctx.send(
+                    "૮꒰ ˶• ༝ •˶꒱ა The cute GIF is taking a little nap. "
+                    "Please try again soon! 💗"
+                )
+            except discord.HTTPException:
+                log.warning("Could not send GIF error message.")
 
     callback.__name__ = f"command_{command_name}"
     return commands.Command(
         callback,
         name=command_name,
-        help=f"Cute {caption_key} GIF interaction. Use c.{command_name} @member (member optional for chug).",
+        aliases=LEGACY_ALIASES.get(command_name, []),
+        help=f"Cute {caption_key} GIF interaction. Use C.{command_name} @member.",
     )
 
 
 def register_commands(bot: commands.Bot):
-    """Register cute interactions as prefix commands, not Discord slash commands."""
+    """Register GIF actions as prefix commands, never as slash commands."""
     for command_name, (api_action, caption_key, _message) in GIF_ACTIONS.items():
+        existing = bot.get_command(command_name)
+        if existing is not None:
+            log.warning("Command %s already exists; skipping duplicate.", command_name)
+            continue
         bot.add_command(make_interaction_command(command_name, api_action, caption_key))
+
+    log.info("Registered %s CUTIE GIF prefix commands.", len(GIF_ACTIONS))

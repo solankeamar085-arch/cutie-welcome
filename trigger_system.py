@@ -221,9 +221,7 @@ class DeleteConfirm(discord.ui.View):
 def panel_embed(rows):
     e = discord.Embed(
         title="୨୧ CUTIE • TRIGGER STUDIO ♡",
-        description="Create custom phrase replies and manage them from this panel.
-
-"
+        description="Create custom phrase replies and manage them from this panel.\\n\\n"
                     "✨ Create • 🎨 Edit response/embed • 🔁 Enable/Disable • 🗑️ Delete • 🔄 Refresh
 "
                     "⏱️ Auto-delete timer in seconds (0 = never; max 24 hours).\n"

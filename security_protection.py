@@ -172,7 +172,7 @@ class ProtectionSelect(discord.ui.Select):
     def __init__(self, parent: ProtectionFixView):
         self.parent_view = parent
         options = [discord.SelectOption(label=f.label[:100], value=f.key, description=f"{f.severity} • {f.permission}"[:100]) for f in list(parent.eligible.values())[:25]]
-        super().__init__(placeholder="Select role permission findings to fix (max 25)", min_values=0, max_values=len(options), options=options)
+        super().__init__(placeholder="Select role permission findings to fix (max 15)", min_values=0, max_values=min(15, len(options)), options=options)
 
     async def callback(self, interaction: discord.Interaction):
         self.parent_view.selected = set(self.values)

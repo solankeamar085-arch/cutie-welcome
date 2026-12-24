@@ -61,6 +61,13 @@ async def init_db():
                 guild_id INTEGER PRIMARY KEY, next_spawn_at REAL NOT NULL DEFAULT 0
             )
         """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS pokemon_battle_cooldowns (
+                guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+                last_battle_at REAL NOT NULL,
+                PRIMARY KEY (guild_id, user_id)
+            )
+        """)
         await db.commit()
 
 
@@ -182,6 +189,33 @@ async def get_collection(guild_id: int, user_id: int):
 
 def pokemon_power(pokemon: dict) -> int:
     return max(1, int(pokemon.get("level", 1)) * 12 + int(pokemon.get("pokemon_id", 1)) % 17)
+
+
+async def claim_battle_cooldown(guild_id: int, user_ids: list[int], cooldown_seconds: int = 60) -> int:
+    """Reserve a battle for both trainers; return remaining seconds or zero if allowed."""
+    now = time.time()
+    unique_ids = sorted(set(user_ids))
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        for user_id in unique_ids:
+            cur = await db.execute(
+                "SELECT last_battle_at FROM pokemon_battle_cooldowns WHERE guild_id=? AND user_id=?",
+                (guild_id, user_id),
+            )
+            row = await cur.fetchone()
+            if row:
+                remaining = cooldown_seconds - (now - row[0])
+                if remaining > 0:
+                    await db.rollback()
+                    return max(1, int(remaining + 0.999))
+        for user_id in unique_ids:
+            await db.execute("""
+                INSERT INTO pokemon_battle_cooldowns(guild_id,user_id,last_battle_at)
+                VALUES(?,?,?)
+                ON CONFLICT(guild_id,user_id) DO UPDATE SET last_battle_at=excluded.last_battle_at
+            """, (guild_id, user_id, now))
+        await db.commit()
+    return 0
 
 
 async def add_battle_xp(guild_id: int, user_id: int, pokemon_row_id: int, amount: int = 25):
@@ -440,6 +474,9 @@ class PokemonGame:
         defender = await get_collection(ctx.guild.id, opponent.id)
         if not challenger or not defender:
             return await ctx.send("Both trainers need to start with +Cstart and own at least one Pokémon.")
+        remaining = await claim_battle_cooldown(ctx.guild.id, [ctx.author.id, opponent.id], 60)
+        if remaining:
+            return await ctx.send(f"Both trainers need to wait **{remaining}s** before another battle. ⚔️")
         left = max(challenger, key=pokemon_power)
         right = max(defender, key=pokemon_power)
         left_power, right_power = pokemon_power(left), pokemon_power(right)

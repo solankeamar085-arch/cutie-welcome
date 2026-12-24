@@ -37,6 +37,29 @@ class WhitelistModalGuardTests(unittest.IsolatedAsyncioTestCase):
         interaction.response.send_message.assert_awaited_once()
         self.assertIn("opened this whitelist panel", interaction.response.send_message.await_args.args[0])
 
+    async def test_remove_modal_uses_its_category_snapshot(self):
+        from unittest.mock import patch
+        import security_whitelist_ui
+
+        panel = WhitelistPanel(guild_id=123, user_id=456)
+        panel.category = "automod"
+        modal = WhitelistTargetModal(panel, "remove")
+        panel.category = "antinuke"
+        modal.target_id = SimpleNamespace(value="12345678901234567")
+        member = SimpleNamespace(id=12345678901234567)
+        guild = SimpleNamespace(
+            id=123, owner_id=1, get_role=lambda _id: None,
+            fetch_member=AsyncMock(return_value=member),
+        )
+        interaction = SimpleNamespace(
+            guild_id=123, guild=guild, user=SimpleNamespace(id=456, roles=[]),
+            response=SimpleNamespace(send_message=AsyncMock()),
+        )
+        with patch.object(security_whitelist_ui, "staff_permission_allowed", AsyncMock(return_value=True)), \\
+             patch.object(security_whitelist_ui, "remove_whitelist_entry", AsyncMock(return_value=True)) as remove:
+            await modal.on_submit(interaction)
+        remove.assert_awaited_once_with(123, "automod", "member", 12345678901234567, 456)
+
 
 if __name__ == "__main__":
     unittest.main()

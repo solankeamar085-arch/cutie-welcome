@@ -141,10 +141,18 @@ def _report_embed(guild: discord.Guild, findings: list[Finding], dangerous_only:
             value=f"{finding.explanation}\n**Recommended:** {finding.recommendation}"[:1024],
             inline=False,
         )
+    eligible_count = sum(
+        f.target_kind == "Role"
+        and f.permission in DANGEROUS_ROLE_PERMISSIONS
+        and f.severity != "CRITICAL"
+        for f in findings
+    )
+    footer_parts = ["CUTIE Protection • Read-only permission audit"]
     if len(filtered) > 12:
-        embed.set_footer(text=f"Showing first 12 of {len(filtered)} findings. Scan report is capped to fit Discord.")
-    else:
-        embed.set_footer(text="CUTIE Protection • Read-only permission audit")
+        footer_parts.append(f"Report shows first 12 of {len(filtered)} findings")
+    if eligible_count > 25:
+        footer_parts.append(f"Fix selector lists first 25 of {eligible_count} eligible role findings")
+    embed.set_footer(text=" • ".join(footer_parts)[:2048])
     return embed
 
 

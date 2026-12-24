@@ -5,6 +5,20 @@ import security_protection as protection
 
 
 class ProtectionScannerTests(unittest.TestCase):
+    def test_remediation_preflight_requires_fresh_manage_roles_for_bot_and_actor(self):
+        bot_member = MagicMock()
+        actor = MagicMock()
+        bot_member.guild_permissions.manage_roles = True
+        actor.guild_permissions.manage_roles = True
+        self.assertTrue(protection._remediation_preflight(bot_member, actor))
+
+        bot_member.guild_permissions.manage_roles = False
+        self.assertFalse(protection._remediation_preflight(bot_member, actor))
+        bot_member.guild_permissions.manage_roles = True
+        actor.guild_permissions.manage_roles = False
+        self.assertFalse(protection._remediation_preflight(bot_member, actor))
+        self.assertFalse(protection._remediation_preflight(None, actor))
+
     def test_ignores_everyone_and_managed_roles(self):
         guild = MagicMock()
         everyone = MagicMock()

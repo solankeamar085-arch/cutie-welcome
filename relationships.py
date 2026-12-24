@@ -1,0 +1,320 @@
+"""CUTIE relationship, love calculator, and marriage features.
+
+All relationship records are guild-scoped and persisted in SQLite. This module
+keeps the playful relationship score separate from real user identity or status.
+"""
+import asyncio
+import logging
+import random
+from datetime import datetime, timezone
+
+import aiosqlite
+import discord
+from discord import app_commands
+
+from config import DB_PATH
+
+log = logging.getLogger("cutie.relationships")
+PINK = discord.Color(0xF4B8D7)
+
+
+def pair_key(first: int, second: int) -> tuple[int, int]:
+    """Return a stable, order-independent member pair."""
+    if first == second:
+        raise ValueError("A member cannot be paired with themselves.")
+    return (min(first, second), max(first, second))
+
+
+async def init_relationship_db():
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS love_pairs (
+                guild_id INTEGER NOT NULL,
+                user_one INTEGER NOT NULL,
+                user_two INTEGER NOT NULL,
+                percent INTEGER NOT NULL CHECK(percent BETWEEN 0 AND 100),
+                friendship INTEGER NOT NULL CHECK(friendship BETWEEN 0 AND 100),
+                ship_score INTEGER NOT NULL CHECK(ship_score BETWEEN 0 AND 100),
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (guild_id, user_one, user_two)
+            )
+        """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS marriages (
+                guild_id INTEGER NOT NULL,
+                user_one INTEGER NOT NULL,
+                user_two INTEGER NOT NULL,
+                married_at TEXT NOT NULL,
+                PRIMARY KEY (guild_id, user_one),
+                UNIQUE (guild_id, user_two)
+            )
+        """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS marriage_history (
+                guild_id INTEGER NOT NULL,
+                user_one INTEGER NOT NULL,
+                user_two INTEGER NOT NULL,
+                action TEXT NOT NULL,
+                action_at TEXT NOT NULL
+            )
+        """)
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS relationship_settings (
+                guild_id INTEGER PRIMARY KEY,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                banner_url TEXT,
+                love_title TEXT NOT NULL DEFAULT '୨୧ CUTIE • LOVE METER ♡',
+                love_message TEXT NOT NULL DEFAULT '{user_one} + {user_two} = {percent}% love! 💗',
+                color INTEGER NOT NULL DEFAULT 16029911,
+                cooldown_seconds INTEGER NOT NULL DEFAULT 8,
+                leaderboard_enabled INTEGER NOT NULL DEFAULT 1
+            )
+        """)
+        await db.commit()
+
+
+async def get_saved_love(guild_id: int, first: int, second: int):
+    one, two = pair_key(first, second)
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT * FROM love_pairs WHERE guild_id=? AND user_one=? AND user_two=?",
+            (guild_id, one, two),
+        )
+        return await cur.fetchone()
+
+
+async def save_love(guild_id: int, first: int, second: int, percent: int, friendship: int, ship_score: int):
+    one, two = pair_key(first, second)
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("""
+            INSERT INTO love_pairs (guild_id,user_one,user_two,percent,friendship,ship_score,created_at)
+            VALUES (?,?,?,?,?,?,?)
+            ON CONFLICT(guild_id,user_one,user_two) DO UPDATE SET
+                percent=excluded.percent, friendship=excluded.friendship,
+                ship_score=excluded.ship_score, created_at=excluded.created_at
+        """, (guild_id, one, two, percent, friendship, ship_score, datetime.now(timezone.utc).isoformat()))
+        await db.commit()
+
+
+async def get_marriage(guild_id: int, member_id: int):
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT * FROM marriages WHERE guild_id=? AND (user_one=? OR user_two=?)",
+            (guild_id, member_id, member_id),
+        )
+        return await cur.fetchone()
+
+
+async def record_marriage(guild_id: int, first: int, second: int, married_at: str):
+    one, two = pair_key(first, second)
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        cur = await db.execute(
+            "SELECT user_one,user_two FROM marriages WHERE guild_id=? AND (user_one IN (?,?) OR user_two IN (?,?))",
+            (guild_id, one, two, one, two),
+        )
+        if await cur.fetchone():
+            await db.rollback()
+            return False
+        await db.execute("INSERT INTO marriages VALUES (?,?,?,?)", (guild_id, one, two, married_at))
+        await db.execute(
+            "INSERT INTO marriage_history VALUES (?,?,?,?,?)",
+            (guild_id, one, two, "married", married_at),
+        )
+        await db.commit()
+        return True
+
+
+async def remove_marriage(guild_id: int, member_id: int):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("BEGIN IMMEDIATE")
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT * FROM marriages WHERE guild_id=? AND (user_one=? OR user_two=?)",
+            (guild_id, member_id, member_id),
+        )
+        row = await cur.fetchone()
+        if not row:
+            await db.rollback()
+            return None
+        now = datetime.now(timezone.utc).isoformat()
+        await db.execute(
+            "INSERT INTO marriage_history VALUES (?,?,?,?,?)",
+            (guild_id, row["user_one"], row["user_two"], "divorced", now),
+        )
+        await db.execute(
+            "DELETE FROM marriages WHERE guild_id=? AND user_one=? AND user_two=?",
+            (guild_id, row["user_one"], row["user_two"]),
+        )
+        await db.commit()
+        return row
+
+
+def love_embed(first: discord.Member, second: discord.Member, row) -> discord.Embed:
+    percent = int(row["percent"])
+    title = "୨୧ CUTIE • LOVE METER ♡"
+    if percent >= 90:
+        verdict = "Soulmate energy! 💞"
+    elif percent >= 70:
+        verdict = "A lovely match! 🌷"
+    elif percent >= 45:
+        verdict = "Cute chemistry is growing ✨"
+    elif percent >= 20:
+        verdict = "A sweet friendship could bloom 🌸"
+    else:
+        verdict = "A chaotic duo—and that's okay! 😅"
+    embed = discord.Embed(
+        title=title,
+        description=f"**{first.display_name}**  ♡  **{second.display_name}**\n\n"
+                    f"💗 **Love:** {percent}%\n"
+                    f"🤝 **Friendship:** {row['friendship']}%\n"
+                    f"✨ **Ship score:** {row['ship_score']}%\n\n{verdict}",
+        color=PINK,
+    )
+    embed.set_thumbnail(url=first.display_avatar.url)
+    embed.set_footer(text="୨୧ CUTIE • fun compatibility, not a real-life prediction ♡")
+    return embed
+
+
+class MarriageProposalView(discord.ui.View):
+    def __init__(self, guild_id: int, proposer: discord.Member, recipient: discord.Member):
+        super().__init__(timeout=120)
+        self.guild_id = guild_id
+        self.proposer = proposer
+        self.recipient = recipient
+        self.completed = False
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        if interaction.user.id != self.recipient.id:
+            await interaction.response.send_message("This proposal is only for the person tagged in it. 💌", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Accept ♡", style=discord.ButtonStyle.success)
+    async def accept(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if self.completed:
+            await interaction.response.send_message("This proposal has already been answered.", ephemeral=True)
+            return
+        self.completed = True
+        now = datetime.now(timezone.utc).isoformat()
+        created = await record_marriage(self.guild_id, self.proposer.id, self.recipient.id, now)
+        for item in self.children:
+            item.disabled = True
+        if created:
+            embed = discord.Embed(
+                title="୨୧ CUTIE • JUST MARRIED ♡",
+                description=f"{self.proposer.mention} and {self.recipient.mention} are now a CUTIE couple! 💍\n"
+                            f"**Anniversary date:** <t:{int(datetime.now(timezone.utc).timestamp())}:D>\n\n"
+                            "Wishing you both a lifetime of kindness and happy memories. 💗",
+                color=PINK,
+            )
+            await interaction.response.edit_message(content=None, embed=embed, view=self)
+        else:
+            await interaction.response.edit_message(
+                content="One of you is already married in this server. Proposal couldn't be accepted. 💗",
+                embed=None, view=self,
+            )
+
+    @discord.ui.button(label="Decline", style=discord.ButtonStyle.secondary)
+    async def decline(self, interaction: discord.Interaction, button: discord.ui.Button):
+        self.completed = True
+        for item in self.children:
+            item.disabled = True
+        await interaction.response.edit_message(
+            content=f"{self.recipient.mention} kindly declined the proposal. 💌",
+            embed=None, view=self,
+        )
+
+    async def on_timeout(self):
+        for item in self.children:
+            item.disabled = True
+
+
+def register_commands(bot: discord.Client):
+    group = app_commands.Group(name="love", description="Cute love, friendship, and couple features")
+
+    @group.command(name="meter", description="Calculate a fun love and friendship score for two members")
+    @app_commands.guild_only()
+    async def meter(interaction: discord.Interaction, member: discord.Member | None = None):
+        target = member or interaction.user
+        if target.id == interaction.user.id:
+            candidates = [m for m in interaction.guild.members if not m.bot and m.id != target.id]
+            if not candidates:
+                await interaction.response.send_message("I need at least one other server member for a love meter. 💗", ephemeral=True)
+                return
+            target = random.choice(candidates)
+        if target.bot or target.id == interaction.user.id:
+            await interaction.response.send_message("Choose another human server member, please. 🎀", ephemeral=True)
+            return
+        saved = await get_saved_love(interaction.guild_id, interaction.user.id, target.id)
+        if saved is None:
+            percent = random.randint(0, 100)
+            friendship = random.randint(20, 100)
+            ship_score = max(0, min(100, int(percent * 0.75 + friendship * 0.25)))
+            await save_love(interaction.guild_id, interaction.user.id, target.id, percent, friendship, ship_score)
+            saved = await get_saved_love(interaction.guild_id, interaction.user.id, target.id)
+        first, second = sorted((interaction.user, target), key=lambda member: member.id)
+        await interaction.response.send_message(embed=love_embed(first, second, saved))
+
+    @app_commands.guild_only()
+    async def marry(interaction: discord.Interaction, member: discord.Member):
+        if member.bot or member.id == interaction.user.id:
+            await interaction.response.send_message("You can propose to another human member only. 💍", ephemeral=True)
+            return
+        if await get_marriage(interaction.guild_id, interaction.user.id) or await get_marriage(interaction.guild_id, member.id):
+            await interaction.response.send_message("One of you is already married in this server. 💗", ephemeral=True)
+            return
+        embed = discord.Embed(
+            title="୨୧ CUTIE • A LITTLE PROPOSAL 💍",
+            description=f"{interaction.user.mention} has a sweet question for {member.mention}:\n\n"
+                        "**Will you marry me?** 💗\n\n"
+                        "The buttons work only for the person receiving this proposal. It expires in 2 minutes.",
+            color=PINK,
+        )
+        embed.set_footer(text="୨୧ CUTIE • love, respect, and kindness ♡")
+        await interaction.response.send_message(embed=embed, view=MarriageProposalView(interaction.guild_id, interaction.user, member))
+
+    @app_commands.guild_only()
+    async def divorce(interaction: discord.Interaction):
+        row = await get_marriage(interaction.guild_id, interaction.user.id)
+        if not row:
+            await interaction.response.send_message("You don't have a CUTIE marriage record in this server. 💌", ephemeral=True)
+            return
+        partner_id = row["user_two"] if row["user_one"] == interaction.user.id else row["user_one"]
+        partner = interaction.guild.get_member(partner_id)
+        removed = await remove_marriage(interaction.guild_id, interaction.user.id)
+        if removed:
+            partner_text = partner.mention if partner else f"<@{partner_id}>"
+            await interaction.response.send_message(
+                f"💔 {interaction.user.mention} and {partner_text}'s CUTIE marriage record has been ended. "
+                "The history was saved. Please treat each other kindly.",
+                allowed_mentions=discord.AllowedMentions(users=[interaction.user] + ([partner] if partner else []), roles=False, everyone=False),
+            )
+
+    @app_commands.guild_only()
+    async def couple(interaction: discord.Interaction, member: discord.Member | None = None):
+        target = member or interaction.user
+        row = await get_marriage(interaction.guild_id, target.id)
+        if not row:
+            await interaction.response.send_message(f"{target.mention} doesn't have a CUTIE marriage record yet. 💗", ephemeral=True)
+            return
+        partner_id = row["user_two"] if row["user_one"] == target.id else row["user_one"]
+        partner = interaction.guild.get_member(partner_id)
+        date = datetime.fromisoformat(row["married_at"])
+        embed = discord.Embed(
+            title="୨୧ CUTIE • COUPLE PROFILE ♡",
+            description=f"**{target.display_name}** ♡ **{partner.display_name if partner else 'Former member'}**\n"
+                        f"💍 Married since <t:{int(date.timestamp())}:D>\n"
+                        f"⏳ Together for <t:{int(date.timestamp())}:R>",
+            color=PINK,
+        )
+        embed.set_thumbnail(url=target.display_avatar.url)
+        embed.set_footer(text="୨୧ CUTIE • sweet memories ♡")
+        await interaction.response.send_message(embed=embed)
+
+    bot.tree.add_command(group)
+    bot.tree.add_command(app_commands.Command(name="marry", description="Send a cute marriage proposal", callback=marry))
+    bot.tree.add_command(app_commands.Command(name="divorce", description="End your CUTIE marriage record", callback=divorce))
+    bot.tree.add_command(app_commands.Command(name="couple", description="Show a member's CUTIE couple profile", callback=couple))

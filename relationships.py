@@ -295,7 +295,8 @@ class RelationshipSetupPanel(discord.ui.View):
         await interaction.response.send_message("Proposal defaults restored! 💗", ephemeral=True)
 
 
-\ndef register_commands(bot: discord.Client):
+
+def register_commands(bot: discord.Client):
     @app_commands.guild_only()
     async def meter(interaction: discord.Interaction, member: discord.Member | None = None):
         target = member or interaction.user
@@ -372,7 +373,41 @@ class RelationshipSetupPanel(discord.ui.View):
         embed.set_footer(text="୨୧ CUTIE • sweet memories ♡")
         await interaction.response.send_message(embed=embed)
 
-    bot.tree.add_command(app_commands.Command(name="love", description="Calculate a fun love and friendship score with a member", callback=meter))
-    bot.tree.add_command(app_commands.Command(name="c.marry", description="Send a cute marriage proposal", callback=marry))
+    love_group = app_commands.Group(name="love", description="CUTIE Love Meter and relationship setup")
+
+    @love_group.command(name="meter", description="Calculate a fun love and friendship score with a member")
+    @app_commands.guild_only()
+    async def love_meter(interaction: discord.Interaction, member: discord.Member | None = None):
+        await meter(interaction, member)
+
+    @love_group.command(name="setup", description="Open the Love & Marriage customization panel")
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(manage_guild=True)
+    async def love_setup(interaction: discord.Interaction):
+        settings = await get_relationship_settings(interaction.guild_id)
+        embed = discord.Embed(title="୨୧ CUTIE • LOVE & MARRIAGE SETUP ♡", description="Customize proposal title, message, banner, and feature status here. Settings save automatically per server. 💗\\n\\nPlaceholders: {proposer} and {recipient}", color=discord.Color(settings["color"]))
+        if settings["proposal_banner_url"]:
+            embed.set_image(url=settings["proposal_banner_url"])
+        await interaction.response.send_message(embed=embed, view=RelationshipSetupPanel(interaction.guild_id), ephemeral=True)
+
+    bot.tree.add_command(love_group)
+    @bot.command(name="marry", help="Send a cute marriage proposal: c.marry @member")
+    async def prefix_marry(ctx: commands.Context, member: discord.Member):
+        if ctx.guild is None:
+            return await ctx.reply("This command only works inside a server. 💗")
+        if member.bot or member.id == ctx.author.id:
+            return await ctx.reply("You can propose to another human member only. 💍")
+        if await get_marriage(ctx.guild.id, ctx.author.id) or await get_marriage(ctx.guild.id, member.id):
+            return await ctx.reply("One of you is already married in this server. 💗")
+        settings = await get_relationship_settings(ctx.guild.id)
+        if not settings["enabled"]:
+            return await ctx.reply("Love & Marriage is disabled in this server. 💗")
+        message = (settings["proposal_message"] or "💌 {proposer} has a special question for you…\\n\\nWill you marry me? ❤️")
+        message = message.replace("{proposer}", ctx.author.mention).replace("{recipient}", member.mention)
+        embed = discord.Embed(title=(settings["proposal_title"] or "୨୧ CUTIE • A LITTLE PROPOSAL 💍")[:256], description=f"{message[:4000]}\\n\\nOnly {member.mention} can answer. 🌷", color=discord.Color(settings["color"]))
+        if settings["proposal_banner_url"]:
+            embed.set_image(url=settings["proposal_banner_url"])
+        embed.set_footer(text="୨୧ CUTIE • love, respect, and kindness ♡")
+        await ctx.send(content=f"💗 {member.mention} — you have a special CUTIE request!", embed=embed, view=MarriageProposalView(ctx.guild.id, ctx.author, member), allowed_mentions=discord.AllowedMentions(users=[member], roles=False, everyone=False))
     bot.tree.add_command(app_commands.Command(name="divorce", description="End your CUTIE marriage record", callback=divorce))
     bot.tree.add_command(app_commands.Command(name="couple", description="Show a member's CUTIE couple profile", callback=couple))

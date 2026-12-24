@@ -198,6 +198,11 @@ class SecurityLogsPanel(discord.ui.View):
             result += "\n⚠️ Failed: " + ", ".join(errors)
         result += "\n🔒 Private by default: server owner + CUTIE. Give trusted staff read-only access manually if desired."
         await interaction.followup.send(result, ephemeral=True)
+        if len(channel_ids) == len(CHANNELS):
+            await send_log(
+                guild, "cutie", "🛡️ Security Logs Created / Repaired",
+                f"Server owner: {interaction.user.mention} ({interaction.user.id})\\nCategory: {category.mention}\\nCreated: {len(created)}\\nRepaired / reused: {len(reused)}\\nSaved log channels: {len(channel_ids)}/6",
+            )
 
     @discord.ui.button(label="Refresh Panel", emoji="🔄", style=discord.ButtonStyle.secondary)
     async def refresh_panel(self, interaction, button):

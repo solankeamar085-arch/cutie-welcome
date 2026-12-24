@@ -16,7 +16,7 @@ ROLE_DEFINITIONS = [
     ("🧑‍💼 Staff", discord.Permissions(manage_messages=True, view_audit_log=True)),
     ("🎧 Support Team", discord.Permissions(manage_messages=True)),
     ("🆘 Helper", discord.Permissions(moderate_members=True)),
-    ("🔇 Muted", discord.Permissions(send_messages=False, speak=False, add_reactions=False)),
+    ("🔇 Mute Role", discord.Permissions()),
     ("🤖 Bot Role", discord.Permissions(view_channels=True, send_messages=True, embed_links=True, attach_files=True, read_message_history=True)),
 ]
 ROLE_NAMES = {name for name, _ in ROLE_DEFINITIONS}
@@ -101,6 +101,17 @@ class ImportantRolesView(discord.ui.View):
                     hoist=name in {"👑 Owner", "🏛️ Founder", "🤝 Co-Founder", "🛡️ Admin", "🔨 Head Moderator"},
                     reason=f"CUTIE Important Roles panel used by {interaction.user}")
                 created.append(name)
+                if name == "🔇 Mute Role":
+                    mute_role = discord.utils.get(guild.roles, name=name)
+                    if mute_role:
+                        deny = discord.PermissionOverwrite(send_messages=False, add_reactions=False, speak=False, connect=False)
+                        for channel in guild.channels:
+                            try:
+                                await channel.set_permissions(mute_role, overwrite=deny, reason="CUTIE Mute Role channel restrictions")
+                            except discord.Forbidden:
+                                failed.append(f"Mute overwrite in #{channel.name} (permission)")
+                            except discord.HTTPException:
+                                failed.append(f"Mute overwrite in #{channel.name} (Discord API error)")
             except discord.Forbidden:
                 failed.append(f"{name} (permission / role hierarchy)")
             except discord.HTTPException:
@@ -117,8 +128,8 @@ class ImportantRolesView(discord.ui.View):
             return await interaction.response.send_message("First select a member and a role from the menus above. 💗", ephemeral=True)
         if role.name not in ROLE_NAMES:
             return await interaction.response.send_message("Only roles from the CUTIE preset list can be assigned here.", ephemeral=True)
-        if role.name == "👑 Owner" and interaction.user.id != interaction.guild.owner_id:
-            return await interaction.response.send_message("Only this Discord server's owner can assign the Owner role. 🔐", ephemeral=True)
+        if role.name in {"👑 Owner", "🏛️ Founder", "🤝 Co-Founder", "🛡️ Admin", "⚙️ Administrator"} and interaction.user.id != interaction.guild.owner_id:
+            return await interaction.response.send_message("Only this Discord server's owner can assign Owner / Founder / Admin-tier roles. 🔐", ephemeral=True)
         if role >= interaction.guild.me.top_role:
             return await interaction.response.send_message("Move CUTIE's bot role above this role in Server Settings → Roles, then retry.", ephemeral=True)
         if member.top_role >= interaction.guild.me.top_role:

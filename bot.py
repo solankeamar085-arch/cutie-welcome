@@ -18,6 +18,7 @@ import channel_guard
 import embed_message
 import security_scan
 import cute_interactions
+import relationships
 
 from welcome import build_welcome, format_message
 
@@ -35,6 +36,7 @@ intents.message_content = True  # Enable Message Content Intent in the Developer
 class CutieBot(commands.Bot):
     async def setup_hook(self):
         await init_db()
+        await relationships.init_relationship_db()
         await role_react.setup(self)
         await ticket_apply.setup(self)
         await leveling.setup(self)
@@ -42,6 +44,7 @@ class CutieBot(commands.Bot):
         await channel_guard.setup(self)
         await embed_message.setup(self)
         cute_interactions.register_commands(self)
+        relationships.register_commands(self)
         self.weekly_leaderboard_task = asyncio.create_task(leveling.weekly_leaderboard_scheduler(self))
         self.add_view(overview.OverviewView())
         embed_message.register_command(self)
@@ -210,7 +213,7 @@ async def cute_help(interaction: discord.Interaction):
         path = command.qualified_name
         if path.startswith(("security", "moderate", "case-", "channelguard")):
             category = "🛡️  SECURITY & MODERATION"
-        elif path.startswith(("levelranked", "ticket", "apply", "report", "role")):
+        elif path.startswith(("levelranked", "ticket", "apply", "report", "role", "love", "marry", "divorce", "couple")):
             category = "🎀  COMMUNITY & LEVELING"
         elif path.startswith(("setup", "welcome", "goodbye", "hex", "embedmessage", "thumbnail")):
             category = "🌸  WELCOME & SERVER SETUP"

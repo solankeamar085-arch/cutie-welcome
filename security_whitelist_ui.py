@@ -1,4 +1,4 @@
-""""Discord UI for managing CUTIE's category-scoped security whitelist.""""
+"""Discord UI for managing CUTIE's category-scoped security whitelist."""
 from __future__ import annotations
 
 import logging

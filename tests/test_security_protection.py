@@ -123,6 +123,26 @@ class ProtectionScannerTests(unittest.TestCase):
         self.assertIn("first 12 of 30 findings", embed.footer.text)
         self.assertIn("first 25 of 30 eligible role findings", embed.footer.text)
 
+    def test_scanner_accepts_fresh_snapshot_inputs_instead_of_guild_cache(self):
+        guild = MagicMock()
+        guild.roles = []
+        guild.channels = []
+        guild.me = None
+        fresh_role = MagicMock()
+        fresh_role.id = 321
+        fresh_role.name = "Fresh Moderator"
+        fresh_role.mention = "<@&321>"
+        fresh_role.is_default.return_value = False
+        fresh_role.managed = False
+        fresh_role.permissions.manage_guild = True
+        for key in protection.DANGEROUS_ROLE_PERMISSIONS:
+            if key != "manage_guild":
+                setattr(fresh_role.permissions, key, False)
+        findings = protection.scan_guild(guild, roles=[fresh_role], channels=[], bot_member=None)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].target_id, 321)
+        self.assertEqual(findings[0].permission, "manage_guild")
+
 
 if __name__ == "__main__":
     unittest.main()

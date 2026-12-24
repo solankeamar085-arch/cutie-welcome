@@ -244,10 +244,15 @@ class ProtectionApplyView(discord.ui.View):
         super().__init__(timeout=60)
         self.parent_view = parent
         self.selected_snapshot = frozenset(parent.previewed_selection)
+        self.applied = False
 
     @discord.ui.button(label="Apply Selected Changes", style=discord.ButtonStyle.danger)
     async def apply(self, interaction: discord.Interaction, button: discord.ui.Button):
         parent = self.parent_view
+        if self.applied:
+            await interaction.response.send_message("This confirmation has already been used. Run a fresh scan before applying more changes.", ephemeral=True)
+            return
+        self.applied = True
         if interaction.user.id != parent.actor_id or not interaction.user.guild_permissions.manage_guild:
             await interaction.response.send_message("Permission denied.", ephemeral=True)
             return
@@ -264,29 +269,36 @@ class ProtectionApplyView(discord.ui.View):
                 ephemeral=True,
             )
             return
+        # Group selected flags by role so each role is edited only once. Discord
+        # role.edit sends the entire permission bitset; repeated edits from a
+        # stale snapshot could accidentally restore a flag removed in a prior edit.
+        grouped: dict[int, set[str]] = {}
         for key in self.selected_snapshot:
             finding = parent.eligible.get(key)
             if finding is None:
                 skipped += 1
                 continue
-            role = fresh_roles.get(finding.target_id)
+            grouped.setdefault(finding.target_id, set()).add(finding.permission)
+        for role_id, selected_permissions in grouped.items():
+            role = fresh_roles.get(role_id)
             if role is None or role.is_default() or role.managed:
-                skipped += 1
+                skipped += len(selected_permissions)
                 continue
             if parent.guild.me is None or role >= parent.guild.me.top_role:
-                skipped += 1
+                skipped += len(selected_permissions)
                 continue
             try:
-                # Re-check the exact flag against the freshly fetched role.
                 permissions = role.permissions
-                if not getattr(permissions, finding.permission, False):
-                    skipped += 1
+                removable = [perm for perm in selected_permissions if getattr(permissions, perm, False)]
+                skipped += len(selected_permissions) - len(removable)
+                if not removable:
                     continue
-                setattr(permissions, finding.permission, False)
+                for perm in removable:
+                    setattr(permissions, perm, False)
                 await role.edit(permissions=permissions, reason=f"CUTIE Protection confirmed fix by {interaction.user} ({interaction.user.id})")
-                changed += 1
+                changed += len(removable)
             except (discord.Forbidden, discord.HTTPException) as exc:
-                errors.append(f"{role.name if role else finding.target_name}: {type(exc).__name__}")
+                errors.append(f"{role.name}: {type(exc).__name__}")
         fresh = scan_guild(parent.guild)
         await interaction.followup.send(
             f"**Protection fix complete**\nChanged: {changed} • Skipped: {skipped} • Failed: {len(errors)}\n"

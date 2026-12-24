@@ -243,3 +243,15 @@ class EveryoneHereRuleTests(unittest.TestCase):
         message = SimpleNamespace(mention_everyone=False)
         cfg = {"max_mentions": 5}
         self.assertFalse(detect_rule("everyone_here", message, "hello everyone", cfg, 1, (1, 2)))
+
+
+class EveryoneHereDefaultActionTests(unittest.TestCase):
+    def test_broadcast_mention_default_alerts_deletes_and_timeouts(self):
+        from security_automod import get_automod_config
+        config = validate_config("everyone_here", {})
+        self.assertEqual(config["punishments"], ["alert", "delete_message", "timeout"])
+        self.assertEqual(config["timeout_seconds"], 300)
+
+    def test_other_automod_rules_keep_existing_default_actions(self):
+        config = validate_config("spam", {})
+        self.assertEqual(config["punishments"], ["alert", "delete_message"])

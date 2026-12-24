@@ -32,7 +32,7 @@ PUNISHMENTS = frozenset({
     "strip_roles", "quarantine",
 })
 WHITELIST_CATEGORIES = frozenset({
-    "antinuke", "automod", "moderation", "antiraid", "antispam",
+    "antinuke", "automod", "moderation", "antiraid", "antispam", "everyone_here",
     "link_filter",
 })
 DEFAULTS = {

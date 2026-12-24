@@ -10,7 +10,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 
-from config import DB_PATH, DATA_DIR
+from config import DB_PATH, DATA_DIR\nfrom success_messages import animate_interaction_success
 
 log = logging.getLogger("cutie.anime_cards")
 PINK = discord.Color(0xF4B8D7)
@@ -286,7 +286,7 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
         if art_url:
             success_embed.set_image(url=art_url)
         success_embed.set_footer(text="CUTIE Anime Cards • Collection updated ♡")
-        await interaction.response.send_message(embed=success_embed, ephemeral=True)
+        await animate_interaction_success(\n            interaction, f\"{self.expected_name} Collected! 🎴\",\n            f\"**{self.expected_name}** — *{self.anime_title}*\\n\\nAdded to your collection successfully! 💗\",\n            PINK, \"🎴  ✧  🌸  ✧  💗\", image_url=art_url,\n        )
         await post_leaderboard(interaction.client, self.guild_id)
 
 

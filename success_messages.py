@@ -54,14 +54,14 @@ async def animate_interaction_success(
     await asyncio.sleep(0.25)
     await edit(embed=loading_embed("✨ Almost ready…", color, "🌸  →  💫  →  🎀"))
     await asyncio.sleep(0.25)
-    await edit(embed=success_embed(title, description, color, theme))
+    final = success_embed(title, description, color, theme)\n    if image_url:\n        final.set_image(url=image_url)\n    await edit(embed=final)
 
 
-async def animate_prefix_success(ctx, title, description, color=DEFAULT_COLOR, theme=DEFAULT_THEME):
+async def animate_prefix_success(ctx, title, description, color=DEFAULT_COLOR, theme=DEFAULT_THEME, final_embed=None):
     """Send a prefix-command confirmation and animate it by editing the same message."""
     message = await ctx.send(embed=loading_embed("Finishing your action…", color, theme))
     await asyncio.sleep(0.25)
     await message.edit(embed=loading_embed("✨ Almost ready…", color, "🌸  →  💫  →  🎀"))
     await asyncio.sleep(0.25)
-    await message.edit(embed=success_embed(title, description, color, theme))
+    await message.edit(embed=final_embed or success_embed(title, description, color, theme))
     return message

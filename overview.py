@@ -5,7 +5,7 @@ from discord import app_commands
 from config import DB_PATH
 from database import get_settings
 from security_automod import RULES, get_all_automod_configs
-from security_antinuke import RULES as ANTINUKE_RULES, get_all_rule_configs
+from security_antinuke import RULES as ANTINUKE_RULES, get_rule_config
 import leveling
 
 ACCENT = 0xECA9D2
@@ -64,7 +64,7 @@ async def _security_snapshot(guild_id):
     """Return saved protection toggles and category whitelist counts; failures are marked unknown."""
     try:
         automod = await get_all_automod_configs(guild_id)
-        antinuke = await get_all_rule_configs(guild_id)
+        antinuke = {key: await get_rule_config(guild_id, key) for key in ANTINUKE_RULES}
         with _db() as con:
             whitelist_count = _count(con, "cutie_security_whitelist", guild_id)
             staff_count = _count(con, "cutie_security_staff_access", guild_id)

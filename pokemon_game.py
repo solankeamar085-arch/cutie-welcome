@@ -18,7 +18,7 @@ DB_PATH = DATA_DIR / "cutie.sqlite3"
 POKE_API = "https://pokeapi.co/api/v2/pokemon/{pokemon_id}"
 ANIMATED_SPRITE = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/{pokemon_id}.gif"
 STATIC_SPRITE = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/{pokemon_id}.png"
-DEFAULT_SPAWN_INTERVAL = 30 * 60
+DEFAULT_SPAWN_INTERVAL = 2 * 60 * 60
 DEFAULT_DESPAWN_SECONDS = 2 * 60 * 60
 STARTER_CHOICES = {"bulbasaur": 1, "charmander": 4, "squirtle": 7}
 
@@ -30,13 +30,14 @@ async def init_db():
             CREATE TABLE IF NOT EXISTS pokemon_guild_config (
                 guild_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0,
                 spawn_channel_id INTEGER, level_channel_id INTEGER,
-                spawn_interval INTEGER NOT NULL DEFAULT 1800,
+                spawn_interval INTEGER NOT NULL DEFAULT 7200,
                 despawn_seconds INTEGER NOT NULL DEFAULT 7200
             )
         """)
         # Upgrade the previous 15-minute default to the requested 2-hour wild timer.
         # Existing rows at 900 seconds were created by the old default.
         await db.execute("UPDATE pokemon_guild_config SET despawn_seconds=7200 WHERE despawn_seconds=900")
+        await db.execute("UPDATE pokemon_guild_config SET spawn_interval=7200 WHERE spawn_interval=1800")
         await db.execute("""
             CREATE TABLE IF NOT EXISTS pokemon_members (
                 guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
@@ -351,7 +352,7 @@ class StarterView(discord.ui.View):
 
 
 class SpawnTimerModal(discord.ui.Modal, title="⏱️ Pokémon spawn timer"):
-    minutes = discord.ui.TextInput(label="Minutes between spawns (5–240)", default="30", min_length=1, max_length=3)
+    minutes = discord.ui.TextInput(label="Minutes between spawns (5–240)", default="120", min_length=1, max_length=3)
 
     def __init__(self, guild_id: int):
         super().__init__()
@@ -391,7 +392,7 @@ class PokemonPanel(discord.ui.View):
         await save_config(self.guild_id, level_channel_id=channel.id)
         await interaction.response.send_message(f"Level-up notices will go to {channel.mention}. ✨", ephemeral=True)
 
-    @discord.ui.button(label="Spawn Timer: 30 min", emoji="⏱️", style=discord.ButtonStyle.secondary, row=2)
+    @discord.ui.button(label="Spawn Timer: 120 min", emoji="⏱️", style=discord.ButtonStyle.secondary, row=2)
     async def timer(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_modal(SpawnTimerModal(self.guild_id))
 

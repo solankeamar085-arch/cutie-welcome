@@ -192,7 +192,7 @@ class MarriageProposalView(discord.ui.View):
             return False
         return True
 
-    @discord.ui.button(label="Accept ♡", style=discord.ButtonStyle.success)
+    @discord.ui.button(label="Accept ❤️", style=discord.ButtonStyle.success)
     async def accept(self, interaction: discord.Interaction, button: discord.ui.Button):
         if self.completed:
             await interaction.response.send_message("This proposal has already been answered.", ephemeral=True)
@@ -204,28 +204,25 @@ class MarriageProposalView(discord.ui.View):
             item.disabled = True
         if created:
             embed = discord.Embed(
-                title="୨୧ CUTIE • JUST MARRIED ♡",
-                description=f"{self.proposer.mention} and {self.recipient.mention} are now a CUTIE couple! 💍\n"
-                            f"**Anniversary date:** <t:{int(datetime.now(timezone.utc).timestamp())}:D>\n\n"
-                            "Wishing you both a lifetime of kindness and happy memories. 💗",
+                title="💍 ୨୧ CUTIE • IT’S OFFICIAL! ♡",
+                description=f"🌸 **A brand-new couple alert!** 🌸\n\n💌 {self.proposer.mention} asked a very special question…\n❤️ {self.recipient.mention} said **YES!**\n\n🎉 Everyone send them some love, hearts & cute wishes! 😭💗\n\n🎀 **Their special date:** <t:{int(datetime.now(timezone.utc).timestamp())}:D>\n✨ May their CUTIE story be full of kindness, laughter and sweet memories!",
                 color=PINK,
             )
-            await interaction.response.edit_message(content=None, embed=embed, view=self)
+            await interaction.response.edit_message(content="🎉 **THEY SAID YES!** 🎉", embed=embed, view=self)
         else:
             await interaction.response.edit_message(
                 content="One of you is already married in this server. Proposal couldn't be accepted. 💗",
                 embed=None, view=self,
             )
 
-    @discord.ui.button(label="Decline", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Deny 💌", style=discord.ButtonStyle.secondary)
     async def decline(self, interaction: discord.Interaction, button: discord.ui.Button):
         self.completed = True
         for item in self.children:
             item.disabled = True
-        await interaction.response.edit_message(
-            content=f"{self.recipient.mention} kindly declined the proposal. 💌",
-            embed=None, view=self,
-        )
+        embed = discord.Embed(title="୨୧ CUTIE • A KIND LITTLE ANSWER 💌", description=f"{self.recipient.mention} has gently declined {self.proposer.mention}’s proposal.\n\nNo hard feelings—everyone deserves to choose what feels right. 🌷\nPlease keep it kind, respect their answer, and send both members good vibes. ♡", color=PINK)
+        embed.set_footer(text="୨୧ CUTIE • respect is always cute ♡")
+        await interaction.response.edit_message(content="💌 **Proposal answered**", embed=embed, view=self)
 
     async def on_timeout(self):
         for item in self.children:
@@ -233,7 +230,6 @@ class MarriageProposalView(discord.ui.View):
 
 
 def register_commands(bot: discord.Client):
-    @app_commands.guild_only()
     @app_commands.guild_only()
     async def meter(interaction: discord.Interaction, member: discord.Member | None = None):
         target = member or interaction.user
@@ -266,13 +262,11 @@ def register_commands(bot: discord.Client):
             return
         embed = discord.Embed(
             title="୨୧ CUTIE • A LITTLE PROPOSAL 💍",
-            description=f"{interaction.user.mention} has a sweet question for {member.mention}:\n\n"
-                        "**Will you marry me?** 💗\n\n"
-                        "The buttons work only for the person receiving this proposal. It expires in 2 minutes.",
+            description=f"💌 **Someone has a special question!**\n\n{interaction.user.mention} is asking {member.mention}:\n**Will you marry me?** ❤️😅\n\nOnly the person receiving this request can answer.\nChoose **Accept ❤️** or **Deny 💌** below. This request expires in 2 minutes. 🌷",
             color=PINK,
         )
         embed.set_footer(text="୨୧ CUTIE • love, respect, and kindness ♡")
-        await interaction.response.send_message(embed=embed, view=MarriageProposalView(interaction.guild_id, interaction.user, member))
+        await interaction.response.send_message(content=f"💗 {member.mention} — you have a special CUTIE request!", embed=embed, view=MarriageProposalView(interaction.guild_id, interaction.user, member), allowed_mentions=discord.AllowedMentions(users=[member], roles=False, everyone=False))
 
     @app_commands.guild_only()
     async def divorce(interaction: discord.Interaction):
@@ -313,6 +307,6 @@ def register_commands(bot: discord.Client):
         await interaction.response.send_message(embed=embed)
 
     bot.tree.add_command(app_commands.Command(name="love", description="Calculate a fun love and friendship score with a member", callback=meter))
-    bot.tree.add_command(app_commands.Command(name="marry", description="Send a cute marriage proposal", callback=marry))
+    bot.tree.add_command(app_commands.Command(name="c.marry", description="Send a cute marriage proposal", callback=marry))
     bot.tree.add_command(app_commands.Command(name="divorce", description="End your CUTIE marriage record", callback=divorce))
     bot.tree.add_command(app_commands.Command(name="couple", description="Show a member's CUTIE couple profile", callback=couple))

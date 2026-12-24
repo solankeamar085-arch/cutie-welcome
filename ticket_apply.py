@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import discord
+from success_messages import animate_interaction_success
 from discord import app_commands
 from discord.ext import commands
 
@@ -303,7 +304,7 @@ class Studio(discord.ui.View):
         await i.response.edit_message(embed=home(config(self.gid)), view=HomePanel(self.gid))
     @discord.ui.button(label="Refresh", emoji="🔄", style=discord.ButtonStyle.secondary, row=4)
     async def refresh_btn(self, i, b):
-        await i.response.send_message("Settings are saved automatically. Reopen this studio to refresh 💗", ephemeral=True)
+        await animate_interaction_success(i, "Studio Settings Saved!", "Settings are saved automatically. Reopen this studio to refresh 💗", 0xECA9D2, "⚙️  ✧  🎫  ✧  💗")
 
 
 class ApplyPanelTextModal(discord.ui.Modal, title="📝 Edit Apply Panel Text"):
@@ -318,7 +319,7 @@ class ApplyPanelTextModal(discord.ui.Modal, title="📝 Edit Apply Panel Text"):
         if not title or not description:
             return await i.response.send_message("Title and description can't be blank. Please edit and try again 💗",ephemeral=True)
         save(self.gid,apply_title=title,apply_description=description)
-        await i.response.send_message("Apply panel title and description saved. Press Publish Apply Panel to apply changes 💗",ephemeral=True)
+        await animate_interaction_success(i, "Apply Panel Content Saved!", "Title and description saved. Press Publish Apply Panel to apply changes 💗", 0xECA9D2, "📝  ✧  📋  ✧  💗")
 
 
 class TicketPanelTextModal(discord.ui.Modal, title="🎫 Edit Ticket Panel Text"):
@@ -335,7 +336,7 @@ class TicketPanelTextModal(discord.ui.Modal, title="🎫 Edit Ticket Panel Text"
         if not title or not description or not footer:
             return await i.response.send_message("Title, description and footer can't be blank. Please edit and try again 💗",ephemeral=True)
         save(self.gid,ticket_title=title,ticket_description=description,ticket_footer=footer)
-        await i.response.send_message("Ticket panel title, description and footer saved. Press Publish Ticket Panel to apply changes 💗",ephemeral=True)
+        await animate_interaction_success(i, "Ticket Panel Content Saved!", "Title, description and footer saved. Press Publish Ticket Panel to apply changes 💗", 0xECA9D2, "🎫  ✧  📝  ✧  💗")
 
 
 class TicketStudio(Studio):
@@ -381,7 +382,7 @@ class TicketStudio(Studio):
             await ch.send(embed=panel_embed, file=panel_file, view=TicketOpenView())
         except discord.HTTPException:
             log.exception("Ticket panel publish failed"); return await i.response.send_message("Publish failed. Check bot channel permissions and host logs 💗",ephemeral=True)
-        await i.response.send_message(f"Ticket panel published in {ch.mention} 🎫",ephemeral=True)
+        await animate_interaction_success(i, "Ticket Panel Published!", f"Ticket panel published in {ch.mention} 🎫", 0xECA9D2, "🎫  ✧  📣  ✧  💗")
 
 
 class ApplyStudio(Studio):
@@ -426,7 +427,7 @@ class ApplyStudio(Studio):
             await ch.send(embed=panel_embed, file=panel_file, view=ApplyOpenView())
         except discord.HTTPException:
             log.exception("Apply panel publish failed"); return await i.response.send_message("Publish failed. Check bot permissions and host logs 💗",ephemeral=True)
-        await i.response.send_message(f"Apply panel published in {ch.mention} 📝",ephemeral=True)
+        await animate_interaction_success(i, "Apply Panel Published!", f"Apply panel published in {ch.mention} 📝", 0xECA9D2, "📝  ✧  📣  ✧  💗")
 
 
 class RoleStudio(Studio):
@@ -437,7 +438,7 @@ class RoleStudio(Studio):
     @discord.ui.button(label="Clear Staff Role", emoji="🗑️", style=discord.ButtonStyle.danger, row=3)
     async def clear_role(self,i,b):
         save(self.gid,**{self.role_key:None})
-        await i.response.send_message("This staff role has been cleared 💗",ephemeral=True)
+        await animate_interaction_success(i, "Staff Role Cleared!", "This staff role has been cleared 💗", 0xECA9D2, "🧹  ✧  🛡️  ✧  💗")
 
 
 class TicketRoles(RoleStudio):
@@ -458,13 +459,13 @@ class PermissionStudio(Studio):
         super().__init__(gid); self.add_item(RoleSaveSelect("ticket_manager_role","🛡️ Ticket Manager role")); self.add_item(RoleSaveSelect("apply_manager_role","🛡️ Apply Manager role",row=1)); self.add_item(RoleSaveSelect("report_manager_role","🚨 Report Manager role",row=2))
     @discord.ui.button(label="Clear Ticket Manager", emoji="🗑️", style=discord.ButtonStyle.danger, row=3)
     async def clear_ticket_manager(self,i,b):
-        save(self.gid,ticket_manager_role=None); await i.response.send_message("Ticket Manager role cleared 💗",ephemeral=True)
+        save(self.gid,ticket_manager_role=None); await animate_interaction_success(i, "Ticket Manager Role Cleared!", "Ticket Manager role cleared 💗", 0xECA9D2, "🧹  ✧  🎫  ✧  💗")
     @discord.ui.button(label="Clear Apply Manager", emoji="🗑️", style=discord.ButtonStyle.danger, row=3)
     async def clear_apply_manager(self,i,b):
-        save(self.gid,apply_manager_role=None); await i.response.send_message("Apply Manager role cleared 💗",ephemeral=True)
+        save(self.gid,apply_manager_role=None); await animate_interaction_success(i, "Apply Manager Role Cleared!", "Apply Manager role cleared 💗", 0xECA9D2, "🧹  ✧  📝  ✧  💗")
     @discord.ui.button(label="Clear Report Manager", emoji="🗑️", style=discord.ButtonStyle.danger, row=3)
     async def clear_report_manager(self,i,b):
-        save(self.gid,report_manager_role=None); await i.response.send_message("Report Manager role cleared 💗",ephemeral=True)
+        save(self.gid,report_manager_role=None); await animate_interaction_success(i, "Report Manager Role Cleared!", "Report Manager role cleared 💗", 0xECA9D2, "🧹  ✧  📄  ✧  💗")
 
 
 class BannerStudio(Studio):
@@ -478,7 +479,7 @@ class BannerStudio(Studio):
                 log.exception("Could not remove ticket banner file")
                 return await i.response.send_message("Couldn't remove the saved banner file. Check host storage/logs 💗",ephemeral=True)
         save(self.gid,ticket_thumbnail=None)
-        await i.response.send_message("Ticket banner removed. Environment banner URL, if configured, still overrides uploads 💗",ephemeral=True)
+        await animate_interaction_success(i, "Ticket Banner Removed!", "Ticket banner removed. Environment banner URL, if configured, still overrides uploads 💗", 0xECA9D2, "🧹  ✧  🎫  ✧  💗")
     @discord.ui.button(label="Remove Apply Banner", emoji="🗑️", style=discord.ButtonStyle.danger, row=0)
     async def remove_apply(self,i,b):
         cfg=config(self.gid); path=cfg.get("apply_thumbnail")
@@ -489,7 +490,7 @@ class BannerStudio(Studio):
                 log.exception("Could not remove apply banner file")
                 return await i.response.send_message("Couldn't remove the saved banner file. Check host storage/logs 💗",ephemeral=True)
         save(self.gid,apply_thumbnail=None)
-        await i.response.send_message("Apply banner removed. Environment banner URL, if configured, still overrides uploads 💗",ephemeral=True)
+        await animate_interaction_success(i, "Apply Banner Removed!", "Apply banner removed. Environment banner URL, if configured, still overrides uploads 💗", 0xECA9D2, "🧹  ✧  📝  ✧  💗")
 
 
 class RoleSaveSelect(discord.ui.RoleSelect):
@@ -506,7 +507,7 @@ class RoleSaveSelect(discord.ui.RoleSelect):
             log.error("Role selection persistence mismatch: guild_id=%s setting=%s selected_role=%s saved=%s",
                       self.view.gid,self.key,role.id,saved)
             return await i.response.send_message("Role selection couldn't be verified in this server's settings. Please retry; if it happens again, check the bot's database path and logs 💗",ephemeral=True)
-        await i.response.send_message(f"Saved role: {role.mention} for this server 💗",ephemeral=True)
+        await animate_interaction_success(i, "Role Saved!", f"Saved role: {role.mention} for this server 💗", 0xECA9D2, "🛡️  ✧  🎫  ✧  💗")
 
 
 class ChannelSaveSelect(discord.ui.ChannelSelect):

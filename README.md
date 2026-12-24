@@ -81,7 +81,7 @@ Use a direct publicly reachable HTTP(S) image URL, not a webpage link. Leave a v
 2. Add a Bot user and keep its token private. Never add a real token to GitHub, chat or screenshots.
 3. Enable Server Members Intent for join/leave events.
 4. Invite CUTIE with OAuth2 scopes `bot` and `applications.commands`.
-5. Grant View Channels, Send Messages, Embed Links, Attach Files, Read Message History and Manage Channels where ticket features will be used. Grant Manage Roles only if CUTIE is expected to assign roles through its other role tools.
+5. Grant View Channels, Send Messages, Embed Links, Attach Files, Read Message History and Manage Channels where features require them. Grant View Audit Log so CUTIE can identify moderators/reasons for kick, ban and role-change events. Grant Manage Roles only if CUTIE is expected to assign roles through its other role tools.
 6. Set the bot role above any roles CUTIE needs to manage.
 7. Install dependencies from `requirements.txt`, set `DISCORD_TOKEN` privately, and use `bot.py` as the startup file.
 8. Run `/setup`, `/role-setup`, or `/ticket setup` in Discord to configure the desired feature.

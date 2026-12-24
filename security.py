@@ -427,6 +427,38 @@ class ModerationCaseHistoryView(discord.ui.View):
         await interaction.response.edit_message(embed=moderation_cases_embed(cases, 0), view=self)
 
 
+async def build_security_live_overview(guild: discord.Guild) -> discord.Embed:
+    """Build a live, read-only summary from persisted security settings."""
+    settings = await get_security_settings(guild.id)
+    from security_automod import RULES as AUTOMOD_RULES, get_all_automod_configs
+    from security_antinuke import RULES as ANTINUKE_RULES, get_rule_config
+    from security_moderation import list_cases
+
+    automod_configs = await get_all_automod_configs(guild.id)
+    automod_enabled = sum(bool(automod_configs.get(key, {}).get("enabled")) for key in AUTOMOD_RULES)
+    antinuke_configs = {}
+    for key in ANTINUKE_RULES:
+        antinuke_configs[key] = await get_rule_config(guild.id, key)
+    antinuke_enabled = sum(bool(config.get("enabled")) for config in antinuke_configs.values())
+    recent_cases = await list_cases(guild.id, limit=10)
+    log_channel = guild.get_channel(int(settings["log_channel_id"])) if settings.get("log_channel_id") else None
+
+    embed = discord.Embed(
+        title="📊 CUTIE • Security Live Overview",
+        description="Read-only status loaded from saved server configuration. This shows configured states, not a guarantee that Discord permissions or live enforcement are currently working.",
+        color=discord.Color(0xECA9D2),
+        timestamp=discord.utils.utcnow(),
+    )
+    embed.add_field(name="🧹 Automod", value=f"**{automod_enabled}/{len(AUTOMOD_RULES)} ON**\n{len(AUTOMOD_RULES) - automod_enabled} OFF", inline=True)
+    embed.add_field(name="🌋 AntiNuke", value=f"**{antinuke_enabled}/{len(ANTINUKE_RULES)} ON**\n{len(ANTINUKE_RULES) - antinuke_enabled} OFF", inline=True)
+    embed.add_field(name="📣 Everyone / Here", value=f"**{'ON' if automod_configs.get('everyone_here', {}).get('enabled') else 'OFF'}**", inline=True)
+    embed.add_field(name="📁 Security Logs", value=f"{log_channel.mention if isinstance(log_channel, discord.TextChannel) else 'Not configured / channel missing'}\nAuto Setup: **{'Complete' if settings.get('auto_setup_completed') else 'Not completed'}**", inline=False)
+    embed.add_field(name="🔨 Moderation", value=f"**{len(recent_cases)} recent case(s)** loaded (up to 10 shown in storage query)", inline=True)
+    embed.add_field(name="🧾 Whitelist", value="Category/member/role exemptions are stored separately; open Whitelist panel to inspect exact entries.", inline=True)
+    embed.set_footer(text="CUTIE Security • Status is configuration-based; verify live behavior in a test server")
+    return embed
+
+
 class SecurityPanel(discord.ui.View):
     def __init__(self, guild_id: int):
         super().__init__(timeout=300)
@@ -446,6 +478,26 @@ class SecurityPanel(discord.ui.View):
             await interaction.response.send_message("Your CUTIE staff profile does not allow access to the Security Control Center 💗", ephemeral=True)
             return False
         return True
+
+    @discord.ui.button(label="Live Overview", emoji="📊", style=discord.ButtonStyle.primary, row=0)
+    async def live_overview(self, interaction: discord.Interaction, button: discord.ui.Button):
+        guild = interaction.guild
+        if guild is None:
+            return await interaction.response.send_message("Use this panel inside a server 💗", ephemeral=True)
+        from security_staff import staff_permission_allowed
+        allowed = await staff_permission_allowed(
+            guild.id, interaction.user.id, guild.owner_id,
+            {role.id for role in getattr(interaction.user, "roles", [])},
+            "security.monitor",
+        )
+        if not allowed:
+            return await interaction.response.send_message("Your CUTIE staff profile does not allow Security Overview access 💗", ephemeral=True)
+        try:
+            embed = await build_security_live_overview(guild)
+        except Exception:
+            log.exception("Security Live Overview load failed for guild %s", guild.id)
+            return await interaction.response.send_message("Security status couldn't be loaded. No settings were changed; check host/database logs 💗", ephemeral=True)
+        await interaction.response.send_message(embed=embed, ephemeral=True)
 
     @discord.ui.button(label="Auto Setup", emoji="📁", style=discord.ButtonStyle.success, row=0)
     async def auto_setup(self, interaction: discord.Interaction, button: discord.ui.Button):

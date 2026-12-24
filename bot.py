@@ -172,8 +172,8 @@ async def cute_help(interaction: discord.Interaction):
             "૮ ˶ᵔ ᵕ ᵔ˶ ა **Hiii! Welcome to CUTIE's little help corner!**\n"
             "Your friendly server companion for welcome cards, community tools and protection.\n\n"
             "✧ **How to use**\n"
-            "Type `/` in Discord and choose a command from the suggestions. "
-            "Use the command's menus and buttons to configure features step by step.\n"
+            "Type `/` in Discord for setup panels and utilities. Cute GIF actions use the `c.` prefix, "
+            "for example `c.ckiss @member` or `c.chug`. Use menus and buttons to configure features.\n"
             "Most setup and moderation tools are private to the person using them."
         ),
         color=discord.Color(0xF4B8D7),

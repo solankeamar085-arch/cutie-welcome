@@ -242,8 +242,9 @@ async def setup(bot):
         added = [r.mention for r in after.roles if r not in before.roles]
         removed = [r.mention for r in before.roles if r not in after.roles]
         if added or removed:
+            actor, reason = await _audit_actor(after.guild, discord.AuditLogAction.member_role_update, after.id)
             await send_log(after.guild, "members", "🎭 Member Role Assignment Changed",
-                           f"Member: {after.mention} ({after.id})",
+                           f"Member: {after.mention} ({after.id})\\nChanged by: {actor.mention if actor else 'Unknown / self-assigned'}\\nReason: {reason or 'No reason provided'}",
                            fields=[("Roles added", ", ".join(added) or "None"), ("Roles removed", ", ".join(removed) or "None")])
         if before.nick != after.nick:
             await send_log(after.guild, "members", "📝 Member Nickname Changed",
@@ -291,6 +292,19 @@ async def setup(bot):
         if changes:
             await send_log(member.guild, "voice", "🔊 Voice State Changed",
                            f"Member: {member.mention} ({member.id})\n" + "\n".join(changes))
+
+    async def on_guild_update(before, after):
+        changes = []
+        if before.name != after.name:
+            changes.append(f"Server name: {before.name} → {after.name}")
+        if before.icon != after.icon:
+            changes.append("Server icon changed.")
+        if before.verification_level != after.verification_level:
+            changes.append(f"Verification level: {before.verification_level} → {after.verification_level}")
+        if before.default_notifications != after.default_notifications:
+            changes.append(f"Default notifications: {before.default_notifications} → {after.default_notifications}")
+        if changes:
+            await send_log(after, "server", "⚙️ Server Settings Updated", "\\n".join(changes))
 
     async def on_guild_role_create(role):
         await send_log(role.guild, "server", "🎭 Role Created", f"Role: {role.name} ({role.id})")
@@ -348,7 +362,7 @@ async def setup(bot):
         "on_message_delete", "on_bulk_message_delete", "on_message_edit",
         "on_member_update", "on_member_join", "on_member_remove",
         "on_member_ban", "on_member_unban", "on_voice_state_update",
-        "on_guild_role_create", "on_guild_role_delete", "on_guild_role_update",
+        "on_guild_update", "on_guild_role_create", "on_guild_role_delete", "on_guild_role_update",
         "on_guild_channel_create", "on_guild_channel_delete", "on_guild_channel_update",
         "on_app_command_completion", "on_command_completion",
     ):

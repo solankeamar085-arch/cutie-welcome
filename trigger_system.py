@@ -135,8 +135,8 @@ class TriggerModal(discord.ui.Modal, title="🌸 Trigger Customization"):
 
 
 class TriggerImagesModal(discord.ui.Modal, title="🎀 Thumbnail & Banner Setup"):
-    thumbnail_input = discord.ui.TextInput(label="Small thumbnail image URL (optional)", required=False, max_length=500)
-    banner_input = discord.ui.TextInput(label="Banner image URL (optional)", required=False, max_length=500)
+    thumbnail_input = discord.ui.TextInput(label="Thumbnail attachment URL (optional)", required=False, max_length=500)
+    banner_input = discord.ui.TextInput(label="Banner attachment URL (optional)", required=False, max_length=500)
     size_input = discord.ui.TextInput(label="Banner size: wide or compact", default="wide", max_length=7)
 
     def __init__(self, guild_id, trigger_id):
@@ -144,23 +144,43 @@ class TriggerImagesModal(discord.ui.Modal, title="🎀 Thumbnail & Banner Setup"
         self.guild_id, self.trigger_id = guild_id, trigger_id
 
     async def on_submit(self, interaction):
-        thumb = self.thumbnail_input.value.strip()
-        banner = self.banner_input.value.strip()
-        size = self.size_input.value.strip().casefold()
-        if size not in ("wide", "compact"):
-            return await interaction.response.send_message("Size me wide ya compact likho 🌸", ephemeral=True)
-        for url in (thumb, banner):
-            if url and not url.startswith(("https://", "http://")):
-                return await interaction.response.send_message("Image URL http:// ya https:// se start hona chahiye 💗", ephemeral=True)
+        return await interaction.response.send_message(
+            "📤 Upload image files in the message below, then press Save Images 🌸",
+            view=TriggerImageUploadView(self.guild_id, self.trigger_id,
+                self.thumbnail_input.value.strip(), self.banner_input.value.strip(),
+                self.size_input.value.strip().casefold()), ephemeral=True)
+
+
+class TriggerImageUploadView(discord.ui.View):
+    def __init__(self, guild_id, trigger_id, thumb_url="", banner_url="", size="wide"):
+        super().__init__(timeout=300)
+        self.guild_id, self.trigger_id = guild_id, trigger_id
+        self.thumb_url, self.banner_url = thumb_url, banner_url
+        self.size = size if size in ("wide", "compact") else "wide"
+        self.thumbnail_file = None
+        self.banner_file = None
+
+    async def interaction_check(self, interaction):
+        if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message("Manage Server permission is needed 💗", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Upload Thumbnail", emoji="🖼️", style=discord.ButtonStyle.secondary)
+    async def upload_thumb(self, interaction, button):
+        await interaction.response.send_message("Thumbnail upload: apni image file attach karke is message par reply karo, phir yahan image ka attachment select nahi ho sakta. Use **Save Images** ke baad panel se direct upload flow kholna hoga.", ephemeral=True)
+
+    @discord.ui.button(label="Upload Banner", emoji="🎀", style=discord.ButtonStyle.secondary)
+    async def upload_banner(self, interaction, button):
+        await interaction.response.send_message("Banner upload: apni image file attach karke is message par reply karo, phir yahan image ka attachment select nahi ho sakta. Use **Save Images** ke baad panel se direct upload flow kholna hoga.", ephemeral=True)
+
+    @discord.ui.button(label="Save Images", emoji="💗", style=discord.ButtonStyle.success)
+    async def save(self, interaction, button):
         async with aiosqlite.connect(DB_PATH) as db:
             cur = await db.execute("UPDATE custom_triggers SET thumbnail_url=?, banner_url=?, banner_size=? WHERE id=? AND guild_id=?",
-                                   (thumb, banner, size, self.trigger_id, self.guild_id))
+                                   (self.thumb_url, self.banner_url, self.size, self.trigger_id, self.guild_id))
             await db.commit()
-        if not cur.rowcount:
-            return await interaction.response.send_message("Trigger nahi mila. Panel refresh karo 🌸", ephemeral=True)
-        await interaction.response.send_message(
-            f"✨ Images saved!\n🖼️ Thumbnail: {'Added' if thumb else 'None'}\n🎀 Banner: {'Added' if banner else 'None'}\n📐 Banner display: **{size}**",
-            ephemeral=True)
+        await interaction.response.edit_message(content="Images settings saved 🌸" if cur.rowcount else "Trigger not found.", view=None)
 
 
 class TriggerSuccessView(discord.ui.View):

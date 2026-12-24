@@ -1,6 +1,7 @@
 """Discord UI for managing CUTIE's category-scoped security whitelist."""
 from __future__ import annotations
 
+import asyncio
 import logging
 
 import discord
@@ -19,58 +20,81 @@ CATEGORY_LABELS = {
 }
 
 
-class WhitelistTargetModal(discord.ui.Modal):
-    def __init__(self, parent: "WhitelistPanel", operation: str):
-        super().__init__(title=f"Whitelist • {operation.title()} target")
-        self.parent_panel = parent
-        self.operation = operation
-        # Snapshot the panel identity/category: a modal may outlive its view.
+class WhitelistTargetPicker(discord.ui.View):
+    """Native Discord member/role picker; never asks staff to paste IDs."""
+
+    def __init__(self, parent: "WhitelistPanel", operation: str, target_type: str):
+        super().__init__(timeout=180)
         self.guild_id = parent.guild_id
         self.user_id = parent.user_id
         self.category = parent.category
-        self.target_id = discord.ui.TextInput(
-            label="Member or Role Discord ID", placeholder="Paste numeric ID", min_length=17,
-            max_length=20, required=True,
-        )
-        self.add_item(self.target_id)
+        self.operation = operation
+        self.target_type = target_type
+        if target_type == "role":
+            selector = discord.ui.RoleSelect(placeholder="Select a server role", min_values=1, max_values=1, row=0)
+        else:
+            selector = discord.ui.UserSelect(placeholder="Select a server member", min_values=1, max_values=1, row=0)
+        selector.callback = self.on_target_selected
+        self.add_item(selector)
 
-    async def on_submit(self, interaction: discord.Interaction):
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
         if interaction.guild is None or interaction.guild_id != self.guild_id:
-            return await interaction.response.send_message("This whitelist modal belongs to another server.", ephemeral=True)
+            await interaction.response.send_message("This whitelist picker belongs to another server.", ephemeral=True)
+            return False
         if interaction.user.id != self.user_id:
-            return await interaction.response.send_message("Only the staff member who opened this whitelist panel can submit its changes.", ephemeral=True)
-        raw = str(self.target_id.value).strip()
-        if not raw.isdigit() or int(raw) <= 0:
-            return await interaction.response.send_message("Enter a valid positive Discord ID.", ephemeral=True)
-        target_id = int(raw)
-        guild = interaction.guild
-        if guild is None:
-            return await interaction.response.send_message("Use this inside a server.", ephemeral=True)
+            await interaction.response.send_message("Only the staff member who opened this whitelist panel can submit its changes.", ephemeral=True)
+            return False
         allowed = await staff_permission_allowed(
-            guild.id, interaction.user.id, guild.owner_id,
+            self.guild_id, interaction.user.id, interaction.guild.owner_id,
             {role.id for role in getattr(interaction.user, "roles", [])}, "whitelist.manage",
         )
         if not allowed:
-            return await interaction.response.send_message("Your CUTIE staff profile doesn't allow whitelist configuration.", ephemeral=True)
-        target_type = "role" if guild.get_role(target_id) else None
-        if target_type is None:
+            await interaction.response.send_message("Your CUTIE staff profile doesn't allow whitelist configuration.", ephemeral=True)
+            return False
+        return True
+
+    async def on_target_selected(self, interaction: discord.Interaction):
+        selected = getattr(self.children[0], "values", [])
+        if not selected:
+            return await interaction.response.send_message("Select a valid server target first.", ephemeral=True)
+        target = selected[0]
+        guild = interaction.guild
+        target_id = getattr(target, "id", None)
+        if type(target_id) is not int or target_id <= 0:
+            return await interaction.response.send_message("Discord returned an invalid target. No changes were made.", ephemeral=True)
+        if self.target_type == "member":
             try:
-                await guild.fetch_member(target_id)
-                target_type = "member"
+                member = guild.get_member(target_id) or await guild.fetch_member(target_id)
             except discord.NotFound:
-                target_type = None
+                return await interaction.response.send_message("That member is no longer in this server. No changes were made.", ephemeral=True)
             except discord.HTTPException:
-                return await interaction.response.send_message("Discord couldn't verify that member ID right now. Try again.", ephemeral=True)
-        if target_type is None:
-            return await interaction.response.send_message("That ID isn't a member or role in this server. Check the ID and try again.", ephemeral=True)
+                return await interaction.response.send_message("Discord couldn't verify that member right now. Try again.", ephemeral=True)
+            target_id = member.id
+        elif not isinstance(target, discord.Role) or target.guild.id != guild.id:
+            return await interaction.response.send_message("Select a role from this server. No changes were made.", ephemeral=True)
+
         try:
             if self.operation == "add":
-                changed = await add_whitelist_entry(guild.id, self.category, target_type, target_id, interaction.user.id)
+                changed = await add_whitelist_entry(guild.id, self.category, self.target_type, target_id, interaction.user.id)
                 result = "Added to whitelist" if changed else "Already whitelisted (no duplicate created)"
             else:
-                changed = await remove_whitelist_entry(guild.id, self.category, target_type, target_id, interaction.user.id)
+                changed = await remove_whitelist_entry(guild.id, self.category, self.target_type, target_id, interaction.user.id)
                 result = "Removed from whitelist" if changed else "No matching whitelist entry found"
-            await interaction.response.send_message(f"**{CATEGORY_LABELS[self.category]}** • {result} 💗", ephemeral=True)
+            label = CATEGORY_LABELS[self.category]
+            status = "Added" if self.operation == "add" else "Removed"
+            name = getattr(target, "display_name", getattr(target, "name", str(target_id)))
+            embed = discord.Embed(
+                title="CUTIE • Whitelist Success",
+                description=f"**{label}**\n{result}\nTarget: {name}",
+                color=discord.Color(0xF4B8D7),
+            )
+            embed.set_footer(text="CUTIE Security • Saved successfully 💗")
+            await interaction.response.send_message(embed=embed, ephemeral=True)
+            # Only animate after the database confirms the change/result.
+            for frame in ("💗 ✨ 💗", "✨ 💗 ✨", "💗 ✨ 💗"):
+                await asyncio.sleep(0.22)
+                embed.set_footer(text=f"CUTIE Security • {status} successfully {frame}")
+                await interaction.edit_original_response(embed=embed)
         except Exception:
             log.exception("Whitelist UI operation failed")
             if not interaction.response.is_done():
@@ -108,15 +132,23 @@ class WhitelistPanel(discord.ui.View):
         self.category = self.category_select.values[0]
         await interaction.response.edit_message(content=f"Selected category: **{CATEGORY_LABELS[self.category]}**. Add, remove, or view entries below.", view=self)
 
-    @discord.ui.button(label="Add Member / Role", emoji="➕", style=discord.ButtonStyle.success, row=1)
-    async def add_entry(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_modal(WhitelistTargetModal(self, "add"))
+    @discord.ui.button(label="Add Member", emoji="➕", style=discord.ButtonStyle.success, row=1)
+    async def add_member(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_message("Select the member to whitelist.", view=WhitelistTargetPicker(self, "add", "member"), ephemeral=True)
 
-    @discord.ui.button(label="Remove Member / Role", emoji="➖", style=discord.ButtonStyle.danger, row=1)
-    async def remove_entry(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.send_modal(WhitelistTargetModal(self, "remove"))
+    @discord.ui.button(label="Add Role", emoji="🛡️", style=discord.ButtonStyle.success, row=1)
+    async def add_role(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_message("Select the role to whitelist.", view=WhitelistTargetPicker(self, "add", "role"), ephemeral=True)
 
-    @discord.ui.button(label="View Entries", emoji="📋", style=discord.ButtonStyle.primary, row=2)
+    @discord.ui.button(label="Remove Member", emoji="➖", style=discord.ButtonStyle.danger, row=2)
+    async def remove_member(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_message("Select the member to remove from whitelist.", view=WhitelistTargetPicker(self, "remove", "member"), ephemeral=True)
+
+    @discord.ui.button(label="Remove Role", emoji="🛡️", style=discord.ButtonStyle.danger, row=2)
+    async def remove_role(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_message("Select the role to remove from whitelist.", view=WhitelistTargetPicker(self, "remove", "role"), ephemeral=True)
+
+    @discord.ui.button(label="View Entries", emoji="📋", style=discord.ButtonStyle.primary, row=3)
     async def view_entries(self, interaction: discord.Interaction, button: discord.ui.Button):
         try:
             entries = await list_whitelist_entries(self.guild_id, self.category)

@@ -599,7 +599,7 @@ class PokemonGame:
                     if isinstance(channel, discord.TextChannel):
                         message = (
                             "୨୧ **A wild Pokémon appeared!** 🌿\n\n"
-                            "💞 **Catch:** `C.catch` + Pokémon name\n"
+                            "💞 **Catch:** `C.catch Pikachu` (replace Pikachu with the wild Pokémon's name)\n"
                             "*Quick, before it escapes! ⏳*"
                         )
                         embed = pokemon_embed(

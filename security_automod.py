@@ -7,7 +7,6 @@ from pathlib import Path
 
 import aiosqlite
 from config import DB_PATH
-from security_antinuke import PUNISHMENTS
 
 log = logging.getLogger("cutie.security.automod")
 RULES = {
@@ -20,7 +19,7 @@ DEFAULT = {"enabled": False, "threshold": 5, "window_seconds": 8,
           "punishments": ["alert", "delete_message"], "timeout_seconds": 300,
           "max_mentions": 5, "max_caps_percent": 75, "words": [],
           "allowed_domains": []}
-VALID_ACTIONS = set(PUNISHMENTS) | {"delete_message"}
+VALID_ACTIONS = {"alert", "delete_message", "timeout"}
 
 
 def validate_config(rule: str, config: dict) -> dict:

@@ -60,10 +60,23 @@ class Finding:
         return f"{self.target_kind}: {self.target_name} • {self.permission.replace('_', ' ').title()} ({self.source})"
 
 
-def scan_guild(guild: discord.Guild) -> list[Finding]:
-    """Inspect role grants, channel overwrites, and CUTIE's effective permissions."""
+def scan_guild(
+    guild: discord.Guild,
+    *,
+    roles: list[discord.Role] | None = None,
+    channels: list[discord.abc.GuildChannel] | None = None,
+    bot_member: discord.Member | None = None,
+) -> list[Finding]:
+    """Inspect role grants, channel overwrites, and CUTIE's effective permissions.
+
+    Optional fetched snapshots let the post-remediation scan avoid relying only
+    on the guild's cached roles, channels, and bot member permissions.
+    """
     findings: list[Finding] = []
-    for role in guild.roles:
+    roles = guild.roles if roles is None else roles
+    channels = guild.channels if channels is None else channels
+    bot_member = guild.me if bot_member is None else bot_member
+    for role in roles:
         if role.is_default():
             # @everyone's base permissions affect every member. Report them
             # separately and read-only; they must never enter role auto-fix UI.
@@ -88,7 +101,7 @@ def scan_guild(guild: discord.Guild) -> list[Finding]:
                     explanation=explanation,
                     recommendation=f"Review {title} on {role.mention}; remove only if this role does not need it.",
                 ))
-    for channel in guild.channels:
+    for channel in channels:
         for target, overwrite in channel.overwrites.items():
             # Do not flag member-level overwrites; scan role ACLs only.
             if not isinstance(target, discord.Role) or target.managed:
@@ -107,7 +120,7 @@ def scan_guild(guild: discord.Guild) -> list[Finding]:
                         explanation=f"{title} is explicitly allowed in this channel for role {target.name}.",
                         recommendation=f"Review the {title} allow-overwrite on {channel.mention} for {target.mention}.",
                     ))
-    me = guild.me
+    me = bot_member
     if me is not None:
         for perm, (title, explanation) in DANGEROUS_ROLE_PERMISSIONS.items():
             if getattr(me.guild_permissions, perm, False):
@@ -307,10 +320,21 @@ class ProtectionApplyView(discord.ui.View):
                 changed += len(removable)
             except (discord.Forbidden, discord.HTTPException) as exc:
                 errors.append(f"{role.name}: {type(exc).__name__}")
-        fresh = scan_guild(parent.guild)
+        try:
+            # Use fresh Discord API snapshots for the post-fix report instead of
+            # relying only on cached guild roles/channels/member permissions.
+            rescan_roles = await parent.guild.fetch_roles()
+            rescan_channels = await parent.guild.fetch_channels()
+            rescan_me = await parent.guild.fetch_member(parent.guild.me.id) if parent.guild.me else None
+            fresh = scan_guild(
+                parent.guild, roles=rescan_roles, channels=rescan_channels, bot_member=rescan_me
+            )
+            rescan_text = f"Fresh Discord API rescan found **{len(fresh)}** remaining findings."
+        except discord.HTTPException as exc:
+            rescan_text = f"Changes were processed, but fresh rescan could not complete ({type(exc).__name__}); run /protection again."
         await interaction.followup.send(
             f"**Protection fix complete**\nChanged: {changed} • Skipped: {skipped} • Failed: {len(errors)}\n"
-            f"Rescan found **{len(fresh)}** remaining findings.\n" + ("Failures: " + ", ".join(errors[:5]) if errors else "No API errors reported."),
+            f"{rescan_text}\n" + ("Failures: " + ", ".join(errors[:5]) if errors else "No API errors reported."),
             ephemeral=True,
         )
         log.warning("Protection remediation guild=%s actor=%s changed=%s skipped=%s errors=%s",

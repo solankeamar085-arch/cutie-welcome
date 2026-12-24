@@ -81,6 +81,13 @@ class WhitelistTests(unittest.TestCase):
             self.assertFalse(await security_whitelist.is_whitelisted(True, "automod", 2, set()))
         asyncio.run(scenario())
 
+    def test_database_failure_is_distinguished_from_not_whitelisted(self):
+        async def scenario():
+            with patch.object(security_whitelist, "DB_PATH", Path("/missing-cutie-whitelist-dir/db.sqlite3")):
+                with self.assertRaises(aiosqlite.Error):
+                    await security_whitelist.is_whitelisted(1, "automod", 2, set())
+        asyncio.run(scenario())
+
 
 if __name__ == "__main__":
     unittest.main()

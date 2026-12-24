@@ -63,6 +63,9 @@ async def init_relationship_db():
                 guild_id INTEGER PRIMARY KEY,
                 enabled INTEGER NOT NULL DEFAULT 1,
                 banner_url TEXT,
+                proposal_banner_url TEXT,
+                proposal_title TEXT NOT NULL DEFAULT '୨୧ CUTIE • A LITTLE PROPOSAL 💍',
+                proposal_message TEXT NOT NULL DEFAULT '💌 {proposer} has a special question for you…\n\nWill you marry me? ❤️',
                 love_title TEXT NOT NULL DEFAULT '୨୧ CUTIE • LOVE METER ♡',
                 love_message TEXT NOT NULL DEFAULT '{user_one} + {user_two} = {percent}% love! 💗',
                 color INTEGER NOT NULL DEFAULT 16029911,
@@ -229,7 +232,70 @@ class MarriageProposalView(discord.ui.View):
             item.disabled = True
 
 
-def register_commands(bot: discord.Client):
+
+
+class RelationshipTextModal(discord.ui.Modal):
+    def __init__(self, guild_id: int, field: str, label: str, current: str, placeholder: str):
+        super().__init__(title=f"CUTIE • Edit {label}")
+        self.guild_id, self.field = guild_id, field
+        self.value = discord.ui.TextInput(label=label, default=current[:4000], max_length=4000, style=discord.TextStyle.paragraph, placeholder=placeholder)
+        self.add_item(self.value)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        await update_relationship_settings(self.guild_id, **{self.field: self.value.value})
+        await interaction.response.send_message(f"Saved your custom {self.field.replace('_', ' ')}! 💗", ephemeral=True)
+
+
+class RelationshipBannerModal(discord.ui.Modal):
+    def __init__(self, guild_id: int, current: str = ""):
+        super().__init__(title="CUTIE • Proposal Banner")
+        self.guild_id = guild_id
+        self.value = discord.ui.TextInput(label="Banner image URL (HTTPS)", default=current[:400], max_length=400, placeholder="Paste a direct HTTPS image URL")
+        self.add_item(self.value)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        value = self.value.value.strip()
+        if value and not value.startswith("https://"):
+            await interaction.response.send_message("Banner must use a secure HTTPS image URL. 💌", ephemeral=True)
+            return
+        await update_relationship_settings(self.guild_id, proposal_banner_url=value or None)
+        await interaction.response.send_message("Proposal banner saved (or cleared)! 💗", ephemeral=True)
+
+
+class RelationshipSetupPanel(discord.ui.View):
+    def __init__(self, guild_id: int):
+        super().__init__(timeout=300)
+        self.guild_id = guild_id
+
+    @discord.ui.button(label="Edit Proposal Text 💌", style=discord.ButtonStyle.primary)
+    async def edit_text(self, interaction: discord.Interaction, button: discord.ui.Button):
+        settings = await get_relationship_settings(self.guild_id)
+        await interaction.response.send_modal(RelationshipTextModal(self.guild_id, "proposal_message", "Proposal message", settings["proposal_message"], "Use {proposer} and {recipient} placeholders"))
+
+    @discord.ui.button(label="Edit Proposal Title 🎀", style=discord.ButtonStyle.primary)
+    async def edit_title(self, interaction: discord.Interaction, button: discord.ui.Button):
+        settings = await get_relationship_settings(self.guild_id)
+        await interaction.response.send_modal(RelationshipTextModal(self.guild_id, "proposal_title", "Proposal title", settings["proposal_title"], "Your cute proposal heading"))
+
+    @discord.ui.button(label="Banner URL / Remove 🖼️", style=discord.ButtonStyle.secondary)
+    async def edit_banner(self, interaction: discord.Interaction, button: discord.ui.Button):
+        settings = await get_relationship_settings(self.guild_id)
+        await interaction.response.send_modal(RelationshipBannerModal(self.guild_id, settings["proposal_banner_url"] or ""))
+
+    @discord.ui.button(label="Toggle Love & Marriage 💗", style=discord.ButtonStyle.success)
+    async def toggle(self, interaction: discord.Interaction, button: discord.ui.Button):
+        settings = await get_relationship_settings(self.guild_id)
+        enabled = not bool(settings["enabled"])
+        await update_relationship_settings(self.guild_id, enabled=int(enabled))
+        await interaction.response.send_message(f"Love & Marriage is now {'enabled' if enabled else 'disabled'} for this server. 💗", ephemeral=True)
+
+    @discord.ui.button(label="Restore Defaults ♡", style=discord.ButtonStyle.secondary)
+    async def defaults(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await update_relationship_settings(self.guild_id, proposal_title="୨୧ CUTIE • A LITTLE PROPOSAL 💍", proposal_message="💌 {proposer} has a special question for you…\\n\\nWill you marry me? ❤️", proposal_banner_url=None, color=16029911, enabled=1)
+        await interaction.response.send_message("Proposal defaults restored! 💗", ephemeral=True)
+
+
+\ndef register_commands(bot: discord.Client):
     @app_commands.guild_only()
     async def meter(interaction: discord.Interaction, member: discord.Member | None = None):
         target = member or interaction.user

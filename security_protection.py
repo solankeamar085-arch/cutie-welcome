@@ -146,6 +146,7 @@ class ProtectionFixView(discord.ui.View):
         self.selected: set[str] = set()
         self.confirmed = False
         self.previewed = False
+        self.previewed_selection: frozenset[str] = frozenset()
         # Only server role permission findings are eligible for this safe fix UI.
         self.eligible = {
             f.key: f for f in findings
@@ -177,6 +178,7 @@ class ProtectionSelect(discord.ui.Select):
     async def callback(self, interaction: discord.Interaction):
         self.parent_view.selected = set(self.values)
         self.parent_view.previewed = False
+        self.parent_view.previewed_selection = frozenset()
         await interaction.response.send_message(f"Selected **{len(self.values)}** role-permission finding(s). Click Preview before applying.", ephemeral=True)
 
 
@@ -189,6 +191,7 @@ class ProtectionPreviewButton(discord.ui.Button):
         selected = [self.parent_view.eligible[k] for k in self.parent_view.selected if k in self.parent_view.eligible]
         if not selected:
             self.parent_view.previewed = False
+            self.parent_view.previewed_selection = frozenset()
             await interaction.response.send_message("Select at least one eligible role finding first.", ephemeral=True)
             return
         lines = []
@@ -201,6 +204,7 @@ class ProtectionPreviewButton(discord.ui.Button):
             else:
                 lines.append(f"Will remove **{finding.permission}** only from {role.mention}.")
         self.parent_view.previewed = True
+        self.parent_view.previewed_selection = frozenset(self.parent_view.selected)
         await interaction.response.send_message("**Fix preview (no changes made):**\n" + "\n".join(lines), ephemeral=True)
 
 
@@ -210,7 +214,7 @@ class ProtectionConfirmButton(discord.ui.Button):
         super().__init__(label="Confirm Fix Selected", style=discord.ButtonStyle.danger)
 
     async def callback(self, interaction: discord.Interaction):
-        if not self.parent_view.selected or not self.parent_view.previewed:
+        if not self.parent_view.selected or not self.parent_view.previewed or self.parent_view.selected != set(self.parent_view.previewed_selection):
             await interaction.response.send_message("Select findings, then click Preview before final confirmation.", ephemeral=True)
             return
         await interaction.response.send_message(
@@ -226,6 +230,7 @@ class ProtectionApplyView(discord.ui.View):
     def __init__(self, parent: ProtectionFixView):
         super().__init__(timeout=60)
         self.parent_view = parent
+        self.selected_snapshot = frozenset(parent.previewed_selection)
 
     @discord.ui.button(label="Apply Selected Changes", style=discord.ButtonStyle.danger)
     async def apply(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -246,7 +251,7 @@ class ProtectionApplyView(discord.ui.View):
                 ephemeral=True,
             )
             return
-        for key in list(parent.selected):
+        for key in self.selected_snapshot:
             finding = parent.eligible.get(key)
             if finding is None:
                 skipped += 1

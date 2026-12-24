@@ -86,7 +86,7 @@ class WhitelistTargetPicker(discord.ui.View):
                 status = "Added" if self.operation == "add" else "Removed"
                 embed = discord.Embed(
                     title="CUTIE • Whitelist Success",
-                    description=f"**{label}**\\n{result}\\nTarget: {name}",
+                    description=f"**{label}**\n{result}\nTarget: {name}",
                     color=discord.Color(0xF4B8D7),
                 )
                 embed.set_footer(text="CUTIE Security • Saved successfully 💗")
@@ -100,7 +100,7 @@ class WhitelistTargetPicker(discord.ui.View):
                 # No-op outcomes are informative, not successful mutations.
                 embed = discord.Embed(
                     title="CUTIE • Whitelist Unchanged",
-                    description=f"**{label}**\\n{result}\\nTarget: {name}",
+                    description=f"**{label}**\n{result}\nTarget: {name}",
                     color=discord.Color(0x9B9B9B),
                 )
                 embed.set_footer(text="CUTIE Security • No changes were made")
@@ -182,6 +182,6 @@ class WhitelistPanel(discord.ui.View):
                 break
             lines.append(line)
         shown = len(lines)
-        suffix = f"\\n…showing {shown} of {len(entries)} entries." if shown < len(entries) else ""
-        content = f"**{label} Whitelist**\\n" + "\\n".join(lines) + suffix
+        suffix = f"\n…showing {shown} of {len(entries)} entries." if shown < len(entries) else ""
+        content = f"**{label} Whitelist**\n" + "\n".join(lines) + suffix
         await interaction.response.send_message(content, ephemeral=True)

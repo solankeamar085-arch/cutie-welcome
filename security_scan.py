@@ -29,6 +29,14 @@ def has_dangerous_role_findings(findings) -> bool:
     return any(title.startswith("Powerful role:") for _, title, _ in findings)
 
 
+def cleaned_role_permissions(role_permissions) -> discord.Permissions:
+    """Copy permissions and turn off only the configured dangerous permission flags."""
+    updated_permissions = discord.Permissions(role_permissions.value)
+    for permission_name in role_risks(role_permissions):
+        setattr(updated_permissions, permission_name, False)
+    return updated_permissions
+
+
 async def remove_dangerous_role_permissions(guild) -> tuple[int, list[str]]:
     """Remove only the scanned high-impact permissions from editable non-managed roles."""
     me = guild.me
@@ -45,9 +53,7 @@ async def remove_dangerous_role_permissions(guild) -> tuple[int, list[str]]:
         if role >= me.top_role:
             skipped.append(f"{role.name}: role is at or above CUTIE's highest role")
             continue
-        updated_permissions = discord.Permissions(role.permissions.value)
-        for permission_name in risks:
-            setattr(updated_permissions, permission_name, False)
+        updated_permissions = cleaned_role_permissions(role.permissions)
         try:
             await role.edit(permissions=updated_permissions, reason="CUTIE Security Scan • owner/admin confirmed dangerous permission repair")
             changed += 1

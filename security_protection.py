@@ -197,8 +197,8 @@ class ProtectionFixView(discord.ui.View):
         if interaction.user.id != self.actor_id:
             await interaction.response.send_message("Only the person who started this scan can use its fix controls.", ephemeral=True)
             return False
-        if not interaction.user.guild_permissions.manage_guild:
-            await interaction.response.send_message("Manage Server permission is required to change role permissions.", ephemeral=True)
+        if not interaction.user.guild_permissions.manage_roles:
+            await interaction.response.send_message("Manage Roles permission is required to change role permissions.", ephemeral=True)
             return False
         return True
 
@@ -274,8 +274,8 @@ class ProtectionApplyView(discord.ui.View):
             await interaction.response.send_message("This confirmation has already been used. Run a fresh scan before applying more changes.", ephemeral=True)
             return
         self.applied = True
-        if interaction.user.id != parent.actor_id or not interaction.user.guild_permissions.manage_guild:
-            await interaction.response.send_message("Permission denied.", ephemeral=True)
+        if interaction.user.id != parent.actor_id or not interaction.user.guild_permissions.manage_roles:
+            await interaction.response.send_message("Manage Roles permission is required to apply role changes.", ephemeral=True)
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
         changed, skipped, errors = 0, 0, []
@@ -293,9 +293,9 @@ class ProtectionApplyView(discord.ui.View):
                 ephemeral=True,
             )
             return
-        if fresh_bot_member is None or not fresh_actor.guild_permissions.manage_guild:
+        if fresh_bot_member is None or not fresh_actor.guild_permissions.manage_roles:
             await interaction.followup.send(
-                "Fresh bot/actor permission verification failed; no changes were made. Run a new scan.",
+                "Fresh bot/actor Manage Roles verification failed; no changes were made. Run a new scan.",
                 ephemeral=True,
             )
             return

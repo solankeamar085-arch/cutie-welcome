@@ -49,6 +49,8 @@ class ChannelGuardValidationTests(unittest.TestCase):
         self.assertFalse(valid_count_message("3", 0, 2, 101, 202))
         self.assertFalse(valid_count_message("2", 0, 2, 202, 202))
         self.assertFalse(valid_count_message("2.0", 0, 2, 101, 202))
+        self.assertFalse(valid_count_message("٢", 0, 2, 101, 202))
+        self.assertFalse(valid_count_message("²", 0, 2, 101, 202))
         self.assertFalse(valid_count_message("2", 1, 2, 101, 202))
 
 

@@ -44,7 +44,7 @@ def moderator_bypass_allowed(mode: str, has_manage_messages: bool, has_manage_gu
 def valid_count_message(content: str, attachment_count: int, expected: int, last_user, author_id: int) -> bool:
     text = (content or "").strip()
     return (
-        text.isdigit()
+        re.fullmatch(r"[0-9]+", text) is not None
         and int(text) == expected
         and author_id != last_user
         and attachment_count == 0

@@ -210,20 +210,20 @@ async def cute_help(interaction: discord.Interaction):
 
     commands_by_category = {
         "🌸  WELCOME & SERVER SETUP": [],
-        "🎀  COMMUNITY & LEVELING": [],
+        "🎀  COMMUNITY, ANIME & LEVELING": [],
         "🛡️  SECURITY & MODERATION": [],
-        "✨  CUTIE & OTHER TOOLS": [],
+        "✨  CUTIE, TRIGGERS & OTHER TOOLS": [],
     }
     for command in sorted(interaction.client.tree.walk_commands(), key=lambda item: item.qualified_name):
         path = command.qualified_name
         if path.startswith(("security", "moderate", "case-", "channelguard")):
             category = "🛡️  SECURITY & MODERATION"
-        elif path.startswith(("levelranked", "ticket", "apply", "report", "role")):
-            category = "🎀  COMMUNITY & LEVELING"
+        elif path.startswith(("levelranked", "ticket", "apply", "report", "role", "anime")):
+            category = "🎀  COMMUNITY, ANIME & LEVELING"
         elif path.startswith(("setup", "welcome", "goodbye", "hex", "embedmessage", "thumbnail")):
             category = "🌸  WELCOME & SERVER SETUP"
         else:
-            category = "✨  CUTIE & OTHER TOOLS"
+            category = "✨  CUTIE, TRIGGERS & OTHER TOOLS"
         description = (getattr(command, "description", "") or "CUTIE command").strip()
         commands_by_category[category].append(f"`/{path}` — {description}")
 
@@ -246,6 +246,16 @@ async def cute_help(interaction: discord.Interaction):
         for index, chunk in enumerate(chunks, start=1):
             field_name = category if index == 1 else f"{category} • continued {index}"
             embed.add_field(name=field_name, value=chunk, inline=False)
+
+    prefix_lines = [f"`C.{name} @member` — Cute GIF interaction" for name in cute_interactions.GIF_ACTIONS]
+    embed.add_field(
+        name="💞  PREFIX / GIF COMMANDS",
+        value=(
+            "These use the message prefix, not `/`. Mention a member after the command.\n"
+            + "\n".join(prefix_lines)
+        ),
+        inline=False,
+    )
 
     embed.add_field(
         name="💗  LITTLE NOTES",

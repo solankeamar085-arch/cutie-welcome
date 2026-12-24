@@ -219,8 +219,17 @@ async def security_scan(interaction: discord.Interaction):
     await interaction.response.defer(ephemeral=True, thinking=True)
     try:
         findings = await run_security_scan(interaction.guild)
-        view = DangerousFixPromptView(interaction.guild.id) if has_dangerous_role_findings(findings) else None
-        await interaction.followup.send(embed=scan_embed(interaction.guild, findings), view=view, ephemeral=True)
+        report = scan_embed(interaction.guild, findings)
+        if has_dangerous_role_findings(findings):
+            await interaction.followup.send(
+                embed=report,
+                view=DangerousFixPromptView(interaction.guild.id),
+                ephemeral=True,
+            )
+        else:
+            # discord.py rejects view=None; omit the parameter when no fix
+            # prompt is needed so clean scans still return their report.
+            await interaction.followup.send(embed=report, ephemeral=True)
     except Exception:
         import logging
         logging.getLogger("cutie.security.scan").exception("Security scan failed for guild %s", interaction.guild.id)

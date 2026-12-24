@@ -238,7 +238,7 @@ class ProtectionApplyView(discord.ui.View):
                 skipped += 1
                 continue
             role = parent.guild.get_role(finding.target_id)
-            if role is None or role.is_default() or role.managed or parent.guild.owner_id == role.id:
+            if role is None or role.is_default() or role.managed:
                 skipped += 1
                 continue
             if parent.guild.me is None or role >= parent.guild.me.top_role:

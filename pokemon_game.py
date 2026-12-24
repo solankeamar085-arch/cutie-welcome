@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import random
+import re
 import time
 from typing import Optional
 
@@ -265,11 +266,11 @@ async def fetch_pokemon(pokemon_id: int) -> dict:
 def pokemon_embed(name: str, sprite: str, description: str, title: str = "🌿 A wild Pokémon appeared!"):
     embed = discord.Embed(
         title=title,
-        description=f"୨୧ **{discord.utils.escape_markdown(name)}** ୨୧\\n\\n{description}",
+        description=f"୨୧ **{discord.utils.escape_markdown(name)}** ୨୧\n\n{description}",
         color=discord.Color(0xB9E6D3),
     )
     # High-resolution official art fills the main embed image; animated sprite stays as thumbnail.
-    match = re.search(r"/(\\d+)\\.(?:gif|png)$", sprite)
+    match = re.search(r"/(\d+)\.(?:gif|png)$", sprite)
     if match:
         pokemon_id = match.group(1)
         embed.set_image(url=f"https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/{pokemon_id}.png")

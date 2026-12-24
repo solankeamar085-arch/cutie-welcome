@@ -233,9 +233,7 @@ class MarriageProposalView(discord.ui.View):
 
 
 def register_commands(bot: discord.Client):
-    group = app_commands.Group(name="love", description="Cute love, friendship, and couple features")
-
-    @group.command(name="meter", description="Calculate a fun love and friendship score for two members")
+    @app_commands.guild_only()
     @app_commands.guild_only()
     async def meter(interaction: discord.Interaction, member: discord.Member | None = None):
         target = member or interaction.user
@@ -314,7 +312,7 @@ def register_commands(bot: discord.Client):
         embed.set_footer(text="୨୧ CUTIE • sweet memories ♡")
         await interaction.response.send_message(embed=embed)
 
-    bot.tree.add_command(group)
+    bot.tree.add_command(app_commands.Command(name="love", description="Calculate a fun love and friendship score with a member", callback=meter))
     bot.tree.add_command(app_commands.Command(name="marry", description="Send a cute marriage proposal", callback=marry))
     bot.tree.add_command(app_commands.Command(name="divorce", description="End your CUTIE marriage record", callback=divorce))
     bot.tree.add_command(app_commands.Command(name="couple", description="Show a member's CUTIE couple profile", callback=couple))

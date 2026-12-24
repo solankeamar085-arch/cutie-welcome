@@ -207,9 +207,10 @@ async def leaderboard(guild_id: int, limit: int = 10):
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         cur = await db.execute("""
-            SELECT user_id,COUNT(*) AS caught_count,MAX(level) AS highest_level,SUM(level) AS total_levels
+            SELECT user_id,COUNT(*) AS caught_count,MAX(level) AS highest_level,
+                   MAX(level * 12 + (pokemon_id % 17)) AS highest_power,SUM(level) AS total_levels
             FROM pokemon_owned WHERE guild_id=? GROUP BY user_id
-            ORDER BY highest_level DESC,total_levels DESC,caught_count DESC LIMIT ?
+            ORDER BY highest_level DESC,highest_power DESC,total_levels DESC,caught_count DESC LIMIT ?
         """, (guild_id, limit))
         return [dict(row) for row in await cur.fetchall()]
 
@@ -335,7 +336,7 @@ async def send_leaderboard(interaction: discord.Interaction):
         for rank, row in enumerate(rows, 1):
             member = interaction.guild.get_member(row["user_id"])
             name = member.display_name if member else f"Trainer {row['user_id']}"
-            lines.append(f"**{rank}. {discord.utils.escape_markdown(name)}** — highest Lv. {row['highest_level']} • caught {row['caught_count']} • total levels {row['total_levels']}")
+            lines.append(f"**{rank}. {discord.utils.escape_markdown(name)}** — highest Lv. {row['highest_level']} • Power {row['highest_power']} • caught {row['caught_count']} • total levels {row['total_levels']}")
         embed.description = "\n".join(lines)
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
@@ -439,7 +440,8 @@ class PokemonGame:
         defender = await get_collection(ctx.guild.id, opponent.id)
         if not challenger or not defender:
             return await ctx.send("Both trainers need to start with +Cstart and own at least one Pokémon.")
-        left, right = challenger[0], defender[0]
+        left = max(challenger, key=pokemon_power)
+        right = max(defender, key=pokemon_power)
         left_power, right_power = pokemon_power(left), pokemon_power(right)
         winner = ctx.author if left_power >= right_power else opponent
         winner_pokemon = left if winner.id == ctx.author.id else right

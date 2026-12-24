@@ -280,16 +280,26 @@ class ProtectionApplyView(discord.ui.View):
         await interaction.response.defer(ephemeral=True, thinking=True)
         changed, skipped, errors = 0, 0, []
         try:
-            # Refresh role permission snapshots before editing. Discord role.edit
-            # submits the complete permission bitset, so using stale cache data
-            # could unintentionally revert unrelated permission changes.
+            # Refresh role and member snapshots before editing. Discord role.edit
+            # submits the complete permission bitset, so stale role data could
+            # revert unrelated permissions; stale bot hierarchy data could also
+            # incorrectly permit an edit. Fail closed if either refresh fails.
             fresh_roles = {role.id: role for role in await parent.guild.fetch_roles()}
+            fresh_bot_member = await parent.guild.fetch_member(parent.guild.me.id) if parent.guild.me else None
+            fresh_actor = await parent.guild.fetch_member(interaction.user.id)
         except discord.HTTPException as exc:
             await interaction.followup.send(
-                f"Could not refresh server roles safely; no changes were made ({type(exc).__name__}).",
+                f"Could not refresh roles/member hierarchy safely; no changes were made ({type(exc).__name__}).",
                 ephemeral=True,
             )
             return
+        if fresh_bot_member is None or not fresh_actor.guild_permissions.manage_guild:
+            await interaction.followup.send(
+                "Fresh bot/actor permission verification failed; no changes were made. Run a new scan.",
+                ephemeral=True,
+            )
+            return
+        fresh_bot_top_role = fresh_bot_member.top_role
         # Group selected flags by role so each role is edited only once. Discord
         # role.edit sends the entire permission bitset; repeated edits from a
         # stale snapshot could accidentally restore a flag removed in a prior edit.
@@ -305,7 +315,7 @@ class ProtectionApplyView(discord.ui.View):
             if role is None or role.is_default() or role.managed:
                 skipped += len(selected_permissions)
                 continue
-            if parent.guild.me is None or role >= parent.guild.me.top_role:
+            if role >= fresh_bot_top_role:
                 skipped += len(selected_permissions)
                 continue
             try:

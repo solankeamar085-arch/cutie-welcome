@@ -275,9 +275,9 @@ async def handle_message(message: discord.Message):
             success_embed = discord.Embed(
                 title="୨୧ CUTIE • Count Accepted! ✨",
                 description=(
-                    f"Thanks, **{message.author.display_name}**! 💗\\n\\n"
-                    f"**{expected}** ･ﾟ✧\\n"
-                    "૮ ˶ᵔ ᵕ ᵔ˶ ა  Perfect counting!\\n"
+                    f"Thanks, **{message.author.display_name}**! 💗\n\n"
+                    f"**{expected}** ･ﾟ✧\n"
+                    "૮ ˶ᵔ ᵕ ᵔ˶ ა  Perfect counting!\n"
                     "Thank you for counting with love. Love you! 💕"
                 ),
                 color=ACCENT,

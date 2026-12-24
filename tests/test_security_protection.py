@@ -10,6 +10,8 @@ class ProtectionScannerTests(unittest.TestCase):
         everyone = MagicMock()
         everyone.is_default.return_value = True
         everyone.managed = False
+        for key in protection.DANGEROUS_ROLE_PERMISSIONS:
+            setattr(everyone.permissions, key, False)
         managed = MagicMock()
         managed.is_default.return_value = False
         managed.managed = True
@@ -17,6 +19,33 @@ class ProtectionScannerTests(unittest.TestCase):
         guild.channels = []
         guild.me = None
         self.assertEqual(protection.scan_guild(guild), [])
+
+    def test_reports_dangerous_base_everyone_permissions_as_read_only(self):
+        guild = MagicMock()
+        everyone = MagicMock(spec=__import__('discord').Role)
+        everyone.id = 1
+        everyone.name = '@everyone'
+        everyone.mention = '@everyone'
+        everyone.is_default.return_value = True
+        everyone.managed = False
+        everyone.permissions.administrator = False
+        everyone.permissions.manage_guild = False
+        everyone.permissions.manage_roles = False
+        everyone.permissions.manage_channels = False
+        everyone.permissions.manage_webhooks = False
+        everyone.permissions.ban_members = False
+        everyone.permissions.kick_members = False
+        everyone.permissions.mention_everyone = True
+        everyone.permissions.manage_messages = False
+        guild.roles = [everyone]
+        guild.channels = []
+        guild.me = None
+        findings = protection.scan_guild(guild)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].target_kind, '@everyone base role')
+        self.assertEqual(findings[0].source, 'base @everyone permission')
+        view = protection.ProtectionFixView(guild, findings, MagicMock(id=7))
+        self.assertEqual(view.eligible, {})
 
     def test_finds_dangerous_role_permission_and_identifies_source(self):
         guild = MagicMock()

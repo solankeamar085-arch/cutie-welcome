@@ -36,7 +36,8 @@ class SecurityLiveOverviewTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(fields["📣 Everyone / Here"], "**OFF**")
         self.assertIn("Not configured / channel missing", fields["📁 Security Logs"])
         self.assertIn("Complete", fields["📁 Security Logs"])
-        self.assertIn("1 latest case", fields["🔨 Moderation"])\n        self.assertIn("not the all-time total", fields["🔨 Moderation"])
+        self.assertIn("1 latest case", fields["🔨 Moderation"])
+        self.assertIn("not the all-time total", fields["🔨 Moderation"])
         self.assertIn("configuration-based", embed.footer.text.lower())
 
 

@@ -314,6 +314,6 @@ class AntiNukeConfigView(discord.ui.View):
         await interaction.response.send_message(
             f"🎀 Saved **{RULES[self.rule_key]}** · **{'ON' if saved['enabled'] else 'OFF'}** · "
             f"threshold **{saved['threshold']} / {saved['window_seconds']}s** · "
-            f"actions: {', '.join(saved['punishments'])}.
-Rule enforcement is handled by CUTIE's active AntiNuke event listeners while the bot is online. Only alert and timeout can run automatically; destructive actions stay manual-review only 💗",
+            f"actions: {', '.join(saved['punishments'])}.\\n"
+            "Rule enforcement is handled by CUTIE's active AntiNuke event listeners while the bot is online. Only alert and timeout can run automatically; destructive actions stay manual-review only 💗",
             ephemeral=True)

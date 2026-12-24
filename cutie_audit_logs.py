@@ -212,14 +212,6 @@ async def _audit_actor(guild, action, target_id, *, max_age=8):
 async def setup(bot):
     await init_db()
 
-    @bot.tree.command(name="imp-logs", description="Open CUTIE's private six-channel security logs setup panel")
-    @app_commands.guild_only()
-    async def imp_logs(interaction: discord.Interaction):
-        if interaction.user.id != interaction.guild.owner_id:
-            return await interaction.response.send_message("🔐 Only the server owner can open this security logs setup panel.", ephemeral=True)
-        await interaction.response.send_message(embed=panel_embed(await get_log_settings(interaction.guild_id)),
-                                               view=SecurityLogsPanel(interaction.guild_id), ephemeral=True)
-
     async def on_message_delete(message):
         if not message.guild or message.author.bot:
             return
@@ -355,3 +347,13 @@ async def setup(bot):
         "on_app_command_completion", "on_command_completion",
     ):
         bot.add_listener(locals()[event_name], event_name)
+
+async def imp_logs_command(interaction: discord.Interaction):
+    if interaction.guild is None:
+        return await interaction.response.send_message("Use this command inside a server.", ephemeral=True)
+    if interaction.user.id != interaction.guild.owner_id:
+        return await interaction.response.send_message("🔐 Only the server owner can open this security logs setup panel.", ephemeral=True)
+    await interaction.response.send_message(
+        embed=panel_embed(await get_log_settings(interaction.guild_id)),
+        view=SecurityLogsPanel(interaction.guild_id), ephemeral=True,
+    )

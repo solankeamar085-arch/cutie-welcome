@@ -6,7 +6,7 @@ import asyncio
 from unittest.mock import AsyncMock
 
 from security_automod_runtime import _execute_actions
-from security_automod import validate_config
+from security_automod import validate_config, default_config
 
 
 class AutomodDetectorTests(unittest.TestCase):
@@ -249,10 +249,10 @@ class EveryoneHereRuleTests(unittest.TestCase):
 class EveryoneHereDefaultActionTests(unittest.TestCase):
     def test_broadcast_mention_default_alerts_deletes_and_timeouts(self):
         from security_automod import get_automod_config
-        config = validate_config("everyone_here", {})
+        config = validate_config("everyone_here", default_config("everyone_here"))
         self.assertEqual(config["punishments"], ["alert", "delete_message", "timeout"])
         self.assertEqual(config["timeout_seconds"], 300)
 
     def test_other_automod_rules_keep_existing_default_actions(self):
-        config = validate_config("spam", {})
+        config = validate_config("spam", default_config("spam"))
         self.assertEqual(config["punishments"], ["alert", "delete_message"])

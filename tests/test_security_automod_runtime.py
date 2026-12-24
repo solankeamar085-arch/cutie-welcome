@@ -198,10 +198,10 @@ class AutomodRulePriorityTests(unittest.IsolatedAsyncioTestCase):
             matches.append(rule)
             return rule in ("spam", "mentions")
 
-        with patch.object(runtime, "is_whitelisted", new=AsyncMock(return_value=False)), \\
-             patch.object(runtime, "get_all_automod_configs", new=AsyncMock(return_value=configs)), \\
-             patch.object(runtime, "_record_message"), \\
-             patch.object(runtime, "detect_rule", side_effect=fake_detect), \\
+        with patch.object(runtime, "is_whitelisted", new=AsyncMock(return_value=False)), \
+             patch.object(runtime, "get_all_automod_configs", new=AsyncMock(return_value=configs)), \
+             patch.object(runtime, "_record_message"), \
+             patch.object(runtime, "detect_rule", side_effect=fake_detect), \
              patch.object(runtime, "_execute_actions", new=AsyncMock()) as execute:
             await runtime.handle_message(message)
 

@@ -25,6 +25,87 @@ def role_risks(role_permissions) -> list[str]:
     return [name for name in DANGEROUS_ROLE_PERMISSIONS if bool(getattr(role_permissions, name, False))]
 
 
+def has_dangerous_role_findings(findings) -> bool:
+    return any(title.startswith("Powerful role:") for _, title, _ in findings)
+
+
+async def remove_dangerous_role_permissions(guild) -> tuple[int, list[str]]:
+    """Remove only the scanned high-impact permissions from editable non-managed roles."""
+    me = guild.me
+    if me is None or not me.guild_permissions.manage_roles:
+        raise PermissionError("CUTIE needs Manage Roles to repair dangerous role permissions.")
+    changed = 0
+    skipped = []
+    for role in guild.roles:
+        if role.is_default() or role.managed:
+            continue
+        risks = role_risks(role.permissions)
+        if not risks:
+            continue
+        if role >= me.top_role:
+            skipped.append(f"{role.name}: role is at or above CUTIE's highest role")
+            continue
+        updated_permissions = discord.Permissions(role.permissions.value)
+        for permission_name in risks:
+            setattr(updated_permissions, permission_name, False)
+        try:
+            await role.edit(permissions=updated_permissions, reason="CUTIE Security Scan • owner/admin confirmed dangerous permission repair")
+            changed += 1
+        except discord.Forbidden:
+            skipped.append(f"{role.name}: Discord denied role edit (check bot permissions/hierarchy)")
+        except discord.HTTPException:
+            skipped.append(f"{role.name}: Discord API error while editing role")
+    return changed, skipped
+
+
+class ConfirmDangerousFixView(discord.ui.View):
+    def __init__(self, guild_id: int):
+        super().__init__(timeout=60)
+        self.guild_id = guild_id
+
+    @discord.ui.button(label="Confirm • Remove Dangerous Permissions", style=discord.ButtonStyle.danger, emoji="🛡️")
+    async def confirm_fix(self, interaction: discord.Interaction, button: discord.ui.Button):
+        guild = interaction.guild
+        if guild is None or guild.id != self.guild_id:
+            return await interaction.response.send_message("Use this confirmation in the original server.", ephemeral=True)
+        if interaction.user.id != guild.owner_id and not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Server Owner or Manage Server permission required.", ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            changed, skipped = await remove_dangerous_role_permissions(guild)
+            summary = f"🛡️ **Repair finished**\\nRoles updated: **{changed}**\\nOnly dangerous permissions from the scan list were removed."
+            if skipped:
+                summary += "\\n\\n**Skipped / errors:**\\n" + "\\n".join(f"• {item}" for item in skipped[:10])
+            await interaction.followup.send(summary, ephemeral=True)
+        except PermissionError as exc:
+            await interaction.followup.send(str(exc), ephemeral=True)
+        except Exception:
+            import logging
+            logging.getLogger("cutie.security.scan").exception("Dangerous role permission repair failed for guild %s", guild.id)
+            await interaction.followup.send("Repair failed safely. Check host logs and Discord role permissions.", ephemeral=True)
+        self.stop()
+
+
+class DangerousFixPromptView(discord.ui.View):
+    def __init__(self, guild_id: int):
+        super().__init__(timeout=60)
+        self.guild_id = guild_id
+
+    @discord.ui.button(label="Review & Confirm Fix", style=discord.ButtonStyle.danger, emoji="⚠️")
+    async def prompt_fix(self, interaction: discord.Interaction, button: discord.ui.Button):
+        guild = interaction.guild
+        if guild is None or guild.id != self.guild_id:
+            return await interaction.response.send_message("Use this button in the original server.", ephemeral=True)
+        if interaction.user.id != guild.owner_id and not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Server Owner or Manage Server permission required.", ephemeral=True)
+        if guild.me is None or not guild.me.guild_permissions.manage_roles:
+            return await interaction.response.send_message("CUTIE needs Manage Roles to repair role permissions.", ephemeral=True)
+        await interaction.response.send_message(
+            "This will remove **only** these high-impact permissions from editable, non-managed roles: **Administrator, Manage Server, Manage Roles, Manage Channels, Ban Members, Kick Members, Manage Webhooks**.\\n\\nLow/medium findings and all other role permissions will remain untouched. Roles at/above CUTIE's top role will be skipped. This may affect legitimate staff workflows. Confirm only if you approve.",
+            view=ConfirmDangerousFixView(guild.id), ephemeral=True,
+        )
+
+
 def scan_embed(guild, findings: list[tuple[str, str, str]]) -> discord.Embed:
     """Build a compact report. Each finding is (severity, title, detail)."""
     colors = {"CRITICAL": 0xD9534F, "WARNING": 0xE8B45B, "INFO": 0x78A6D8, "PASS": 0x79C99A}
@@ -36,7 +117,7 @@ def scan_embed(guild, findings: list[tuple[str, str, str]]) -> discord.Embed:
             f"Server: **{discord.utils.escape_markdown(guild.name)}**\n"
             f"🔴 Critical: **{counts['CRITICAL']}** · 🟠 Warnings: **{counts['WARNING']}** · "
             f"🔵 Info: **{counts['INFO']}** · 🟢 Passed: **{counts['PASS']}**\n\n"
-            "Read-only scan: no settings or server permissions were changed."
+            "Scan is read-only until you choose the Dangerous Permissions Fix button."
         ),
         color=discord.Color(colors["CRITICAL"] if counts["CRITICAL"] else colors["WARNING"] if counts["WARNING"] else colors["PASS"]),
     )
@@ -132,7 +213,8 @@ async def security_scan(interaction: discord.Interaction):
     await interaction.response.defer(ephemeral=True, thinking=True)
     try:
         findings = await run_security_scan(interaction.guild)
-        await interaction.followup.send(embed=scan_embed(interaction.guild, findings), ephemeral=True)
+        view = DangerousFixPromptView(interaction.guild.id) if has_dangerous_role_findings(findings) else None
+        await interaction.followup.send(embed=scan_embed(interaction.guild, findings), view=view, ephemeral=True)
     except Exception:
         import logging
         logging.getLogger("cutie.security.scan").exception("Security scan failed for guild %s", interaction.guild.id)

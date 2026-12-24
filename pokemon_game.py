@@ -19,7 +19,7 @@ POKE_API = "https://pokeapi.co/api/v2/pokemon/{pokemon_id}"
 ANIMATED_SPRITE = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-v/black-white/animated/{pokemon_id}.gif"
 STATIC_SPRITE = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/{pokemon_id}.png"
 DEFAULT_SPAWN_INTERVAL = 30 * 60
-DEFAULT_DESPAWN_SECONDS = 15 * 60
+DEFAULT_DESPAWN_SECONDS = 2 * 60 * 60
 STARTER_CHOICES = {"bulbasaur": 1, "charmander": 4, "squirtle": 7}
 
 

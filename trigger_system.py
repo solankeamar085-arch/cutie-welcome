@@ -7,6 +7,7 @@ from config import DB_PATH
 
 log = logging.getLogger("cutie.trigger")
 
+
 async def setup(bot):
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("""CREATE TABLE IF NOT EXISTS custom_triggers (
@@ -18,11 +19,21 @@ async def setup(bot):
         await db.commit()
     register_command(bot)
 
+
 async def get_triggers(guild_id):
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         cur = await db.execute("SELECT * FROM custom_triggers WHERE guild_id=? ORDER BY id", (guild_id,))
         return [dict(x) for x in await cur.fetchall()]
+
+
+async def get_trigger(trigger_id, guild_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute("SELECT * FROM custom_triggers WHERE id=? AND guild_id=?", (trigger_id, guild_id))
+        row = await cur.fetchone()
+        return dict(row) if row else None
+
 
 async def handle_message(message):
     if not message.guild or message.author.bot or not message.content:
@@ -31,7 +42,7 @@ async def handle_message(message):
         if not item["enabled"] or item["trigger_text"].casefold() not in message.content.casefold():
             continue
         embed = discord.Embed(title=item["title"] or None, description=item["response_text"][:4096],
-                             color=discord.Color(item["color"]), timestamp=discord.utils.utcnow())
+                             color=discord.Color(item["color"]))
         embed.set_footer(text="୨୧ CUTIE • Custom Trigger ♡")
         try:
             sent = await message.channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
@@ -46,71 +57,193 @@ async def handle_message(message):
             log.exception("Trigger response send failed")
         return
 
-class TriggerModal(discord.ui.Modal, title="🌸 Create / Edit Trigger"):
+
+class TriggerModal(discord.ui.Modal, title="🌸 Trigger Customization"):
     phrase = discord.ui.TextInput(label="Trigger phrase", placeholder="hello", max_length=80)
-    reply = discord.ui.TextInput(label="Custom response", style=discord.TextStyle.paragraph, max_length=2000)
-    title = discord.ui.TextInput(label="Embed title (optional)", required=False, max_length=256)
-    color = discord.ui.TextInput(label="HEX color", default="#F4B8D7", max_length=7)
-    timer = discord.ui.TextInput(label="Auto-delete seconds (0 = never)", default="10", max_length=5)
-    def __init__(self, guild_id):
-        super().__init__(timeout=180); self.guild_id = guild_id
+    reply = discord.ui.TextInput(label="Custom response (message text)", style=discord.TextStyle.paragraph, max_length=2000)
+    title_input = discord.ui.TextInput(label="Embed title (optional)", required=False, max_length=256)
+    color_input = discord.ui.TextInput(label="Embed HEX color", default="#F4B8D7", max_length=7)
+    timer_input = discord.ui.TextInput(label="Auto-delete seconds (0 = never)", default="10", max_length=5)
+
+    def __init__(self, guild_id, existing=None):
+        super().__init__(timeout=180)
+        self.guild_id = guild_id
+        self.existing = existing
+        if existing:
+            self.phrase.default = existing["trigger_text"]
+            self.reply.default = existing["response_text"]
+            self.title_input.default = existing["title"]
+            self.color_input.default = f"#{existing['color']:06X}"
+            self.timer_input.default = str(existing["delete_after"])
+
     async def on_submit(self, interaction):
         phrase, reply = self.phrase.value.strip(), self.reply.value.strip()
-        raw = self.color.value.strip().lstrip("#")
+        raw = self.color_input.value.strip().lstrip("#")
         try:
-            if not phrase or not reply: raise ValueError("Trigger phrase and response are required.")
-            if len(raw) != 6 or any(c not in "0123456789abcdefABCDEF" for c in raw): raise ValueError("Color must be HEX, like #F4B8D7.")
-            seconds = int(self.timer.value)
-            if seconds < 0 or seconds > 86400: raise ValueError("Timer range is 0–86400 seconds.")
+            if not phrase or not reply:
+                raise ValueError("Trigger phrase and response are required.")
+            if len(raw) != 6 or any(c not in "0123456789abcdefABCDEF" for c in raw):
+                raise ValueError("Color must be HEX, like #F4B8D7.")
+            seconds = int(self.timer_input.value.strip())
+            if seconds < 0 or seconds > 86400:
+                raise ValueError("Timer range is 0–86400 seconds.")
         except ValueError as e:
             return await interaction.response.send_message(f"⚠️ {e}", ephemeral=True)
-        async with aiosqlite.connect(DB_PATH) as db:
-            await db.execute("""INSERT INTO custom_triggers(guild_id,trigger_text,response_text,title,color,delete_after)
-            VALUES(?,?,?,?,?,?) ON CONFLICT(guild_id,trigger_text) DO UPDATE SET response_text=excluded.response_text,
-            title=excluded.title,color=excluded.color,delete_after=excluded.delete_after,enabled=1""",
-            (self.guild_id, phrase, reply, self.title.value.strip(), int(raw,16), seconds))
-            await db.commit()
-        await interaction.response.send_message(f"🌷 Trigger **{discord.utils.escape_markdown(phrase)}** saved! Timer: **{'Never' if seconds == 0 else f'{seconds}s'}**. Case-insensitive contains matching is enabled.", ephemeral=True)
 
-class DeleteModal(discord.ui.Modal, title="🗑️ Delete Trigger"):
-    phrase = discord.ui.TextInput(label="Exact trigger phrase to delete", max_length=80)
-    def __init__(self, guild_id):
-        super().__init__(timeout=120); self.guild_id = guild_id
-    async def on_submit(self, interaction):
         async with aiosqlite.connect(DB_PATH) as db:
-            cur = await db.execute("DELETE FROM custom_triggers WHERE guild_id=? AND trigger_text=? COLLATE NOCASE", (self.guild_id,self.phrase.value.strip()))
+            if self.existing:
+                await db.execute("""UPDATE custom_triggers SET trigger_text=?, response_text=?, title=?,
+                    color=?, delete_after=? WHERE id=? AND guild_id=?""",
+                    (phrase, reply, self.title_input.value.strip(), int(raw, 16), seconds,
+                     self.existing["id"], self.guild_id))
+            else:
+                await db.execute("""INSERT INTO custom_triggers(guild_id,trigger_text,response_text,title,color,delete_after)
+                    VALUES(?,?,?,?,?,?) ON CONFLICT(guild_id,trigger_text) DO UPDATE SET
+                    response_text=excluded.response_text,title=excluded.title,color=excluded.color,
+                    delete_after=excluded.delete_after,enabled=1""",
+                    (self.guild_id, phrase, reply, self.title_input.value.strip(), int(raw, 16), seconds))
             await db.commit()
-        await interaction.response.send_message("🗑️ Trigger deleted." if cur.rowcount else "Trigger not found. Check the exact phrase in the list.", ephemeral=True)
+        await interaction.response.send_message(
+            f"🌷 Trigger **{discord.utils.escape_markdown(phrase)}** saved! Timer: **{'Never' if seconds == 0 else f'{seconds}s'}**.",
+            ephemeral=True)
+
+
+class TriggerPicker(discord.ui.Select):
+    def __init__(self, rows):
+        options = [
+            discord.SelectOption(
+                label=(r["trigger_text"][:100] or "Trigger"),
+                description=("ON" if r["enabled"] else "OFF") + " • " +
+                            ("Never delete" if r["delete_after"] == 0 else f'{r["delete_after"]}s timer'),
+                value=str(r["id"]),
+                default=False
+            ) for r in rows[:25]
+        ]
+        super().__init__(placeholder="Choose a trigger to manage…", min_values=1, max_values=1, options=options)
+
+    async def callback(self, interaction):
+        self.view.selected_id = int(self.values[0])
+        row = await get_trigger(self.view.selected_id, interaction.guild_id)
+        if row:
+            await interaction.response.send_message(
+                f"Selected **{discord.utils.escape_markdown(row['trigger_text'])}**. Use Edit, Enable/Disable or Delete below.",
+                ephemeral=True)
+        else:
+            await interaction.response.send_message("Trigger not found.", ephemeral=True)
+
 
 class TriggerPanel(discord.ui.View):
-    def __init__(self, guild_id):
-        super().__init__(timeout=300); self.guild_id = guild_id
+    def __init__(self, guild_id, rows):
+        super().__init__(timeout=300)
+        self.guild_id = guild_id
+        self.selected_id = None
+        if rows:
+            self.add_item(TriggerPicker(rows))
+
     async def interaction_check(self, i):
         if i.guild_id != self.guild_id or not i.user.guild_permissions.manage_guild:
-            await i.response.send_message("Manage Server permission is needed 💗", ephemeral=True); return False
+            await i.response.send_message("Manage Server permission is needed 💗", ephemeral=True)
+            return False
         return True
-    @discord.ui.button(label="Create / Edit", emoji="✨", style=discord.ButtonStyle.primary)
-    async def create(self, i, b): await i.response.send_modal(TriggerModal(self.guild_id))
-    @discord.ui.button(label="View Triggers", emoji="📋", style=discord.ButtonStyle.secondary)
-    async def view(self, i, b):
+
+    @discord.ui.button(label="Create Trigger", emoji="✨", style=discord.ButtonStyle.primary, row=1)
+    async def create(self, i, b):
+        await i.response.send_modal(TriggerModal(self.guild_id))
+
+    @discord.ui.button(label="Edit Selected", emoji="🎨", style=discord.ButtonStyle.secondary, row=1)
+    async def edit(self, i, b):
+        if not self.selected_id:
+            return await i.response.send_message("First choose a trigger from the dropdown 🌸", ephemeral=True)
+        row = await get_trigger(self.selected_id, self.guild_id)
+        if not row:
+            return await i.response.send_message("Trigger not found. Reopen /trigger panel.", ephemeral=True)
+        await i.response.send_modal(TriggerModal(self.guild_id, row))
+
+    @discord.ui.button(label="Enable / Disable", emoji="🔁", style=discord.ButtonStyle.secondary, row=1)
+    async def toggle(self, i, b):
+        if not self.selected_id:
+            return await i.response.send_message("First choose a trigger from the dropdown 🌸", ephemeral=True)
+        async with aiosqlite.connect(DB_PATH) as db:
+            cur = await db.execute("SELECT enabled,trigger_text FROM custom_triggers WHERE id=? AND guild_id=?",
+                                   (self.selected_id, self.guild_id))
+            row = await cur.fetchone()
+            if not row:
+                return await i.response.send_message("Trigger not found.", ephemeral=True)
+            new_state = 0 if row[0] else 1
+            await db.execute("UPDATE custom_triggers SET enabled=? WHERE id=? AND guild_id=?",
+                             (new_state, self.selected_id, self.guild_id))
+            await db.commit()
+        await i.response.send_message(f"🔁 **{discord.utils.escape_markdown(row[1])}** is now {'ON' if new_state else 'OFF'}.", ephemeral=True)
+
+    @discord.ui.button(label="Delete Selected", emoji="🗑️", style=discord.ButtonStyle.danger, row=1)
+    async def delete(self, i, b):
+        if not self.selected_id:
+            return await i.response.send_message("First choose a trigger from the dropdown 🌸", ephemeral=True)
+        row = await get_trigger(self.selected_id, self.guild_id)
+        if not row:
+            return await i.response.send_message("Trigger not found.", ephemeral=True)
+        await i.response.send_message(
+            f"Delete trigger **{discord.utils.escape_markdown(row['trigger_text'])}**?",
+            view=DeleteConfirm(self.guild_id, self.selected_id), ephemeral=True)
+
+    @discord.ui.button(label="Refresh Panel", emoji="🔄", style=discord.ButtonStyle.success, row=2)
+    async def refresh(self, i, b):
         rows = await get_triggers(self.guild_id)
-        if not rows: return await i.response.send_message("No triggers saved yet 🌸", ephemeral=True)
-        lines = [f"• **{discord.utils.escape_markdown(x['trigger_text'])}** — {'ON' if x['enabled'] else 'OFF'} · {'Never delete' if x['delete_after']==0 else str(x['delete_after'])+'s timer'}" for x in rows[:25]]
-        e = discord.Embed(title="୨୧ CUTIE • Trigger List", description="\n".join(lines), color=discord.Color(0xF4B8D7))
-        e.set_footer(text="Create/Edit using the same phrase to update it.")
-        await i.response.send_message(embed=e, ephemeral=True)
-    @discord.ui.button(label="Delete Trigger", emoji="🗑️", style=discord.ButtonStyle.danger)
-    async def delete(self, i, b): await i.response.send_modal(DeleteModal(self.guild_id))
+        e = panel_embed(rows)
+        await i.response.edit_message(embed=e, view=TriggerPanel(self.guild_id, rows))
+
+
+class DeleteConfirm(discord.ui.View):
+    def __init__(self, guild_id, trigger_id):
+        super().__init__(timeout=60)
+        self.guild_id, self.trigger_id = guild_id, trigger_id
+
+    async def interaction_check(self, i):
+        if i.guild_id != self.guild_id or not i.user.guild_permissions.manage_guild:
+            await i.response.send_message("Manage Server permission is needed 💗", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Confirm Delete", style=discord.ButtonStyle.danger, emoji="🗑️")
+    async def confirm(self, i, b):
+        async with aiosqlite.connect(DB_PATH) as db:
+            cur = await db.execute("DELETE FROM custom_triggers WHERE id=? AND guild_id=?",
+                                   (self.trigger_id, self.guild_id))
+            await db.commit()
+        await i.response.edit_message(content="🗑️ Trigger deleted." if cur.rowcount else "Trigger already removed.",
+                                     view=None)
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+    async def cancel(self, i, b):
+        await i.response.edit_message(content="Delete cancelled 🌸", view=None)
+
+
+def panel_embed(rows):
+    e = discord.Embed(
+        title="୨୧ CUTIE • TRIGGER STUDIO ♡",
+        description="Create custom phrase replies and manage them from this panel.
+
+"
+                    "✨ Create • 🎨 Edit response/embed • 🔁 Enable/Disable • 🗑️ Delete • 🔄 Refresh
+"
+                    "⏱️ Auto-delete timer in seconds (0 = never; max 24 hours).\n"
+                    "Match is case-insensitive and checks if the phrase appears in a message. Bot messages ignored.",
+        color=discord.Color(0xF4B8D7))
+    e.add_field(name="Saved triggers", value=str(len(rows)), inline=True)
+    e.add_field(name="Active", value=str(sum(1 for x in rows if x["enabled"])), inline=True)
+    if rows:
+        e.add_field(name="Current triggers", value="\n".join(
+            f"• {'🟢' if x['enabled'] else '⚪'} **{discord.utils.escape_markdown(x['trigger_text'])}** — "
+            f"{'Never' if x['delete_after']==0 else str(x['delete_after'])+'s'}"
+            for x in rows[:10]), inline=False)
+    e.set_footer(text="୨୧ CUTIE • Custom replies made cute ♡")
+    return e
+
 
 def register_command(bot):
-    @bot.tree.command(name="trigger", description="Open CUTIE custom trigger and response timer panel")
+    @bot.tree.command(name="trigger", description="Open CUTIE custom trigger and management panel")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)
     async def trigger_command(i):
         rows = await get_triggers(i.guild_id)
-        e = discord.Embed(title="୨୧ CUTIE • TRIGGER STUDIO ♡",
-            description="Create custom phrase responses with a cute embed, HEX color and auto-delete timer.\n\n✨ Create/Edit • 📋 View saved triggers • 🗑️ Delete\n⏱️ Timer presets: 5s, 10s, 30s, 1m, 5m or never (enter seconds in form).\nMatching: case-insensitive contains • Bot messages ignored.",
-            color=discord.Color(0xF4B8D7))
-        e.add_field(name="Saved triggers", value=str(len(rows)))
-        e.set_footer(text="୨୧ CUTIE • Custom replies made cute ♡")
-        await i.response.send_message(embed=e, view=TriggerPanel(i.guild_id), ephemeral=True)
+        await i.response.send_message(embed=panel_embed(rows), view=TriggerPanel(i.guild_id, rows), ephemeral=True)

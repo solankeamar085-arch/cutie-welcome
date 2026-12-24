@@ -91,7 +91,18 @@ class WhitelistTargetPicker(discord.ui.View):
                     color=discord.Color(0xF4B8D7),
                 )
                 embed.set_footer(text="CUTIE Security • Saved successfully 💗")
-                await animate_interaction_success(interaction, f"Whitelist {status} Successfully!", f"**{label}**\\n{result}\\nTarget: {name}", 0xF4B8D7, "🛡️  ✧  🔒  ✧  💗")
+                embed = discord.Embed(
+                    title="CUTIE • Whitelist Success",
+                    description=f"**{label}**\n{result}\nTarget: {name}",
+                    color=discord.Color(0xF4B8D7),
+                )
+                embed.set_footer(text="CUTIE Security • Saved successfully 💗")
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+                # Animate only when the database confirms a real mutation.
+                for frame in ("💗 ✨ 💗", "✨ 💗 ✨", "💗 ✨ 💗"):
+                    await asyncio.sleep(0.22)
+                    embed.set_footer(text=f"CUTIE Security • {status} successfully {frame}")
+                    await interaction.edit_original_response(embed=embed)
             else:
                 # No-op outcomes are informative, not successful mutations.
                 embed = discord.Embed(

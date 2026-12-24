@@ -54,7 +54,23 @@ class CutieBot(commands.Bot):
         # discord.py sync() bulk-overwrites the registered global command set
         # with the current local tree. CommandTree has no delete_command API.
         synced = await self.tree.sync()
-        log.info("Synced %d application commands.", len(synced))
+        local_roots = sorted(command.name for command in self.tree.get_commands())
+        local_paths = sorted(command.qualified_name for command in self.tree.walk_commands())
+        synced_names = sorted(command.name for command in synced)
+        log.info(
+            "Command tree audit: %d local top-level commands, %d nested command paths, "
+            "%d commands accepted by Discord sync.",
+            len(local_roots), len(local_paths), len(synced),
+        )
+        log.info("Local command roots: %s", ", ".join(local_roots) or "(none)")
+        log.info("Registered command paths: %s", ", ".join(local_paths) or "(none)")
+        log.info("Discord sync result: %s", ", ".join(synced_names) or "(none)")
+        if len(synced) != len(local_roots):
+            log.warning(
+                "Command sync count mismatch: local roots=%d, Discord returned=%d. "
+                "Check command registration errors and the hosting startup log.",
+                len(local_roots), len(synced),
+            )
 
 bot = CutieBot(command_prefix=["!", "C."], case_insensitive=True, intents=intents)
 BOT_STARTED_AT = time.monotonic()

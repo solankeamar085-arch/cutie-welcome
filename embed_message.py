@@ -67,8 +67,8 @@ def save(guild_id: int, **values):
 
 def valid_image(data: bytes, ext: str):
     signatures = {
-        ".png": data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),
-        ".jpg": data.startswith(b"\\xff\\xd8\\xff"),
+        ".png": data.startswith(b"\x89PNG\r\n\x1a\n"),
+        ".jpg": data.startswith(b"\xff\xd8\xff"),
         ".jpeg": data.startswith(b"\\xff\\xd8\\xff"),
         ".gif": data.startswith((b"GIF87a", b"GIF89a")),
         ".webp": data.startswith(b"RIFF") and data[8:12] == b"WEBP",

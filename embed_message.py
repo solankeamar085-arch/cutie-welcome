@@ -79,6 +79,17 @@ def valid_image(data: bytes, ext: str):
     }
     return signatures.get(ext.lower(), False)
 
+def success_embed(title: str, description: str):
+    """Consistent cute success confirmation for successful studio actions."""
+    embed = discord.Embed(
+        title=f"✨ {title} ✨",
+        description=f"🎉 {description}\\n\\n୨୧ **CUTIE • Completed successfully** 💗",
+        color=discord.Color(0xECA9D2),
+    )
+    embed.set_footer(text="Everything is saved • CUTIE ♡")
+    return embed
+
+
 def make_embed(cfg):
     color = int(cfg.get("color") or ACCENT)
     embed = discord.Embed(
@@ -146,7 +157,7 @@ class EmbedEditorModal(discord.ui.Modal, title="CUTIE • Edit Embed Content"):
         save(self.guild_id, title=self.title_text.value or "Server Information",
              description=self.description_text.value, author=self.author_text.value,
              footer=self.footer_text.value, color=int(raw, 16) if raw else ACCENT, updated_by=i.user.id)
-        await i.response.send_message("Embed content and color saved 💗", ephemeral=True)
+        await i.response.send_message(embed=success_embed("Embed Updated", "Your content and color have been saved."), ephemeral=True)
 
 
 class EmbedFieldsModal(discord.ui.Modal, title="CUTIE • Embed Fields"):
@@ -165,7 +176,7 @@ class EmbedFieldsModal(discord.ui.Modal, title="CUTIE • Embed Fields"):
         if len(lines) > 25 or any(len(x.split("|", 2)) < 2 for x in lines):
             return await i.response.send_message("Use Name | Value | Inline format; up to 25 fields.", ephemeral=True)
         save(self.guild_id, fields="\n".join(lines), updated_by=i.user.id)
-        await i.response.send_message("Embed fields saved 💗", ephemeral=True)
+        await i.response.send_message(embed=success_embed("Fields Saved", f"{len(lines)} embed field(s) saved."), ephemeral=True)
 
 
 class EmbedBannerModal(discord.ui.Modal, title="CUTIE • Banner Image URL"):
@@ -218,7 +229,7 @@ class EmbedStudioView(discord.ui.View):
     @discord.ui.button(label="Clear Banner", emoji="🧹", style=discord.ButtonStyle.secondary, row=1)
     async def clear_banner(self, i, b):
         save(self.guild_id, banner_path="", banner_url="", updated_by=i.user.id)
-        await i.response.send_message("Banner removed 💗", ephemeral=True)
+        await i.response.send_message(embed=success_embed("Banner Removed", "The banner has been cleared from this server embed."), ephemeral=True)
 
     @discord.ui.button(label="Publish Embed", emoji="📣", style=discord.ButtonStyle.success, row=2)
     async def publish(self, i, b):
@@ -231,7 +242,7 @@ class EmbedStudioView(discord.ui.View):
             msg = await channel.send(embed=make_embed(cfg), file=file, view=EmbedResponseView() if cfg["button_enabled"] else None)
         except discord.Forbidden:
             return await i.response.send_message("CUTIE needs Send Messages, Embed Links and Attach Files permission in that channel.", ephemeral=True)
-        await i.response.send_message(f"Embed published in {channel.mention}: {msg.jump_url}", ephemeral=True)
+        await i.response.send_message(embed=success_embed("Embed Published", f"Posted in {channel.mention}\\n[Jump to message]({msg.jump_url})"), ephemeral=True)
 
     @discord.ui.button(label="Response Role Setup", emoji="🎭", style=discord.ButtonStyle.secondary, row=3)
     async def response_role_setup(self, i, b):
@@ -269,7 +280,7 @@ class EmbedResponseView(discord.ui.View):
                 DO UPDATE SET choice=excluded.choice,updated_at=CURRENT_TIMESTAMP""",
                 (i.guild.id, i.message.id, i.user.id, choice))
         label = cfg["yes_label"] if choice == "yes" else cfg["no_label"]
-        await i.response.send_message(f"Your response was recorded: **{label}** 💗", ephemeral=True)
+        await i.response.send_message(embed=success_embed("Response Recorded", f"Your choice **{label}** has been saved."), ephemeral=True)
 
     @discord.ui.button(label="Yes", emoji="✅", style=discord.ButtonStyle.success, custom_id="cutie:embed:yes", row=0)
     async def yes(self, i, b):
@@ -289,7 +300,7 @@ class EmbedPublishChannelSelect(discord.ui.ChannelSelect):
         if i.guild_id != self.guild_id or not i.user.guild_permissions.manage_guild:
             return await i.response.send_message("Manage Server permission required.", ephemeral=True)
         save(self.guild_id, channel_id=self.values[0].id, updated_by=i.user.id)
-        await i.response.send_message(f"Publish channel set to {self.values[0].mention}. Press Refresh Panel.", ephemeral=True)
+        await i.response.send_message(embed=success_embed("Publish Channel Set", f"Selected {self.values[0].mention}. Tap Refresh Panel to update the studio preview."), ephemeral=True)
 
 
 class EmbedChannelView(discord.ui.View):

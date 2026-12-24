@@ -140,8 +140,8 @@ class WhitelistPanel(discord.ui.View):
                 break
             lines.append(line)
         shown = len(lines)
-        suffix = f"
-…showing {shown} of {len(entries)} entries." if shown < len(entries) else ""
+            suffix = f"\\n…showing {shown} of {len(entries)} entries." if shown < len(entries) else ""
+            content = f"**{label} Whitelist**\\n" + "\\n".join(lines) + suffix
         content = f"**{label} Whitelist**
 " + "
 ".join(lines) + suffix

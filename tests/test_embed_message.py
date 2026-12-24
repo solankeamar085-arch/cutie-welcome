@@ -38,8 +38,8 @@ class EmbedMessageTests(unittest.TestCase):
         self.assertTrue(e.fields[1].inline)
 
     def test_image_signature_validation(self):
-        self.assertTrue(embed_message.valid_image(b"\\x89PNG\\r\\n\\x1a\\ncontent", ".png"))
-        self.assertTrue(embed_message.valid_image(b"\\xff\\xd8\\xffcontent", ".jpg"))
+        self.assertTrue(embed_message.valid_image(b"\x89PNG\r\n\x1a\ncontent", ".png"))
+        self.assertTrue(embed_message.valid_image(b"\xff\xd8\xffcontent", ".jpg"))
         self.assertTrue(embed_message.valid_image(b"GIF89acontent", ".gif"))
         self.assertTrue(embed_message.valid_image(b"RIFFxxxxWEBPcontent", ".webp"))
         self.assertFalse(embed_message.valid_image(b"GIF89a fake", ".png"))

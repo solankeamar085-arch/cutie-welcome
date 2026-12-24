@@ -352,6 +352,36 @@ async def bot_wait_ready():
 
 
 def register_commands(bot):
+    @bot.command(name="c.collection", aliases=["c.animecollection"])
+    async def member_anime_collection(ctx, member: discord.Member = None):
+        """Show how many anime cards a member owns and list their collection."""
+        if ctx.guild is None:
+            return await ctx.reply("This command can only be used inside a server. 🌸")
+        target = member or ctx.author
+        async with aiosqlite.connect(DB_PATH) as db:
+            cur = await db.execute("""SELECT character_name,anime_title,count FROM anime_collection
+                WHERE guild_id=? AND user_id=? ORDER BY count DESC,character_name COLLATE NOCASE ASC""",
+                (ctx.guild.id, target.id))
+            rows = await cur.fetchall()
+        total = sum(int(row[2]) for row in rows)
+        embed = discord.Embed(
+            title=f"📚 {target.display_name}'s Anime Card Collection",
+            description=(
+                f"**Unique cards:** {len(rows)}\\n"
+                f"**Total cards owned:** {total}\\n\\n"
+                + ("\\n".join(f"🎴 **{name}** — *{series}* ×{count}" for name, series, count in rows[:35])
+                   or "This member hasn't collected any anime cards yet. ♡")
+            ),
+            color=PINK,
+            timestamp=discord.utils.utcnow(),
+        )
+        if len(rows) > 35:
+            embed.set_footer(text=f"Showing 35 of {len(rows)} unique cards • CUTIE Anime Cards ♡")
+        else:
+            embed.set_footer(text="CUTIE Anime Cards • Collect them all ♡")
+        embed.set_thumbnail(url=target.display_avatar.url)
+        await ctx.reply(embed=embed, mention_author=False)
+
     @bot.tree.command(name="anime", description="Open the Anime Cards control panel")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)

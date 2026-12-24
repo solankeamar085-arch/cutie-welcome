@@ -83,7 +83,7 @@ def success_embed(title: str, description: str):
     """Consistent cute success confirmation for successful studio actions."""
     embed = discord.Embed(
         title=f"✨ {title} ✨",
-        description=f"🎉 {description}\\n\\n୨୧ **CUTIE • Completed successfully** 💗",
+        description=f"🎉 {description}\n\n୨୧ **CUTIE • Completed successfully** 💗",
         color=discord.Color(0xECA9D2),
     )
     embed.set_footer(text="Everything is saved • CUTIE ♡")
@@ -242,7 +242,7 @@ class EmbedStudioView(discord.ui.View):
             msg = await channel.send(embed=make_embed(cfg), file=file, view=EmbedResponseView() if cfg["button_enabled"] else None)
         except discord.Forbidden:
             return await i.response.send_message("CUTIE needs Send Messages, Embed Links and Attach Files permission in that channel.", ephemeral=True)
-        await i.response.send_message(embed=success_embed("Embed Published", f"Posted in {channel.mention}\\n[Jump to message]({msg.jump_url})"), ephemeral=True)
+        await i.response.send_message(embed=success_embed("Embed Published", f"Posted in {channel.mention}\n[Jump to message]({msg.jump_url})"), ephemeral=True)
 
     @discord.ui.button(label="Response Role Setup", emoji="🎭", style=discord.ButtonStyle.secondary, row=3)
     async def response_role_setup(self, i, b):

@@ -100,7 +100,7 @@ async def update_config(guild_id, **values):
 async def fetch_character_art(character_name):
     """Find matching character artwork through Jikan, then AniList as a fallback."""
     wanted = " ".join(character_name.casefold().split())
-    timeout = aiohttp.ClientTimeout(total=12)
+    timeout = aiohttp.ClientTimeout(total=20, connect=8, sock_connect=8, sock_read=12)
     async with aiohttp.ClientSession(timeout=timeout) as session:
         # Jikan often has the most useful character portraits. Accept exact
         # English/alternative-name matches only to avoid showing the wrong character.
@@ -123,7 +123,7 @@ async def fetch_character_art(character_name):
                 else:
                     log.warning("Jikan character art lookup returned HTTP %s", response.status)
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
-            log.warning("Jikan character art lookup failed; trying AniList.", exc_info=True)
+            log.warning("Jikan character art lookup failed or timed out; trying AniList.")
 
         # AniList is a second independent source. Use the character's full name
         # and alternatives for validation before accepting its portrait.
@@ -152,7 +152,7 @@ async def fetch_character_art(character_name):
                 else:
                     log.warning("AniList character art lookup returned HTTP %s", response.status)
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
-            log.warning("AniList character art lookup failed.", exc_info=True)
+            log.warning("AniList character art lookup failed or timed out.")
     return None
 
 
@@ -169,15 +169,14 @@ async def spawn_card(bot, guild_id, test=False):
     embed = discord.Embed(
         title="✨ A wild Anime Character appeared! ✨",
         description=(
-            f"୨୧ A mysterious character from *{series}* appeared!\n\n"
+            "୨୧ A mysterious anime character appeared!\n\n"
             "💗 **Collect:** Tap the button and guess their name.\n"
             "⏳ Quick, before they disappear! ♡"
         ),
         color=PINK,
         timestamp=discord.utils.utcnow(),
     )
-    embed.add_field(name="Anime", value=series, inline=True)
-    embed.add_field(name="Card", value="Anime Character 🎴", inline=True)
+    embed.add_field(name="Card", value="Mystery Character 🎴", inline=True)
     embed.set_footer(text="CUTIE Anime Cards • Guess & collect ♡")
     if art_url:
         embed.set_image(url=art_url)

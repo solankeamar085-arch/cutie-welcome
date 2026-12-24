@@ -40,6 +40,34 @@ class ProtectionScannerTests(unittest.TestCase):
         self.assertEqual(findings[0].source, "server role permission")
         self.assertEqual(findings[0].severity, "HIGH")
 
+    def test_scans_everyone_channel_overwrite_without_making_it_fix_eligible(self):
+        guild = MagicMock()
+        guild.roles = []
+        guild.me = None
+        everyone = MagicMock(spec=__import__('discord').Role)
+        everyone.id = 1
+        everyone.name = '@everyone'
+        everyone.mention = '@everyone'
+        everyone.is_default.return_value = True
+        everyone.managed = False
+        overwrite = MagicMock()
+        overwrite.mention_everyone = True
+        for key in protection.CHANNEL_DANGEROUS:
+            if key != 'mention_everyone':
+                setattr(overwrite, key, None)
+        channel = MagicMock()
+        channel.id = 55
+        channel.name = 'general'
+        channel.mention = '<#55>'
+        channel.overwrites = {everyone: overwrite}
+        guild.channels = [channel]
+        findings = protection.scan_guild(guild)
+        self.assertEqual(len(findings), 1)
+        self.assertEqual(findings[0].source, 'channel role override')
+        self.assertEqual(findings[0].permission, 'mention_everyone')
+        view = protection.ProtectionFixView(guild, findings, MagicMock(id=7))
+        self.assertEqual(view.eligible, {})
+
     def test_report_limits_fields_and_dangerous_only_filter(self):
         guild = MagicMock()
         guild.name = "Test Server"

@@ -25,7 +25,7 @@ class ImportantRolesPresetTests(unittest.TestCase):
 
     def test_bot_preset_has_basic_bot_permissions_not_admin(self):
         perms = dict(imp_roles.ROLE_DEFINITIONS)["🤖 Bot Role"]
-        self.assertTrue(perms.view_channels)
+        self.assertTrue(perms.view_channel)
         self.assertTrue(perms.send_messages)
         self.assertTrue(perms.embed_links)
         self.assertFalse(perms.administrator)

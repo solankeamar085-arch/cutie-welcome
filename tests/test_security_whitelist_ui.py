@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, PropertyMock, patch
 
 import discord
 from security_whitelist_ui import WhitelistPanel, WhitelistTargetPicker
@@ -61,14 +61,14 @@ class WhitelistPickerGuardTests(unittest.IsolatedAsyncioTestCase):
         panel = WhitelistPanel(guild_id=123, user_id=456)
         picker = WhitelistTargetPicker(panel, "add", "member")
         target = SimpleNamespace(id=987, display_name="Test Member")
-        picker.children[0].values = [target]
         interaction = self.make_interaction()
         interaction.guild = SimpleNamespace(id=123, owner_id=1, get_member=lambda _id: target)
         interaction.response.send_message = AsyncMock()
         interaction.edit_original_response = AsyncMock()
         with patch.object(security_whitelist_ui, "staff_permission_allowed", AsyncMock(return_value=True)):
             with patch.object(security_whitelist_ui, "add_whitelist_entry", AsyncMock(return_value=False)):
-                await picker.on_target_selected(interaction)
+                with patch.object(discord.ui.UserSelect, "values", new_callable=PropertyMock, return_value=[target]):
+                    await picker.on_target_selected(interaction)
         embed = interaction.response.send_message.await_args.kwargs["embed"]
         self.assertEqual(embed.title, "CUTIE • Whitelist Unchanged")
         self.assertIn("Already whitelisted", embed.description)
@@ -87,7 +87,8 @@ class WhitelistPickerGuardTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(security_whitelist_ui, "staff_permission_allowed", AsyncMock(return_value=True)):
             with patch.object(security_whitelist_ui, "add_whitelist_entry", AsyncMock(return_value=True)):
                 with patch.object(security_whitelist_ui.asyncio, "sleep", AsyncMock()):
-                    await picker.on_target_selected(interaction)
+                    with patch.object(discord.ui.UserSelect, "values", new_callable=PropertyMock, return_value=[target]):
+                        await picker.on_target_selected(interaction)
         embed = interaction.response.send_message.await_args.kwargs["embed"]
         self.assertEqual(embed.title, "CUTIE • Whitelist Success")
         self.assertEqual(interaction.edit_original_response.await_count, 3)

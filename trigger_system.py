@@ -1,9 +1,10 @@
 import asyncio
 import logging
+from pathlib import Path
 import aiosqlite
 import discord
 from discord import app_commands
-from config import DB_PATH
+from config import DB_PATH, DATA_DIR, MAX_IMAGE_BYTES, ALLOWED_IMAGE_EXTENSIONS
 
 log = logging.getLogger("cutie.trigger")
 
@@ -18,7 +19,7 @@ async def setup(bot):
         UNIQUE(guild_id, trigger_text))""")
         cur = await db.execute("PRAGMA table_info(custom_triggers)")
         columns = {row[1] for row in await cur.fetchall()}
-        for name, declaration in (("thumbnail_url", "TEXT NOT NULL DEFAULT ''"), ("banner_url", "TEXT NOT NULL DEFAULT ''"), ("banner_size", "TEXT NOT NULL DEFAULT 'wide'")):
+        for name, declaration in (("thumbnail_url", "TEXT NOT NULL DEFAULT ''"), ("banner_url", "TEXT NOT NULL DEFAULT ''"), ("banner_size", "TEXT NOT NULL DEFAULT 'wide'"), ("thumbnail_path", "TEXT NOT NULL DEFAULT ''"), ("banner_path", "TEXT NOT NULL DEFAULT '')):
             if name not in columns:
                 await db.execute(f"ALTER TABLE custom_triggers ADD COLUMN {name} {declaration}")
         await db.commit()
@@ -48,16 +49,30 @@ async def handle_message(message):
             continue
         embed = discord.Embed(title=item["title"] or None, description=item["response_text"][:4096],
                              color=discord.Color(item["color"]))
-        if item.get("thumbnail_url"):
+        files = []
+        thumb_path = item.get("thumbnail_path", "")
+        banner_path = item.get("banner_path", "")
+        if thumb_path and Path(thumb_path).is_file():
+            name = Path(thumb_path).name
+            files.append(discord.File(thumb_path, filename=name))
+            embed.set_thumbnail(url="attachment://" + name)
+        elif item.get("thumbnail_url"):
             embed.set_thumbnail(url=item["thumbnail_url"])
-        if item.get("banner_url"):
+        if banner_path and Path(banner_path).is_file():
+            name = Path(banner_path).name
+            files.append(discord.File(banner_path, filename=name))
+            if item.get("banner_size", "wide") == "compact" and not thumb_path and not item.get("thumbnail_url"):
+                embed.set_thumbnail(url="attachment://" + name)
+            else:
+                embed.set_image(url="attachment://" + name)
+        elif item.get("banner_url"):
             if item.get("banner_size", "wide") == "compact" and not item.get("thumbnail_url"):
                 embed.set_thumbnail(url=item["banner_url"])
             else:
                 embed.set_image(url=item["banner_url"])
         embed.set_footer(text="୨୧ CUTIE • Custom Trigger ♡")
         try:
-            sent = await message.channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+            sent = await message.channel.send(embed=embed, files=files or None, allowed_mentions=discord.AllowedMentions.none())
             seconds = int(item["delete_after"])
             if seconds:
                 await asyncio.sleep(seconds)
@@ -135,8 +150,6 @@ class TriggerModal(discord.ui.Modal, title="🌸 Trigger Customization"):
 
 
 class TriggerImagesModal(discord.ui.Modal, title="🎀 Thumbnail & Banner Setup"):
-    thumbnail_input = discord.ui.TextInput(label="Thumbnail attachment URL (optional)", required=False, max_length=500)
-    banner_input = discord.ui.TextInput(label="Banner attachment URL (optional)", required=False, max_length=500)
     size_input = discord.ui.TextInput(label="Banner size: wide or compact", default="wide", max_length=7)
 
     def __init__(self, guild_id, trigger_id):
@@ -144,21 +157,23 @@ class TriggerImagesModal(discord.ui.Modal, title="🎀 Thumbnail & Banner Setup"
         self.guild_id, self.trigger_id = guild_id, trigger_id
 
     async def on_submit(self, interaction):
-        return await interaction.response.send_message(
-            "📤 Upload image files in the message below, then press Save Images 🌸",
-            view=TriggerImageUploadView(self.guild_id, self.trigger_id,
-                self.thumbnail_input.value.strip(), self.banner_input.value.strip(),
-                self.size_input.value.strip().casefold()), ephemeral=True)
+        size = self.size_input.value.strip().casefold()
+        if size not in ("wide", "compact"):
+            return await interaction.response.send_message("Banner size wide ya compact rakho 💗", ephemeral=True)
+        async with aiosqlite.connect(DB_PATH) as db:
+            cur = await db.execute("UPDATE custom_triggers SET banner_size=? WHERE id=? AND guild_id=?",
+                                   (size, self.trigger_id, self.guild_id))
+            await db.commit()
+        if not cur.rowcount:
+            return await interaction.response.send_message("Trigger not found 💗", ephemeral=True)
+        await interaction.response.send_message("Image upload ke liye buttons use karo 💗",
+            view=TriggerImageUploadView(self.guild_id, self.trigger_id), ephemeral=True)
 
 
 class TriggerImageUploadView(discord.ui.View):
-    def __init__(self, guild_id, trigger_id, thumb_url="", banner_url="", size="wide"):
-        super().__init__(timeout=300)
+    def __init__(self, guild_id, trigger_id):
+        super().__init__(timeout=180)
         self.guild_id, self.trigger_id = guild_id, trigger_id
-        self.thumb_url, self.banner_url = thumb_url, banner_url
-        self.size = size if size in ("wide", "compact") else "wide"
-        self.thumbnail_file = None
-        self.banner_file = None
 
     async def interaction_check(self, interaction):
         if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
@@ -168,19 +183,11 @@ class TriggerImageUploadView(discord.ui.View):
 
     @discord.ui.button(label="Upload Thumbnail", emoji="🖼️", style=discord.ButtonStyle.secondary)
     async def upload_thumb(self, interaction, button):
-        await interaction.response.send_message("Thumbnail upload: apni image file attach karke is message par reply karo, phir yahan image ka attachment select nahi ho sakta. Use **Save Images** ke baad panel se direct upload flow kholna hoga.", ephemeral=True)
+        await interaction.response.send_message("Use /trigger-image command, choose Thumbnail, enter Trigger ID " + str(self.trigger_id) + " and attach image. Direct upload, no URL paste 💗", ephemeral=True)
 
     @discord.ui.button(label="Upload Banner", emoji="🎀", style=discord.ButtonStyle.secondary)
     async def upload_banner(self, interaction, button):
-        await interaction.response.send_message("Banner upload: apni image file attach karke is message par reply karo, phir yahan image ka attachment select nahi ho sakta. Use **Save Images** ke baad panel se direct upload flow kholna hoga.", ephemeral=True)
-
-    @discord.ui.button(label="Save Images", emoji="💗", style=discord.ButtonStyle.success)
-    async def save(self, interaction, button):
-        async with aiosqlite.connect(DB_PATH) as db:
-            cur = await db.execute("UPDATE custom_triggers SET thumbnail_url=?, banner_url=?, banner_size=? WHERE id=? AND guild_id=?",
-                                   (self.thumb_url, self.banner_url, self.size, self.trigger_id, self.guild_id))
-            await db.commit()
-        await interaction.response.edit_message(content="Images settings saved 🌸" if cur.rowcount else "Trigger not found.", view=None)
+        await interaction.response.send_message("Use /trigger-image command, choose Banner, enter Trigger ID " + str(self.trigger_id) + " and attach image. Direct upload, no URL paste 💗", ephemeral=True)
 
 
 class TriggerSuccessView(discord.ui.View):
@@ -285,8 +292,6 @@ class TriggerPanel(discord.ui.View):
         if not row:
             return await i.response.send_message("Trigger nahi mila. Panel refresh karo.", ephemeral=True)
         modal = TriggerImagesModal(self.guild_id, self.selected_id)
-        modal.thumbnail_input.default = row.get("thumbnail_url", "")
-        modal.banner_input.default = row.get("banner_url", "")
         modal.size_input.default = row.get("banner_size", "wide")
         await i.response.send_modal(modal)
 
@@ -344,6 +349,39 @@ def panel_embed(rows):
 
 
 def register_command(bot):
+    @bot.tree.command(name="trigger-image", description="Upload trigger thumbnail or banner directly")
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(manage_guild=True)
+    @app_commands.choices(image_type=[app_commands.Choice(name="Thumbnail", value="thumbnail"), app_commands.Choice(name="Banner", value="banner")])
+    async def trigger_image(i: discord.Interaction, trigger_id: int, image_type: app_commands.Choice[str], image: discord.Attachment):
+        row = await get_trigger(trigger_id, i.guild_id)
+        if not row:
+            return await i.response.send_message("Trigger ID not found 💗", ephemeral=True)
+        extension = Path(image.filename or "").suffix.lower()
+        if extension not in ALLOWED_IMAGE_EXTENSIONS or (image.content_type and not image.content_type.startswith("image/")):
+            return await i.response.send_message("PNG, JPG, JPEG, WEBP ya GIF image attach karo 🖼️", ephemeral=True)
+        if image.size > MAX_IMAGE_BYTES:
+            return await i.response.send_message("Image max 8 MB hai 💗", ephemeral=True)
+        try:
+            data = await image.read()
+            if len(data) > MAX_IMAGE_BYTES or not valid_image_bytes(extension, data):
+                return await i.response.send_message("Image format invalid ya 8 MB se badi hai 💗", ephemeral=True)
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            target = DATA_DIR / ("trigger_" + image_type.value + "_" + str(i.guild_id) + "_" + str(trigger_id) + extension)
+            target.write_bytes(data)
+            column = "thumbnail_path" if image_type.value == "thumbnail" else "banner_path"
+            async with aiosqlite.connect(DB_PATH) as db:
+                cur = await db.execute("UPDATE custom_triggers SET " + column + "=? WHERE id=? AND guild_id=?",
+                                       (str(target), trigger_id, i.guild_id))
+                await db.commit()
+            if not cur.rowcount:
+                target.unlink(missing_ok=True)
+                return await i.response.send_message("Trigger not found 💗", ephemeral=True)
+        except (OSError, discord.HTTPException):
+            log.exception("Trigger image upload save failed")
+            return await i.response.send_message("Host data storage mein image save nahi hui; retry karo 💗", ephemeral=True)
+        return await i.response.send_message("🖼️ Image uploaded and saved! Trigger reply mein show hogi ♡", ephemeral=True)
+
     @bot.tree.command(name="trigger", description="Open CUTIE custom trigger and management panel")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)

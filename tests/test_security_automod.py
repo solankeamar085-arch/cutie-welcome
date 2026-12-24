@@ -70,3 +70,14 @@ class AutomodConfigValidationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AutomodAlertChannelConfigTests(unittest.TestCase):
+    def test_alert_channel_id_accepts_positive_integer_or_none(self):
+        self.assertIsNone(validate_config("spam", {**DEFAULT, "alert_channel_id": None})["alert_channel_id"])
+        self.assertEqual(validate_config("spam", {**DEFAULT, "alert_channel_id": 123456789})["alert_channel_id"], 123456789)
+
+    def test_alert_channel_id_rejects_invalid_values(self):
+        for value in (0, -1, True, "123456789"):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_config("spam", {**DEFAULT, "alert_channel_id": value})

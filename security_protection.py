@@ -143,6 +143,20 @@ def _remediation_preflight(bot_member: discord.Member | None, actor: discord.Mem
     )
 
 
+def _role_hierarchy_allows_edit(
+    role: discord.Role,
+    bot_top_role: discord.Role,
+    actor_top_role: discord.Role,
+) -> bool:
+    """Discord requires target roles to be below both the bot and acting moderator."""
+    return bool(
+        not role.is_default()
+        and not role.managed
+        and role < bot_top_role
+        and role < actor_top_role
+    )
+
+
 def _report_embed(guild: discord.Guild, findings: list[Finding], dangerous_only: bool = False) -> discord.Embed:
     filtered = [f for f in findings if f.severity in {"CRITICAL", "HIGH"}] if dangerous_only else findings
     critical = sum(f.severity == "CRITICAL" for f in filtered)
@@ -309,6 +323,7 @@ class ProtectionApplyView(discord.ui.View):
             )
             return
         fresh_bot_top_role = fresh_bot_member.top_role
+        fresh_actor_top_role = fresh_actor.top_role
         # Group selected flags by role so each role is edited only once. Discord
         # role.edit sends the entire permission bitset; repeated edits from a
         # stale snapshot could accidentally restore a flag removed in a prior edit.
@@ -321,10 +336,7 @@ class ProtectionApplyView(discord.ui.View):
             grouped.setdefault(finding.target_id, set()).add(finding.permission)
         for role_id, selected_permissions in grouped.items():
             role = fresh_roles.get(role_id)
-            if role is None or role.is_default() or role.managed:
-                skipped += len(selected_permissions)
-                continue
-            if role >= fresh_bot_top_role:
+            if role is None or not _role_hierarchy_allows_edit(role, fresh_bot_top_role, fresh_actor_top_role):
                 skipped += len(selected_permissions)
                 continue
             try:

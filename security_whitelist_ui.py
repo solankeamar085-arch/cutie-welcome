@@ -67,7 +67,7 @@ class WhitelistTargetModal(discord.ui.Modal):
                 changed = await add_whitelist_entry(guild.id, self.category, target_type, target_id, interaction.user.id)
                 result = "Added to whitelist" if changed else "Already whitelisted (no duplicate created)"
             else:
-                changed = await remove_whitelist_entry(guild.id, self.parent_panel.category, target_type, target_id, interaction.user.id)
+                changed = await remove_whitelist_entry(guild.id, self.category, target_type, target_id, interaction.user.id)
                 result = "Removed from whitelist" if changed else "No matching whitelist entry found"
             await interaction.response.send_message(f"**{CATEGORY_LABELS[self.category]}** • {result} 💗", ephemeral=True)
         except Exception as exc:

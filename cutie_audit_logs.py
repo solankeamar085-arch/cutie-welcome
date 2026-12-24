@@ -335,8 +335,6 @@ async def setup(bot):
         await send_log(ctx.guild, "cutie", "✨ CUTIE Prefix Command Used",
                        f"Command: {ctx.command.qualified_name if ctx.command else 'unknown'}\nMember: {ctx.author.mention} ({ctx.author.id})\nChannel: {ctx.channel.mention}")
 
-    bot.tree.add_command(imp_logs)
-
     # add_listener preserves existing welcome/goodbye and other bot.py event handlers.
     for event_name in (
         "on_message_delete", "on_bulk_message_delete", "on_message_edit",

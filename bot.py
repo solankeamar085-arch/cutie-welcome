@@ -15,6 +15,7 @@ import leveling
 import overview
 import security
 import channel_guard
+import embed_message
 
 from welcome import build_welcome, format_message
 
@@ -37,8 +38,10 @@ class CutieBot(commands.Bot):
         await leveling.setup(self)
         await security.setup(self)
         await channel_guard.setup(self)
+        await embed_message.setup(self)
         self.weekly_leaderboard_task = asyncio.create_task(leveling.weekly_leaderboard_scheduler(self))
         self.add_view(overview.OverviewView())
+        embed_message.register_command(self)
         # discord.py sync() bulk-overwrites the registered global command set
         # with the current local tree. CommandTree has no delete_command API.
         synced = await self.tree.sync()

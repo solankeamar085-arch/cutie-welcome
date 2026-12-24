@@ -10,7 +10,7 @@ from config import DB_PATH
 
 log = logging.getLogger("cutie.security.automod")
 RULES = {
-    "spam": "Repeated messages", "mentions": "Excessive mentions",
+    "spam": "Repeated messages", "mentions": "Excessive mentions",\n    "everyone_here": "Unauthorized @everyone / @here",
     "links": "Link filter", "invite_links": "Discord invite links",
     "bad_words": "Configured word filter", "caps": "Excessive caps",
     "attachments": "Attachment filter",

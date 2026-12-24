@@ -5,7 +5,7 @@ from urllib.parse import urlparse
 
 import aiohttp
 import discord
-from discord import app_commands
+from discord.ext import commands
 
 log = logging.getLogger("cutie.interactions")
 
@@ -70,44 +70,43 @@ def build_caption(action_key: str, actor: str, target: str) -> str:
 
 
 def make_interaction_command(command_name: str, api_action: str, caption_key: str):
-    async def callback(interaction: discord.Interaction, user: discord.Member):
-        if interaction.guild is None:
-            await interaction.response.send_message("This cute command works inside a server only. 💗", ephemeral=True)
-            return
+    async def callback(ctx: commands.Context, user: discord.Member):
         if user.bot:
-            await interaction.response.send_message("Choose a server member for this cute interaction, please. 🎀", ephemeral=True)
+            await ctx.reply("Choose a server member for this cute interaction, please. 🎀", mention_author=False)
             return
-        if user.id == interaction.user.id and command_name not in {"csmile", "cblush"}:
-            await interaction.response.send_message("Choose another member for this interaction. ♡", ephemeral=True)
+        if user.id == ctx.author.id and command_name not in {"csmile", "cblush"}:
+            await ctx.reply("Choose another member for this interaction. ♡", mention_author=False)
             return
-        await interaction.response.defer()
         try:
             gif_url = await fetch_gif(api_action)
+            caption = build_caption(command_name, ctx.author.mention, user.mention)
             embed = discord.Embed(
                 title=f"୨୧ CUTIE • {caption_key.upper()} ♡",
+                description=caption,
                 color=discord.Color(0xF4B8D7),
                 timestamp=discord.utils.utcnow(),
             )
             embed.set_image(url=gif_url)
             embed.set_footer(text="୨୧ CUTIE • cute moments, kind vibes ♡")
-            await interaction.followup.send(embed=embed)
-            caption = build_caption(command_name, interaction.user.mention, user.mention)
-            await interaction.followup.send(
-                caption,
-                allowed_mentions=discord.AllowedMentions(users=[interaction.user, user], roles=False, everyone=False),
-            )
+            sent = await ctx.send(embed=embed, allowed_mentions=discord.AllowedMentions(users=[ctx.author, user], roles=False, everyone=False))
+            try:
+                await ctx.message.delete()
+            except (discord.NotFound, discord.Forbidden):
+                pass
+            await asyncio.sleep(15)
+            try:
+                await sent.delete()
+            except (discord.NotFound, discord.Forbidden):
+                pass
         except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError, ValueError):
             log.exception("GIF interaction failed for command %s", command_name)
-            await interaction.followup.send(
-                "૮꒰ ˶• ༝ •˶꒱ა The cute GIF is taking a little nap. Please try again soon! 💗",
-                ephemeral=True,
-            )
+            await ctx.reply("૮꒰ ˶• ༝ •˶꒱ The cute GIF is taking a little nap. Please try again soon! 💗", mention_author=False)
 
     callback.__name__ = f"command_{command_name}"
-    return app_commands.Command(name=command_name, description=f"Cute {caption_key} GIF interaction with a member", callback=callback)
+    return commands.Command(callback, name=command_name)
 
 
-def register_commands(bot: discord.Client):
-    """Register simple, standalone slash commands (no /tum group)."""
+def register_commands(bot: commands.Bot):
+    """Register message-prefix commands such as C.kiss @member, not slash commands."""
     for command_name, (api_action, caption_key, _message) in GIF_ACTIONS.items():
-        bot.tree.add_command(make_interaction_command(command_name, api_action, caption_key))
+        bot.add_command(make_interaction_command(command_name, api_action, caption_key))

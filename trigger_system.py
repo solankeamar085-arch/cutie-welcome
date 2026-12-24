@@ -19,7 +19,7 @@ async def setup(bot):
         UNIQUE(guild_id, trigger_text))""")
         cur = await db.execute("PRAGMA table_info(custom_triggers)")
         columns = {row[1] for row in await cur.fetchall()}
-        for name, declaration in (("thumbnail_url", "TEXT NOT NULL DEFAULT ''"), ("banner_url", "TEXT NOT NULL DEFAULT ''"), ("banner_size", "TEXT NOT NULL DEFAULT 'wide'"), ("thumbnail_path", "TEXT NOT NULL DEFAULT ''"), ("banner_path", "TEXT NOT NULL DEFAULT '')):
+        for name, declaration in (("thumbnail_url", "TEXT NOT NULL DEFAULT ''"), ("banner_url", "TEXT NOT NULL DEFAULT ''"), ("banner_size", "TEXT NOT NULL DEFAULT 'wide'"), ("thumbnail_path", "TEXT NOT NULL DEFAULT ''"), ("banner_path", "TEXT NOT NULL DEFAULT ''")):
             if name not in columns:
                 await db.execute(f"ALTER TABLE custom_triggers ADD COLUMN {name} {declaration}")
         await db.commit()

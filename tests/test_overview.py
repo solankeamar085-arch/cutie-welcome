@@ -12,6 +12,25 @@ class OverviewEmbedStudioTests(unittest.TestCase):
     def tearDown(self):
         self.con.close()
 
+    def test_overview_category_health_percent(self):
+        self.assertEqual(overview._percent([("A", True), ("B", False)]), (1, 2, 50))
+
+    def test_overview_dropdown_includes_embed_studio(self):
+        select = overview.CategorySelect()
+        values = {option.value for option in select.options}
+        self.assertIn("embeds", values)
+        self.assertIn("security", values)
+        self.assertIn("utility", values)
+        self.assertIn("welcome", values)
+        self.assertIn("roles", values)
+        self.assertIn("level", values)
+        self.assertIn("support", values)
+
+    def test_overview_progress_bar_stays_ten_slots(self):
+        self.assertEqual(len(overview._progress(50)), 10)
+        self.assertEqual(len(overview._progress(0)), 10)
+        self.assertEqual(len(overview._progress(100)), 10)
+
     def test_missing_embed_studio_table_is_off(self):
         self.assertFalse(overview._embed_studio_configured(self.con, 123))
 

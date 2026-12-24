@@ -261,13 +261,76 @@ async def auto_create_security_logs(guild: discord.Guild) -> tuple[discord.TextC
 
 
 
+
+class EveryoneHereTagToggleModal(discord.ui.Modal):
+    def __init__(self, guild_id, user_id, config):
+        super().__init__(title="Everyone / Here Tag Protection")
+        self.guild_id, self.user_id = guild_id, user_id
+        self.enabled = discord.ui.TextInput(label="Protection ON or OFF", default="ON" if config.get("enabled") else "OFF", max_length=3)
+        self.add_item(self.enabled)
+
+    async def on_submit(self, interaction):
+        if interaction.guild is None or interaction.guild.id != self.guild_id or interaction.user.id != self.user_id:
+            return await interaction.response.send_message("This form belongs to its original server and staff member.", ephemeral=True)
+        from security_staff import staff_permission_allowed
+        allowed = await staff_permission_allowed(interaction.guild.id, interaction.user.id, interaction.guild.owner_id, {r.id for r in getattr(interaction.user, "roles", [])}, "automod.configure")
+        if not allowed:
+            return await interaction.response.send_message("Your CUTIE staff profile doesn't allow this setting.", ephemeral=True)
+        raw = str(self.enabled.value).strip().lower()
+        if raw not in {"on", "off", "true", "false"}:
+            return await interaction.response.send_message("Enter ON or OFF only. No changes were made.", ephemeral=True)
+        try:
+            from security_automod import get_automod_config, save_automod_config
+            config = await get_automod_config(self.guild_id, "everyone_here")
+            config["enabled"] = raw in {"on", "true"}
+            saved = await save_automod_config(self.guild_id, "everyone_here", config, interaction.user.id)
+            state = "ON" if saved["enabled"] else "OFF"
+            await interaction.response.send_message(f"Everyone / Here tag protection is now **{state}**. Default actions: alert, delete message, 5-minute timeout. 💗", ephemeral=True)
+        except Exception:
+            log.exception("Everyone/Here tag setting save failed")
+            if not interaction.response.is_done():
+                await interaction.response.send_message("Setting failed safely; no success was reported. Check host logs.", ephemeral=True)
+
+
+class EveryoneHereTagPanel(discord.ui.View):
+    def __init__(self, guild_id, user_id):
+        super().__init__(timeout=300)
+        self.guild_id, self.user_id = guild_id, user_id
+
+    async def interaction_check(self, interaction):
+        if interaction.guild_id != self.guild_id or interaction.user.id != self.user_id:
+            await interaction.response.send_message("This tag panel belongs to its original server and staff member.", ephemeral=True)
+            return False
+        from security_staff import staff_permission_allowed
+        allowed = await staff_permission_allowed(self.guild_id, interaction.user.id, interaction.guild.owner_id, {r.id for r in getattr(interaction.user, "roles", [])}, "automod.configure")
+        if not allowed:
+            await interaction.response.send_message("Your CUTIE staff profile doesn't allow tag settings.", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Tag Protection ON / OFF", emoji="🔔", style=discord.ButtonStyle.primary)
+    async def toggle(self, interaction, button):
+        try:
+            from security_automod import get_automod_config
+            config = await get_automod_config(self.guild_id, "everyone_here")
+        except Exception:
+            log.exception("Everyone/Here tag config load failed")
+            return await interaction.response.send_message("Tag settings couldn't be loaded; no changes were made.", ephemeral=True)
+        await interaction.response.send_modal(EveryoneHereTagToggleModal(self.guild_id, self.user_id, config))
+
+    @discord.ui.button(label="Whitelist Roles / Members", emoji="🧾", style=discord.ButtonStyle.secondary)
+    async def whitelist_roles(self, interaction, button):
+        from security_whitelist_ui import WhitelistPanel
+        await interaction.response.send_message("Whitelist is preset to Everyone / Here Mention. Add/remove roles or members by ID, or view entries. 💗", view=WhitelistPanel(self.guild_id, self.user_id, category="everyone_here"), ephemeral=True)
+
+
 def security_embed(guild: discord.Guild) -> discord.Embed:
     embed = discord.Embed(
         title="🛡️ CUTIE • Security Control Center",
         description=(
             "Configure server protection from one private panel.\n\n"
             "🌋 AntiNuke Setup\n🧹 Automod Setup\n🔨 Moderation Setup\n"
-            "🧾 Whitelist Setup\n👥 Staff Permission Manager\n"
+            "🧾 Whitelist Setup\n📣 Everyone / Here Tag Protection (ON/OFF + role whitelist)\n👥 Staff Permission Manager\n"
             "📁 Auto Setup — private security logs + Quarantine, Prime Security and Unbypassable Security roles"
         ),
         color=discord.Color(0xECA9D2),
@@ -496,6 +559,17 @@ class SecurityPanel(discord.ui.View):
             view=AutomodConfigPanel(guild.id, interaction.user.id), ephemeral=True,
         )
 
+
+    @discord.ui.button(label="Everyone / Here Tags", emoji="📣", style=discord.ButtonStyle.primary, row=2)
+    async def everyone_here_tags(self, interaction, button):
+        guild = interaction.guild
+        if guild is None:
+            return await interaction.response.send_message("Use this panel inside a server 💗", ephemeral=True)
+        from security_staff import staff_permission_allowed
+        allowed = await staff_permission_allowed(guild.id, interaction.user.id, guild.owner_id, {r.id for r in getattr(interaction.user, "roles", [])}, "automod.configure")
+        if not allowed:
+            return await interaction.response.send_message("Your CUTIE staff profile doesn't allow tag protection settings.", ephemeral=True)
+        await interaction.response.send_message("📣 **Everyone / Here Tag Protection**\nToggle protection and manage exempt roles/members. Enabled protection applies configured rule actions (default: alert, delete, 5-minute timeout). 💗", view=EveryoneHereTagPanel(guild.id, interaction.user.id), ephemeral=True)
     @discord.ui.button(label="Moderation", emoji="🔨", style=discord.ButtonStyle.secondary, row=2)
     async def moderation(self, interaction: discord.Interaction, button: discord.ui.Button):
         guild = interaction.guild

@@ -244,7 +244,7 @@ async def setup(bot):
         if added or removed:
             actor, reason = await _audit_actor(after.guild, discord.AuditLogAction.member_role_update, after.id)
             await send_log(after.guild, "members", "🎭 Member Role Assignment Changed",
-                           f"Member: {after.mention} ({after.id})\\nChanged by: {actor.mention if actor else 'Unknown / self-assigned'}\\nReason: {reason or 'No reason provided'}",
+                           f"Member: {after.mention} ({after.id})\nChanged by: {actor.mention if actor else 'Unknown / self-assigned'}\nReason: {reason or 'No reason provided'}",
                            fields=[("Roles added", ", ".join(added) or "None"), ("Roles removed", ", ".join(removed) or "None")])
         if before.nick != after.nick:
             await send_log(after.guild, "members", "📝 Member Nickname Changed",
@@ -304,7 +304,7 @@ async def setup(bot):
         if before.default_notifications != after.default_notifications:
             changes.append(f"Default notifications: {before.default_notifications} → {after.default_notifications}")
         if changes:
-            await send_log(after, "server", "⚙️ Server Settings Updated", "\\n".join(changes))
+            await send_log(after, "server", "⚙️ Server Settings Updated", "\n".join(changes))
 
     async def on_guild_role_create(role):
         await send_log(role.guild, "server", "🎭 Role Created", f"Role: {role.name} ({role.id})")

@@ -283,9 +283,9 @@ async def handle_message(message: discord.Message):
                 # Personalize the temporary celebration with the member who counted.
                 success_embed.set_thumbnail(url=message.author.display_avatar.url)
                 success_embed.description = (
-                    f"Thanks, **{message.author.display_name}**! 💗\\n\\n"
-                    f"**{expected}** ･ﾟ✧\\n"
-                    "૮ ˶ᵔ ᵕ ᵔ˶ ა  Perfect counting!\\n"
+                    f"Thanks, **{message.author.display_name}**! 💗\n\n"
+                    f"**{expected}** ･ﾟ✧\n"
+                    "૮ ˶ᵔ ᵕ ᵔ˶ ა  Perfect counting!\n"
                     "Thank you for counting with love. Love you! 💕"
                 )
                 success_embed.set_footer(text="✨ Count verified • Next number is ready ✨")

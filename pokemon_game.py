@@ -586,10 +586,10 @@ class PokemonGame:
                     channel = guild.get_channel(config["spawn_channel_id"])
                     if isinstance(channel, discord.TextChannel):
                         message = (
-                            "୨୧ **A wild Pokémon friend appeared!** ୨୧\\n\\n"
-                            "A cute new friend is waiting for a Trainer! 🌿\\n\\n"
-                            f"**Catch it:** `+catch {pokemon['name'].lower()}`\\n"
-                            "**Hurry** before it returns to the wild! ⏳\\n\\n"
+                            "୨୧ **A wild Pokémon friend appeared!** ୨୧\n\n"
+                            "A cute new friend is waiting for a Trainer! 🌿\n\n"
+                            f"**Catch it:** `+catch {pokemon['name'].lower()}`\n"
+                            "**Hurry** before it returns to the wild! ⏳\n\n"
                             "*Good luck, Trainer! ✨*"
                         )
                         embed = pokemon_embed(

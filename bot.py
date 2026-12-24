@@ -53,7 +53,7 @@ class CutieBot(commands.Bot):
         synced = await self.tree.sync()
         log.info("Synced %d application commands.", len(synced))
 
-bot = CutieBot(command_prefix=["!", "c."], intents=intents)
+bot = CutieBot(command_prefix=["!", "c.", "C."], intents=intents, case_insensitive=True)
 BOT_STARTED_AT = time.monotonic()
 # Run legacy guild-command cleanup once per process only. Later reconnects must
 # preserve guild-scoped command overrides installed by signature-mismatch recovery.
@@ -173,7 +173,7 @@ async def cute_help(interaction: discord.Interaction):
             "Your friendly server companion for welcome cards, community tools and protection.\n\n"
             "✧ **How to use**\n"
             "Type `/` in Discord for setup panels and utilities. Cute GIF actions use the `c.` prefix, "
-            "for example `c.ckiss @member` or `c.chug`. Use menus and buttons to configure features.\n"
+            "for example `C.kiss @member`, `C.gift @member` or `C.hug @member`. Old `c.ckiss`-style aliases also work. Use menus and buttons to configure features.\n"
             "Most setup and moderation tools are private to the person using them."
         ),
         color=discord.Color(0xF4B8D7),

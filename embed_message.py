@@ -41,6 +41,31 @@ def init_db():
 
 
 
+def config(guild_id: int):
+    init_db()
+    with connect() as con:
+        row = con.execute("SELECT * FROM cutie_custom_embeds WHERE guild_id=?", (guild_id,)).fetchone()
+        if row:
+            return dict(row)
+        con.execute("INSERT OR IGNORE INTO cutie_custom_embeds(guild_id) VALUES(?)", (guild_id,))
+        row = con.execute("SELECT * FROM cutie_custom_embeds WHERE guild_id=?", (guild_id,)).fetchone()
+        return dict(row)
+
+
+def save(guild_id: int, **values):
+    allowed = {"title", "description", "color", "author", "footer", "fields", "banner_path",
+               "banner_url", "channel_id", "yes_label", "no_label", "yes_role_id",
+               "no_role_id", "button_enabled", "updated_by"}
+    updates = {k: v for k, v in values.items() if k in allowed}
+    if not updates:
+        return
+    with connect() as con:
+        con.execute("INSERT OR IGNORE INTO cutie_custom_embeds(guild_id) VALUES(?)", (guild_id,))
+        query = ", ".join(f"{key}=?" for key in updates)
+        con.execute(f"UPDATE cutie_custom_embeds SET {query} WHERE guild_id=?",
+                    (*updates.values(), guild_id))
+
+
 async def setup(bot: commands.Bot):
     init_db()
     bot.add_view(EmbedResponseView())

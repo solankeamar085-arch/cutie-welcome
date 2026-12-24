@@ -134,6 +134,15 @@ def scan_guild(
     return findings
 
 
+def _remediation_preflight(bot_member: discord.Member | None, actor: discord.Member) -> bool:
+    """Fail closed unless fresh Discord member snapshots authorize role edits."""
+    return bool(
+        bot_member is not None
+        and bot_member.guild_permissions.manage_roles
+        and actor.guild_permissions.manage_roles
+    )
+
+
 def _report_embed(guild: discord.Guild, findings: list[Finding], dangerous_only: bool = False) -> discord.Embed:
     filtered = [f for f in findings if f.severity in {"CRITICAL", "HIGH"}] if dangerous_only else findings
     critical = sum(f.severity == "CRITICAL" for f in filtered)
@@ -293,9 +302,9 @@ class ProtectionApplyView(discord.ui.View):
                 ephemeral=True,
             )
             return
-        if fresh_bot_member is None or not fresh_actor.guild_permissions.manage_roles:
+        if not _remediation_preflight(fresh_bot_member, fresh_actor):
             await interaction.followup.send(
-                "Fresh bot/actor Manage Roles verification failed; no changes were made. Run a new scan.",
+                "Fresh Discord snapshot verification failed: CUTIE and the actor both need Manage Roles; no changes were made. Run a new scan.",
                 ephemeral=True,
             )
             return

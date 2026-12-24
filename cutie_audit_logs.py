@@ -172,18 +172,20 @@ class SecurityLogsPanel(discord.ui.View):
         for key, (name, purpose) in CHANNELS.items():
             existing_id = cfg.get(f"{key}_channel_id")
             channel = guild.get_channel(int(existing_id)) if existing_id else None
-            if not isinstance(channel, discord.TextChannel):
-                channel = discord.utils.get(guild.text_channels, name=name)
+            if not isinstance(channel, discord.TextChannel) or channel.category_id != category.id:
+                channel = discord.utils.get(category.text_channels, name=name)
             try:
                 if channel:
+                    # Dedicated log channels inherit the private category's access
+                    # rules; remove any stale per-channel grants that could leak logs.
                     await channel.edit(category=category, topic=f"CUTIE private audit channel • {purpose}",
-                                      overwrites={**channel.overwrites, **overwrites},
-                                      reason="CUTIE Security Logs Studio: repair log channel")
+                                      overwrites={},
+                                      reason="CUTIE Security Logs Studio: repair private log channel")
                     reused.append(name)
                 else:
                     channel = await guild.create_text_channel(
                         name, category=category, topic=f"CUTIE private audit channel • {purpose}",
-                        overwrites=overwrites, reason="CUTIE Security Logs Studio: create audit channel",
+                        overwrites={}, reason="CUTIE Security Logs Studio: create private audit channel",
                     )
                     created.append(name)
                 channel_ids[key] = channel.id

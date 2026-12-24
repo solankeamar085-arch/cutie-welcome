@@ -4,6 +4,7 @@ The panel intentionally does not mass-apply channel overwrites: those can replac
 existing custom permission rules. Configure the Mute Role per channel manually.
 """
 import discord
+from success_messages import animate_interaction_success
 from discord import app_commands
 
 ACCENT = 0xECA9D2
@@ -110,7 +111,7 @@ class ImportantRolesView(discord.ui.View):
         if failed:
             result += "\n⚠️ Failed: " + ", ".join(failed)
         result += "\n🔇 Mute Role created with no global overwrite. Configure deny permissions in each intended channel."
-        await interaction.followup.send(result, ephemeral=True)
+        await animate_interaction_success(interaction, "14 Role Presets Processed! 🎀", result, 0xF4B8D7, "✨  ✧  🛡️  ✧  🎁")
 
     @discord.ui.button(label="Assign Selected Role", emoji="🎁", style=discord.ButtonStyle.primary, row=2)
     async def assign_role(self, interaction, button):
@@ -137,7 +138,7 @@ class ImportantRolesView(discord.ui.View):
             return await interaction.response.send_message("CUTIE cannot manage this member because their highest role is above or equal to the bot's role.", ephemeral=True)
         try:
             await member.add_roles(role, reason=f"CUTIE Important Roles panel used by server owner {interaction.user}")
-            await interaction.response.send_message(f"✅ Assigned {role.mention} to {member.mention}.", ephemeral=True)
+            await animate_interaction_success(interaction, "Role Assigned Successfully! 🎁", f"{role.mention} has been assigned to {member.mention}.", 0xBFE8D0, "🎁  ✧  🛡️  ✧  💗")
         except discord.Forbidden:
             await interaction.response.send_message("Discord blocked the role change. Check Manage Roles and role hierarchy.", ephemeral=True)
         except discord.HTTPException:

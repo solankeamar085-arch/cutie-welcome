@@ -55,8 +55,8 @@ class EmbedMessageTests(unittest.TestCase):
     def test_studio_has_preview_publish_and_edit_controls(self):
         view = embed_message.EmbedStudioView(123)
         labels = {item.label for item in view.children if hasattr(item, "label")}
-        self.assertTrue({"Edit Content + Color", "Edit Fields", "Banner URL", "Preview",
-                         "Clear Banner", "Publish Embed", "Refresh Panel"}.issubset(labels))
+        self.assertTrue({"Edit Content + Color", "Edit Fields", "Banner Upload Help", "Preview",
+                         "Clear Banner", "Publish Embed", "Response Role Setup", "Refresh Panel"}.issubset(labels))
 
 
 if __name__ == "__main__":

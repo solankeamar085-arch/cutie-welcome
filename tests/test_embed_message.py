@@ -11,6 +11,7 @@ class EmbedMessageTests(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
         embed_message.DB = Path(self.temp_dir.name) / "cutie-test.sqlite3"
         embed_message.EMBED_DIR = Path(self.temp_dir.name) / "banners"
+        embed_message.init_db()
         embed_message.config(123)
 
     def tearDown(self):

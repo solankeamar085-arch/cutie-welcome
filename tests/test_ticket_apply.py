@@ -49,10 +49,15 @@ class TicketApplyTests(unittest.TestCase):
         image_path = Path(self.temp_dir.name) / "banner.png"
         image_path.write_bytes(b"\x89PNG\r\n\x1a\nminimal")
         panel, upload = ticket_apply.panel_embed_and_file("Support title", "Panel description", image_path)
-        self.assertEqual(panel.title, "Support title")
-        self.assertEqual(panel.description, "Panel description")
-        self.assertEqual(panel.image.url, "attachment://banner.png")
-        self.assertEqual(upload.filename, "banner.png")
+        try:
+            self.assertEqual(panel.title, "Support title")
+            self.assertEqual(panel.description, "Panel description")
+            self.assertEqual(panel.image.url, "attachment://banner.png")
+            self.assertEqual(upload.filename, "banner.png")
+        finally:
+            # discord.File owns an open file handle; close it in the test so
+            # the suite does not leak handles or emit ResourceWarning.
+            upload.close()
 
     def test_report_embed_uses_real_line_breaks_and_contains_staff_details(self):
         report = ticket_apply.report_embed(

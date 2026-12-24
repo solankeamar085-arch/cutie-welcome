@@ -8,7 +8,7 @@ from security_automod_ui import AutomodConfigPanel, AutomodConfigModal
 CONFIG = {
     "enabled": False, "threshold": 5, "window_seconds": 10,
     "timeout_seconds": 300, "punishments": ["alert"],
-    "max_mentions": 5, "max_caps_percent": 75, "words": [], "allowed_domains": [],
+    "max_mentions": 5, "max_caps_percent": 75, "words": [], "allowed_domains": [], "alert_channel_id": None,
 }
 
 
@@ -43,7 +43,7 @@ class AutomodPanelAccessTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_advanced_modal_respects_discord_five_input_limit(self):
         modal = self.make_modal(AutomodConfigPanel(guild_id=123, user_id=456), "advanced")
-        self.assertEqual(len(modal.children), 4)
+        self.assertEqual(len(modal.children), 5)
 
     async def test_modal_submit_rejects_non_opener(self):
         panel = AutomodConfigPanel(guild_id=123, user_id=456)
@@ -101,3 +101,9 @@ class AutomodPanelAccessTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    async def test_advanced_modal_exposes_alert_channel_setting(self):
+        modal = self.make_modal(AutomodConfigPanel(guild_id=123, user_id=456), "advanced")
+        labels = [item.label for item in modal.children]
+        self.assertIn("Alert channel ID (blank = security log)", labels)
+        self.assertEqual(len(modal.children), 5)

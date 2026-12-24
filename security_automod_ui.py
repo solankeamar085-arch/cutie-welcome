@@ -27,7 +27,13 @@ class AutomodConfigModal(discord.ui.Modal):
             self.max_caps = discord.ui.TextInput(label="Max caps percentage (1–100)", default=str(config["max_caps_percent"]), max_length=3)
             self.words = discord.ui.TextInput(label="Blocked words/phrases (comma-separated)", default=",".join(config["words"]), max_length=1000, required=False)
             self.allowed_domains = discord.ui.TextInput(label="Allowed link domains (comma-separated)", default=",".join(config["allowed_domains"]), max_length=1000, required=False)
-            for item in (self.max_mentions, self.max_caps, self.words, self.allowed_domains):
+            self.alert_channel = discord.ui.TextInput(
+                label="Alert channel ID (blank = security log)",
+                default=str(config.get("alert_channel_id") or ""),
+                max_length=20,
+                required=False,
+            )
+            for item in (self.max_mentions, self.max_caps, self.words, self.allowed_domains, self.alert_channel):
                 self.add_item(item)
 
     async def on_submit(self, interaction):
@@ -62,6 +68,10 @@ class AutomodConfigModal(discord.ui.Modal):
                     "max_caps_percent": int(self.max_caps.value),
                     "words": [x.strip() for x in self.words.value.split(",") if x.strip()],
                     "allowed_domains": [x.strip() for x in self.allowed_domains.value.split(",") if x.strip()],
+                    "alert_channel_id": (
+                        int(self.alert_channel.value.strip())
+                        if self.alert_channel.value.strip() else None
+                    ),
                 })
             saved = await save_automod_config(interaction.guild_id, self.rule, cfg, interaction.user.id)
             section_name = "basic" if self.section == "basic" else "advanced"

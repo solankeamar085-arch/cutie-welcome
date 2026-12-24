@@ -11,7 +11,7 @@ class WhitelistModalGuardTests(unittest.IsolatedAsyncioTestCase):
             guild_id=guild_id,
             guild=SimpleNamespace(id=guild_id, owner_id=1),
             user=SimpleNamespace(id=user_id, roles=[]),
-            response=SimpleNamespace(send_message=AsyncMock()),
+            response=SimpleNamespace(send_message=AsyncMock(), is_done=lambda: False),
         )
 
     async def test_modal_snapshots_selected_category(self):
@@ -56,9 +56,8 @@ class WhitelistModalGuardTests(unittest.IsolatedAsyncioTestCase):
             response=SimpleNamespace(send_message=AsyncMock()),
         )
         with patch.object(security_whitelist_ui, "staff_permission_allowed", AsyncMock(return_value=True)):
-            with patch.object(security_whitelist_ui, "remove_whitelist_entry", AsyncMock(return_value=True)) as remove:
+            with patch("security_whitelist_ui.remove_whitelist_entry", AsyncMock(return_value=True)) as remove:
                 await modal.on_submit(interaction)
-            await modal.on_submit(interaction)
         remove.assert_awaited_once_with(123, "automod", "member", 12345678901234567, 456)
 
 

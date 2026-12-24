@@ -68,28 +68,19 @@ def _channel_line(label, channel_id):
 
 def panel_embed(guild_id):
     cfg = get_config(guild_id)
-    e = discord.Embed(
-        title="୨୧ CUTIE • THREAT / QUESTION STUDIO ♡",
-        description=(
-            "Configure question submissions, public question posts, discussion threads, roles and reaction emojis.
-"
-            "Settings save automatically per server. Use **/threat ask** in the configured Question Channel to submit.
-
-"
-            + _channel_line("Question Channel", cfg["question_channel_id"]) + "\n"
-            + _channel_line("Question Post Channel", cfg["question_post_channel_id"]) + "\n"
-            + _channel_line("Thread Post Channel", cfg["thread_post_channel_id"]) + "\n"
-            + f"**Question Submit Role:** <@&{cfg['submit_role_id']}>\n" if cfg["submit_role_id"] else
-            _channel_line("Question Channel", cfg["question_channel_id"]) + "\n"
-            + _channel_line("Question Post Channel", cfg["question_post_channel_id"]) + "\n"
-            + _channel_line("Thread Post Channel", cfg["thread_post_channel_id"]) + "\n"
-            + "**Question Submit Role:** Any member (admins can always manage)\n"
-            + f"**Threat Staff Role:** {'<@&'+str(cfg['staff_role_id'])+'>' if cfg['staff_role_id'] else 'Not set'}\n"
-            + f"**Reaction Emojis:** {cfg['reaction_emojis']}\n"
-            + f"**Status:** {'Enabled' if cfg['enabled'] else 'Disabled'}"
-        ),
-        color=discord.Color(PINK),
-    )
+    description = "\n".join([
+        "Configure question submissions, public question posts, discussion threads, roles and reaction emojis.",
+        "Settings save automatically per server. Use **/threat ask** in the configured Question Channel to submit.",
+        "",
+        _channel_line("Question Channel", cfg["question_channel_id"]),
+        _channel_line("Question Post Channel", cfg["question_post_channel_id"]),
+        _channel_line("Thread Post Channel", cfg["thread_post_channel_id"]),
+        f"**Question Submit Role:** <@&{cfg['submit_role_id']}>" if cfg["submit_role_id"] else "**Question Submit Role:** Any member (admins can always manage)",
+        f"**Threat Staff Role:** <@&{cfg['staff_role_id']}>" if cfg["staff_role_id"] else "**Threat Staff Role:** Not set",
+        f"**Reaction Emojis:** {cfg['reaction_emojis']}",
+        f"**Status:** {'Enabled' if cfg['enabled'] else 'Disabled'}",
+    ])
+    e = discord.Embed(title="୨୧ CUTIE • THREAT / QUESTION STUDIO ♡", description=description, color=discord.Color(PINK))
     e.set_footer(text="CUTIE • Threat & Questions • Settings persist after restart ♡")
     return e
 

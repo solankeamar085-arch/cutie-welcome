@@ -1,0 +1,67 @@
+"""Shared staged, animated-style success feedback for CUTIE Discord features.
+
+Discord messages cannot animate plain text. CUTIE creates a short loading -> sparkle ->
+success embed transition, then leaves a feature-specific final confirmation.
+"""
+import asyncio
+
+import discord
+
+DEFAULT_COLOR = 0xF4B8D7
+DEFAULT_THEME = "🌸  ✧  💫  ✧  🎀"
+
+
+def success_embed(title, description, color=DEFAULT_COLOR, theme=DEFAULT_THEME):
+    embed = discord.Embed(
+        title=f"✨ {title}",
+        description=f"{theme}\n\n{description}\n\n╰┈➤ **Completed successfully • CUTIE** 💗",
+        color=discord.Color(color),
+        timestamp=discord.utils.utcnow(),
+    )
+    embed.set_footer(text="CUTIE • Sweet little success 🌷")
+    return embed
+
+
+def loading_embed(title="CUTIE is working…", color=DEFAULT_COLOR, theme=DEFAULT_THEME):
+    embed = discord.Embed(
+        title=f"⏳ {title}",
+        description=f"{theme}\n\nA little moment… CUTIE is processing your request ♡",
+        color=discord.Color(color),
+        timestamp=discord.utils.utcnow(),
+    )
+    embed.set_footer(text="CUTIE • Please wait a little 🌷")
+    return embed
+
+
+async def animate_interaction_success(
+    interaction, title, description, color=DEFAULT_COLOR, theme=DEFAULT_THEME, ephemeral=True
+):
+    """Send or follow up with a three-stage confirmation without double-responding."""
+    if interaction.response.is_done():
+        message = await interaction.followup.send(
+            embed=loading_embed("Finishing up…", color, theme),
+            ephemeral=ephemeral,
+            wait=True,
+        )
+        edit = message.edit
+    else:
+        await interaction.response.send_message(
+            embed=loading_embed("Saving your cute changes…", color, theme),
+            ephemeral=ephemeral,
+        )
+        edit = interaction.edit_original_response
+
+    await asyncio.sleep(0.25)
+    await edit(embed=loading_embed("✨ Almost ready…", color, "🌸  →  💫  →  🎀"))
+    await asyncio.sleep(0.25)
+    await edit(embed=success_embed(title, description, color, theme))
+
+
+async def animate_prefix_success(ctx, title, description, color=DEFAULT_COLOR, theme=DEFAULT_THEME):
+    """Send a prefix-command confirmation and animate it by editing the same message."""
+    message = await ctx.send(embed=loading_embed("Finishing your action…", color, theme))
+    await asyncio.sleep(0.25)
+    await message.edit(embed=loading_embed("✨ Almost ready…", color, "🌸  →  💫  →  🎀"))
+    await asyncio.sleep(0.25)
+    await message.edit(embed=success_embed(title, description, color, theme))
+    return message

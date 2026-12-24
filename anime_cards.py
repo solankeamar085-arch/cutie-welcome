@@ -135,12 +135,13 @@ async def spawn_card(bot, guild_id, test=False):
     embed.set_footer(text="CUTIE Anime Cards • Collect your favorite characters ♡")
     if gif_url:
         embed.set_image(url=gif_url)
-    view = SpawnCardView(guild_id, name, series)
+    view = SpawnCardView(guild_id, name, series, message_id=None)
     try:
         message = await channel.send(embed=embed, view=view)
     except discord.HTTPException:
         return False, "I couldn't post the anime card. Check my channel permissions."
     now = time.time()
+    view.message_id = message.id
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("""INSERT INTO anime_active_spawn
             (guild_id,character_name,anime_title,gif_url,spawned_at,expires_at,message_id,channel_id)
@@ -162,9 +163,9 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
         max_length=80, required=True,
     )
 
-    def __init__(self, guild_id, expected_name, anime_title):
+    def __init__(self, guild_id, expected_name, anime_title, message_id):
         super().__init__()
-        self.guild_id, self.expected_name, self.anime_title = guild_id, expected_name, anime_title
+        self.guild_id, self.expected_name, self.anime_title, self.message_id = guild_id, expected_name, anime_title, message_id
 
     async def on_submit(self, interaction: discord.Interaction):
         entered = " ".join(self.character_name.value.casefold().split())
@@ -177,11 +178,11 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
         async with DB_LOCK:
             async with aiosqlite.connect(DB_PATH) as db:
                 cur = await db.execute(
-                    "SELECT expires_at FROM anime_active_spawn WHERE guild_id=? AND character_name=?",
+                    "SELECT expires_at,message_id FROM anime_active_spawn WHERE guild_id=? AND character_name=?",
                     (self.guild_id, self.expected_name),
                 )
                 row = await cur.fetchone()
-                if not row or row[0] < time.time():
+                if not row or row[0] < time.time() or row[1] != self.message_id:
                     return await interaction.response.send_message(
                         "This anime card has expired. Wait for the next spawn! 🌸", ephemeral=True)
                 await db.execute("""INSERT INTO anime_collection
@@ -198,15 +199,15 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
 
 
 class SpawnCardView(discord.ui.View):
-    def __init__(self, guild_id, name, series):
+    def __init__(self, guild_id, name, series, message_id=None):
         super().__init__(timeout=None)
-        self.guild_id, self.name, self.series = guild_id, name, series
+        self.guild_id, self.name, self.series, self.message_id = guild_id, name, series, message_id
 
     @discord.ui.button(label="Collect Card", emoji="💗", style=discord.ButtonStyle.primary, custom_id="anime:collect")
     async def collect(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not interaction.guild:
             return await interaction.response.send_message("Use this inside a server.", ephemeral=True)
-        await interaction.response.send_modal(CollectAnimeModal(self.guild_id, self.name, self.series))
+        await interaction.response.send_modal(CollectAnimeModal(self.guild_id, self.name, self.series, self.message_id))
 
 
 class ChannelConfigView(discord.ui.View):
@@ -377,5 +378,12 @@ def register_commands(bot):
 async def setup(bot):
     await init_db()
     register_commands(bot)
+    # Restore persistent collect buttons for cards still active after a restart.
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(\"SELECT guild_id,character_name,anime_title,message_id,expires_at FROM anime_active_spawn\")
+        active = await cur.fetchall()
+    for guild_id, name, series, message_id, expires_at in active:
+        if message_id and expires_at > time.time():
+            bot.add_view(SpawnCardView(guild_id, name, series, message_id), message_id=message_id)
     if not spawn_scheduler.is_running():
         spawn_scheduler.start()

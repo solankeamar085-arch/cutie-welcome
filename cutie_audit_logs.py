@@ -84,8 +84,12 @@ async def send_log(guild: discord.Guild, key: str, title: str, description: str,
     try:
         cfg = await get_log_settings(guild.id)
         channel_id = cfg.get(f"{key}_channel_id")
-        channel = guild.get_channel(int(channel_id)) if channel_id else None
+        if not channel_id:
+            log.warning("Audit log channel is not configured: guild=%s key=%s; run /imp logs.", guild.id, key)
+            return
+        channel = guild.get_channel(int(channel_id))
         if not isinstance(channel, discord.TextChannel):
+            log.warning("Configured audit log channel is missing or inaccessible: guild=%s key=%s channel_id=%s; run /imp logs to repair.", guild.id, key, channel_id)
             return
         embed = discord.Embed(
             title=_safe_text(title, 250),
@@ -168,18 +172,20 @@ class SecurityLogsPanel(discord.ui.View):
         for key, (name, purpose) in CHANNELS.items():
             existing_id = cfg.get(f"{key}_channel_id")
             channel = guild.get_channel(int(existing_id)) if existing_id else None
-            if not isinstance(channel, discord.TextChannel):
-                channel = discord.utils.get(guild.text_channels, name=name)
+            if not isinstance(channel, discord.TextChannel) or channel.category_id != category.id:
+                channel = discord.utils.get(category.text_channels, name=name)
             try:
                 if channel:
+                    # Dedicated log channels inherit the private category's access
+                    # rules; remove any stale per-channel grants that could leak logs.
                     await channel.edit(category=category, topic=f"CUTIE private audit channel • {purpose}",
-                                      overwrites={**channel.overwrites, **overwrites},
-                                      reason="CUTIE Security Logs Studio: repair log channel")
+                                      overwrites={},
+                                      reason="CUTIE Security Logs Studio: repair private log channel")
                     reused.append(name)
                 else:
                     channel = await guild.create_text_channel(
                         name, category=category, topic=f"CUTIE private audit channel • {purpose}",
-                        overwrites=overwrites, reason="CUTIE Security Logs Studio: create audit channel",
+                        overwrites={}, reason="CUTIE Security Logs Studio: create private audit channel",
                     )
                     created.append(name)
                 channel_ids[key] = channel.id
@@ -192,15 +198,20 @@ class SecurityLogsPanel(discord.ui.View):
             result += "\n⚠️ Failed: " + ", ".join(errors)
         result += "\n🔒 Private by default: server owner + CUTIE. Give trusted staff read-only access manually if desired."
         await interaction.followup.send(result, ephemeral=True)
+        if len(channel_ids) == len(CHANNELS):
+            await send_log(
+                guild, "cutie", "🛡️ Security Logs Created / Repaired",
+                f"Server owner: {interaction.user.mention} ({interaction.user.id})\nCategory: {category.mention}\nCreated: {len(created)}\nRepaired / reused: {len(reused)}\nSaved log channels: {len(channel_ids)}/6",
+            )
 
     @discord.ui.button(label="Refresh Panel", emoji="🔄", style=discord.ButtonStyle.secondary)
     async def refresh_panel(self, interaction, button):
         await interaction.response.edit_message(embed=panel_embed(await get_log_settings(self.guild_id)), view=self)
 
 
-async def _audit_actor(guild, action, target_id, *, max_age=8):
+async def _audit_actor(guild, action, target_id, *, max_age=15):
     try:
-        async for entry in guild.audit_logs(limit=8, action=action):
+        async for entry in guild.audit_logs(limit=15, action=action):
             if entry.target and getattr(entry.target, "id", None) == target_id:
                 age = (discord.utils.utcnow() - entry.created_at).total_seconds()
                 if age <= max_age:
@@ -213,28 +224,48 @@ async def _audit_actor(guild, action, target_id, *, max_age=8):
 async def setup(bot):
     await init_db()
 
-    async def on_message_delete(message):
-        if not message.guild or message.author.bot:
+    async def on_raw_message_delete(payload):
+        guild = bot.get_guild(payload.guild_id) if payload.guild_id else None
+        channel = guild.get_channel(payload.channel_id) if guild else None
+        cached = payload.cached_message
+        if guild is None or channel is None:
+            log.warning("Raw message delete could not resolve guild/channel: guild=%s channel=%s", payload.guild_id, payload.channel_id)
             return
-        await send_log(message.guild, "messages", "🗑️ Message Deleted",
-                       f"Author: {message.author.mention} ({message.author.id})\nChannel: {message.channel.mention}\nMessage ID: {message.id}",
-                       fields=[("Deleted content", message.content or "[No cached text / attachment-only message]"),
-                               ("Attachments", "\n".join(a.url for a in message.attachments) or "None")])
+        if cached and cached.author.bot:
+            return
+        author = f"{cached.author.mention} ({cached.author.id})" if cached else "Unknown / uncached"
+        content = cached.content if cached else "[Message was not cached; content unavailable]"
+        attachments = "\n".join(a.url for a in cached.attachments) if cached else "Unavailable (uncached)"
+        await send_log(guild, "messages", "🗑️ Message Deleted",
+                       f"Author: {author}\nChannel: {channel.mention}\nMessage ID: {payload.message_id}\nJump link: https://discord.com/channels/{guild.id}/{channel.id}/{payload.message_id}",
+                       fields=[("Deleted content", content or "[No text content]"), ("Attachments", attachments or "None")])
 
-    async def on_bulk_message_delete(messages):
-        messages = list(messages)
-        if not messages or not messages[0].guild:
+    async def on_raw_bulk_message_delete(payload):
+        guild = bot.get_guild(payload.guild_id) if payload.guild_id else None
+        channel = guild.get_channel(payload.channel_id) if guild else None
+        if guild is None or channel is None:
+            log.warning("Raw bulk delete could not resolve guild/channel: guild=%s channel=%s", payload.guild_id, payload.channel_id)
             return
-        guild = messages[0].guild
+        ids = list(payload.message_ids)
         await send_log(guild, "messages", "🗑️ Bulk Messages Deleted",
-                       f"Channel: {messages[0].channel.mention}\nMessages: {len(messages)}\nIDs: " + ", ".join(str(m.id) for m in messages[:30]))
+                       f"Channel: {channel.mention}\nMessages: {len(ids)}\nMessage IDs (first 30): " + ", ".join(str(message_id) for message_id in ids[:30]))
 
-    async def on_message_edit(before, after):
-        if not before.guild or before.author.bot or before.content == after.content:
+    async def on_raw_message_edit(payload):
+        guild = bot.get_guild(payload.guild_id) if payload.guild_id else None
+        channel = guild.get_channel(payload.channel_id) if guild else None
+        cached = payload.cached_message
+        after_content = payload.data.get("content")
+        if guild is None or channel is None or after_content is None:
             return
-        await send_log(before.guild, "messages", "✏️ Message Edited",
-                       f"Author: {before.author.mention} ({before.author.id})\nChannel: {before.channel.mention}\nMessage: https://discord.com/channels/{before.guild.id}/{before.channel.id}/{before.id}",
-                       fields=[("Before", before.content or "[empty]"), ("After", after.content or "[empty]")])
+        if cached and cached.author.bot:
+            return
+        before_content = cached.content if cached else "[Before text unavailable (uncached)]"
+        if cached and before_content == after_content:
+            return
+        author = f"{cached.author.mention} ({cached.author.id})" if cached else "Unknown / uncached"
+        await send_log(guild, "messages", "✏️ Message Edited",
+                       f"Author: {author}\nChannel: {channel.mention}\nMessage ID: {payload.message_id}\nJump link: https://discord.com/channels/{guild.id}/{channel.id}/{payload.message_id}",
+                       fields=[("Before", before_content or "[empty]"), ("After", after_content or "[empty]")])
 
     async def on_member_update(before, after):
         if before.guild is None:
@@ -242,6 +273,8 @@ async def setup(bot):
         added = [r.mention for r in after.roles if r not in before.roles]
         removed = [r.mention for r in before.roles if r not in after.roles]
         if added or removed:
+            # Discord audit entries may arrive just after the gateway role update.
+            await asyncio.sleep(0.6)
             actor, reason = await _audit_actor(after.guild, discord.AuditLogAction.member_role_update, after.id)
             await send_log(after.guild, "members", "🎭 Member Role Assignment Changed",
                            f"Member: {after.mention} ({after.id})\nChanged by: {actor.mention if actor else 'Unknown / self-assigned'}\nReason: {reason or 'No reason provided'}",
@@ -271,11 +304,13 @@ async def setup(bot):
                            f"Member: {member} ({member.id})\nCould be a voluntary leave or kick; Discord audit entry wasn't available.")
 
     async def on_member_ban(guild, user):
+        await asyncio.sleep(0.8)
         actor, reason = await _audit_actor(guild, discord.AuditLogAction.ban, user.id)
         await send_log(guild, "moderation", "🔨 Member Banned",
                        f"Target: {user} ({user.id})\nModerator: {actor.mention if actor else 'Unknown'}\nReason: {reason or 'No reason provided'}", color=0xE74C3C)
 
     async def on_member_unban(guild, user):
+        await asyncio.sleep(0.8)
         actor, reason = await _audit_actor(guild, discord.AuditLogAction.unban, user.id)
         await send_log(guild, "moderation", "♻️ Member Unbanned",
                        f"Target: {user} ({user.id})\nModerator: {actor.mention if actor else 'Unknown'}\nReason: {reason or 'No reason provided'}", color=0x2ECC71)
@@ -359,7 +394,7 @@ async def setup(bot):
 
     # add_listener preserves existing welcome/goodbye and other bot.py event handlers.
     for event_name in (
-        "on_message_delete", "on_bulk_message_delete", "on_message_edit",
+        "on_raw_message_delete", "on_raw_bulk_message_delete", "on_raw_message_edit",
         "on_member_update", "on_member_join", "on_member_remove",
         "on_member_ban", "on_member_unban", "on_voice_state_update",
         "on_guild_update", "on_guild_role_create", "on_guild_role_delete", "on_guild_role_update",

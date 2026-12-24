@@ -12,6 +12,7 @@ from panel import HomePanel, home_embed, ColorStudioPanel
 import role_react
 import imp_roles
 import cutie_audit_logs
+import clear_messages
 import ticket_apply
 import leveling
 import overview
@@ -47,6 +48,7 @@ class CutieBot(commands.Bot):
         await role_react.setup(self)
         imp_roles.register_command(self)
         await cutie_audit_logs.setup(self)
+        clear_messages.register_commands(self)
         await ticket_apply.setup(self)
         await leveling.setup(self)
         await security.setup(self)

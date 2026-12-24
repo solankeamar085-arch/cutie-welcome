@@ -233,12 +233,23 @@ class ProtectionApplyView(discord.ui.View):
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
         changed, skipped, errors = 0, 0, []
+        try:
+            # Refresh role permission snapshots before editing. Discord role.edit
+            # submits the complete permission bitset, so using stale cache data
+            # could unintentionally revert unrelated permission changes.
+            fresh_roles = {role.id: role for role in await parent.guild.fetch_roles()}
+        except discord.HTTPException as exc:
+            await interaction.followup.send(
+                f"Could not refresh server roles safely; no changes were made ({type(exc).__name__}).",
+                ephemeral=True,
+            )
+            return
         for key in list(parent.selected):
             finding = parent.eligible.get(key)
             if finding is None:
                 skipped += 1
                 continue
-            role = parent.guild.get_role(finding.target_id)
+            role = fresh_roles.get(finding.target_id)
             if role is None or role.is_default() or role.managed:
                 skipped += 1
                 continue
@@ -246,6 +257,7 @@ class ProtectionApplyView(discord.ui.View):
                 skipped += 1
                 continue
             try:
+                # Re-check the exact flag against the freshly fetched role.
                 permissions = role.permissions
                 if not getattr(permissions, finding.permission, False):
                     skipped += 1

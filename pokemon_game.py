@@ -336,7 +336,7 @@ class StarterView(discord.ui.View):
             return
         sprite = ANIMATED_SPRITE.format(pokemon_id=pokemon_id)
         embed = pokemon_embed(name.title(), sprite, f"**{discord.utils.escape_markdown(interaction.user.display_name)}**, your journey begins with **{name.title()}**!\n\nUse C.catch pokemon-name when a wild Pokémon appears, and C.battle @member to challenge another trainer.", "🎉 Starter chosen!")
-        await interaction.response.edit_message(embed=embed, content=None, view=None)
+        await interaction.response.edit_message(embed=embed, content=None, view=None)\n        await animate_interaction_success(interaction, \"Starter Selected! 🌱\", f\"Your Pokémon journey begins with **{name.title()}**! 🎉\", 0xA7D8F4, \"🌱  ✧  🎒  ✧  💗\")
 
     @discord.ui.button(label="Bulbasaur", emoji="🌱", style=discord.ButtonStyle.success)
     async def bulbasaur(self, interaction: discord.Interaction, button: discord.ui.Button):

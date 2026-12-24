@@ -17,7 +17,7 @@ ROLE_DEFINITIONS = [
     ("🎧 Support Team", discord.Permissions(manage_messages=True)),
     ("🆘 Helper", discord.Permissions(moderate_members=True)),
     ("🔇 Mute Role", discord.Permissions()),
-    ("🤖 Bot Role", discord.Permissions(view_channels=True, send_messages=True, embed_links=True, attach_files=True, read_message_history=True)),
+    ("🤖 Bot Role", discord.Permissions(view_channel=True, send_messages=True, embed_links=True, attach_files=True, read_message_history=True)),
 ]
 ROLE_NAMES = {name for name, _ in ROLE_DEFINITIONS}
 

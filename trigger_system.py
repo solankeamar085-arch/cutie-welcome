@@ -3,6 +3,7 @@ import logging
 from pathlib import Path
 import aiosqlite
 import discord
+from success_messages import animate_interaction_success
 from discord import app_commands
 from config import DB_PATH, DATA_DIR, MAX_IMAGE_BYTES, ALLOWED_IMAGE_EXTENSIONS
 
@@ -283,7 +284,7 @@ class TriggerPanel(discord.ui.View):
             await db.execute("UPDATE custom_triggers SET enabled=? WHERE id=? AND guild_id=?",
                              (new_state, self.selected_id, self.guild_id))
             await db.commit()
-        await i.response.send_message(f"🔁 **{discord.utils.escape_markdown(row[1])}** is now {'ON' if new_state else 'OFF'}.", ephemeral=True)
+        await animate_interaction_success(i, "Trigger Status Updated!", f"🔁 **{discord.utils.escape_markdown(row[1])}** is now {'ON' if new_state else 'OFF'}.", 0xECA9D2, "🔄  ✧  💬  ✧  💗")
 
     @discord.ui.button(label="Delete Selected", emoji="🗑️", style=discord.ButtonStyle.danger, row=1)
     async def delete(self, i, b):
@@ -393,7 +394,7 @@ def register_command(bot):
         except (OSError, discord.HTTPException):
             log.exception("Trigger image upload save failed")
             return await i.response.send_message("Host data storage mein image save nahi hui; retry karo 💗", ephemeral=True)
-        return await i.response.send_message("🖼️ Image uploaded and saved! Trigger reply mein show hogi ♡", ephemeral=True)
+        return await animate_interaction_success(i, "Trigger Image Saved!", "🖼️ Image uploaded and saved! Trigger reply mein show hogi ♡", 0xECA9D2, "🖼️  ✧  💬  ✧  💗")
 
     @bot.tree.command(name="trigger", description="Open CUTIE custom trigger and management panel")
     @app_commands.guild_only()

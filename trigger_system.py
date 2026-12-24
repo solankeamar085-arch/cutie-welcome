@@ -8,6 +8,19 @@ from config import DB_PATH, DATA_DIR, MAX_IMAGE_BYTES, ALLOWED_IMAGE_EXTENSIONS
 
 log = logging.getLogger("cutie.trigger")
 
+def valid_image_bytes(extension, data):
+    if extension in {".jpg", ".jpeg"}:
+        return data.startswith(b"\xff\xd8\xff")
+    if extension == ".png":
+        return data.startswith(b"\x89PNG\r\n\x1a\n")
+    if extension == ".gif":
+        return data.startswith((b"GIF87a", b"GIF89a"))
+    if extension == ".webp":
+        return len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    return False
+
+
+
 
 async def setup(bot):
     async with aiosqlite.connect(DB_PATH) as db:

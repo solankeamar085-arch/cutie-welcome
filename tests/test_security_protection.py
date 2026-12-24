@@ -109,7 +109,19 @@ class ProtectionScannerTests(unittest.TestCase):
         self.assertIn("Findings: **0**", embed.description)
         embed = protection._report_embed(guild, findings)
         self.assertEqual(len(embed.fields), 12)
-        self.assertIn("Showing first 12", embed.footer.text)
+        self.assertIn("first 12 of 15 findings", embed.footer.text)
+
+    def test_report_discloses_fix_selector_limit_when_many_findings(self):
+        guild = MagicMock()
+        guild.name = "Test Server"
+        findings = [
+            protection.Finding(str(i), "Role", i, f"R{i}", "manage_guild",
+                              "HIGH", "server role permission", "detail", "fix")
+            for i in range(30)
+        ]
+        embed = protection._report_embed(guild, findings)
+        self.assertIn("first 12 of 30 findings", embed.footer.text)
+        self.assertIn("first 25 of 30 eligible role findings", embed.footer.text)
 
 
 if __name__ == "__main__":

@@ -209,9 +209,9 @@ class SecurityLogsPanel(discord.ui.View):
         await interaction.response.edit_message(embed=panel_embed(await get_log_settings(self.guild_id)), view=self)
 
 
-async def _audit_actor(guild, action, target_id, *, max_age=8):
+async def _audit_actor(guild, action, target_id, *, max_age=15):
     try:
-        async for entry in guild.audit_logs(limit=8, action=action):
+        async for entry in guild.audit_logs(limit=15, action=action):
             if entry.target and getattr(entry.target, "id", None) == target_id:
                 age = (discord.utils.utcnow() - entry.created_at).total_seconds()
                 if age <= max_age:
@@ -273,6 +273,8 @@ async def setup(bot):
         added = [r.mention for r in after.roles if r not in before.roles]
         removed = [r.mention for r in before.roles if r not in after.roles]
         if added or removed:
+            # Discord audit entries may arrive just after the gateway role update.
+            await asyncio.sleep(0.6)
             actor, reason = await _audit_actor(after.guild, discord.AuditLogAction.member_role_update, after.id)
             await send_log(after.guild, "members", "🎭 Member Role Assignment Changed",
                            f"Member: {after.mention} ({after.id})\nChanged by: {actor.mention if actor else 'Unknown / self-assigned'}\nReason: {reason or 'No reason provided'}",
@@ -302,11 +304,13 @@ async def setup(bot):
                            f"Member: {member} ({member.id})\nCould be a voluntary leave or kick; Discord audit entry wasn't available.")
 
     async def on_member_ban(guild, user):
+        await asyncio.sleep(0.8)
         actor, reason = await _audit_actor(guild, discord.AuditLogAction.ban, user.id)
         await send_log(guild, "moderation", "🔨 Member Banned",
                        f"Target: {user} ({user.id})\nModerator: {actor.mention if actor else 'Unknown'}\nReason: {reason or 'No reason provided'}", color=0xE74C3C)
 
     async def on_member_unban(guild, user):
+        await asyncio.sleep(0.8)
         actor, reason = await _audit_actor(guild, discord.AuditLogAction.unban, user.id)
         await send_log(guild, "moderation", "♻️ Member Unbanned",
                        f"Target: {user} ({user.id})\nModerator: {actor.mention if actor else 'Unknown'}\nReason: {reason or 'No reason provided'}", color=0x2ECC71)

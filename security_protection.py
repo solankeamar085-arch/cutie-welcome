@@ -212,7 +212,7 @@ class ProtectionConfirmButton(discord.ui.Button):
             return
         await interaction.response.send_message(
             "Final confirmation: this removes only the selected permission flags from eligible roles. "
-            "It skips @everyone, managed roles, owner-equivalent roles, and roles at/above CUTIE. "
+            "It skips @everyone, managed roles, and roles at/above CUTIE. "
             "Use the button below to apply.",
             ephemeral=True,
             view=ProtectionApplyView(self.parent_view),

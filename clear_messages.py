@@ -30,6 +30,7 @@ class ClearConfirmView(discord.ui.View):
         self.ctx = ctx
         self.member = member
         self.finished = False
+        self.prompt_message = None
 
     async def interaction_check(self, interaction):
         if interaction.user.id != self.ctx.author.id:
@@ -103,7 +104,8 @@ class ClearConfirmView(discord.ui.View):
                 failed += 1
 
         try:
-            await self.message.delete()
+            if self.prompt_message:
+                await self.prompt_message.delete()
         except (discord.NotFound, discord.Forbidden, discord.HTTPException):
             pass
 
@@ -163,7 +165,8 @@ async def clear_command(ctx, member: discord.Member = None):
         color=discord.Color(ACCENT),
     )
     embed.set_footer(text="Only the moderator who started this command can confirm.")
-    await ctx.send(embed=embed, view=ClearConfirmView(ctx, member))
+    view = ClearConfirmView(ctx, member)
+    view.prompt_message = await ctx.send(embed=embed, view=view)
 
 
 def register_commands(bot):

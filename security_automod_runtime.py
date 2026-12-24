@@ -58,6 +58,15 @@ async def handle_message(message: discord.Message):
         matched = detect_rule(rule, message, text, cfg, now, key)
         if not matched:
             continue
+        # Check the rule-specific whitelist as well as the global Automod
+        # exemption above. Otherwise entries such as everyone_here or links
+        # would be saved in the UI but silently ignored by runtime enforcement.
+        try:
+            if await is_whitelisted(guild.id, rule, member.id, {role.id for role in member.roles}):
+                continue
+        except Exception:
+            log.exception("Rule whitelist lookup failed for guild=%s rule=%s; enforcement skipped fail-closed", guild.id, rule)
+            continue
         await _execute_actions(message, rule, cfg)
         break
 

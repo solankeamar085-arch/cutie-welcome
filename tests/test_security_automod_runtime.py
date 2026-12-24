@@ -233,6 +233,42 @@ class AutomodConfiguredAlertChannelTests(unittest.IsolatedAsyncioTestCase):
         fallback.send.assert_not_awaited()
 
 
+class RuleSpecificWhitelistRuntimeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_matching_rule_checks_its_category_whitelist_before_actions(self):
+        import security_automod_runtime as runtime
+        from unittest.mock import patch
+        guild = SimpleNamespace(id=901)
+        author = SimpleNamespace(id=902, bot=False, roles=[])
+        message = SimpleNamespace(guild=guild, author=author, content="@everyone")
+        configs = {rule: {"enabled": rule == "everyone_here", "punishments": ["timeout"], "timeout_seconds": 300}
+                   for rule in runtime.RULES}
+        async def whitelist(guild_id, category, member_id, role_ids):
+            return category == "everyone_here"
+        with patch.object(runtime, "is_whitelisted", new=AsyncMock(side_effect=whitelist)), \
+             patch.object(runtime, "get_all_automod_configs", new=AsyncMock(return_value=configs)), \
+             patch.object(runtime, "_record_message"), \
+             patch.object(runtime, "detect_rule", return_value=True), \
+             patch.object(runtime, "_execute_actions", new=AsyncMock()) as execute:
+            await runtime.handle_message(message)
+        execute.assert_not_awaited()
+
+    async def test_rule_whitelist_database_error_skips_punishment(self):
+        import security_automod_runtime as runtime
+        from unittest.mock import patch
+        guild = SimpleNamespace(id=903)
+        author = SimpleNamespace(id=904, bot=False, roles=[])
+        message = SimpleNamespace(guild=guild, author=author, content="test")
+        configs = {rule: {"enabled": rule == "spam", "punishments": ["timeout"], "timeout_seconds": 300}
+                   for rule in runtime.RULES}
+        with patch.object(runtime, "is_whitelisted", new=AsyncMock(side_effect=[False, OSError("db unavailable")])), \
+             patch.object(runtime, "get_all_automod_configs", new=AsyncMock(return_value=configs)), \
+             patch.object(runtime, "_record_message"), \
+             patch.object(runtime, "detect_rule", return_value=True), \
+             patch.object(runtime, "_execute_actions", new=AsyncMock()) as execute:
+            await runtime.handle_message(message)
+        execute.assert_not_awaited()
+
+
 class EveryoneHereRuleTests(unittest.TestCase):
     def test_rule_detects_discord_broadcast_mention(self):
         message = SimpleNamespace(mention_everyone=True)

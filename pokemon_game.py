@@ -588,6 +588,26 @@ class PokemonGame:
                     except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError):
                         log.exception("PokeAPI fetch failed for guild %s", guild.id)
                         continue
+                    channel = guild.get_channel(config["spawn_channel_id"])
+                    if not isinstance(channel, discord.TextChannel):
+                        log.warning("Pokémon spawn skipped for guild %s: configured channel is missing/not text", guild.id)
+                        continue
+                    message = (
+                        f"୨୧ **A wild {discord.utils.escape_markdown(pokemon['name'])} appeared!** 🌿\\n\\n"
+                        f"💞 **Catch:** `C.catch {pokemon['name']}`\\n"
+                        "*Quick, before it escapes! ⏳*"
+                    )
+                    embed = pokemon_embed(
+                        pokemon["name"], pokemon["sprite"], message,
+                        type_label=pokemon.get("type_label", "🔹 Unknown"),
+                        stage=pokemon.get("stage", "Stage 1 • Basic"),
+                    )
+                    try:
+                        await channel.send(embed=embed)
+                    except discord.HTTPException:
+                        log.exception("Pokémon spawn message failed for guild %s; wild spawn not saved", guild.id)
+                        continue
+                    # Save the wild spawn and advance timer only after Discord confirms the post.
                     await spawn_wild(guild.id, pokemon["name"], pokemon["id"], pokemon["sprite"], config["despawn_seconds"])
                     async with aiosqlite.connect(DB_PATH) as db:
                         await db.execute("""
@@ -595,19 +615,6 @@ class PokemonGame:
                             ON CONFLICT(guild_id) DO UPDATE SET next_spawn_at=excluded.next_spawn_at
                         """, (guild.id, now + config["spawn_interval"]))
                         await db.commit()
-                    channel = guild.get_channel(config["spawn_channel_id"])
-                    if isinstance(channel, discord.TextChannel):
-                        message = (
-                            "୨୧ **A wild Pokémon appeared!** 🌿\n\n"
-                            "💞 **Catch:** `C.catch Pikachu` (replace Pikachu with the wild Pokémon's name)\n"
-                            "*Quick, before it escapes! ⏳*"
-                        )
-                        embed = pokemon_embed(
-                            pokemon["name"], pokemon["sprite"], message,
-                            type_label=pokemon.get("type_label", "🔹 Unknown"),
-                            stage=pokemon.get("stage", "Stage 1 • Basic"),
-                        )
-                        await channel.send(embed=embed)
             except Exception:
                 log.exception("Pokémon spawn scheduler error")
             await asyncio.sleep(30)

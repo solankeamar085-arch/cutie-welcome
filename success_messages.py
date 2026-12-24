@@ -1,7 +1,7 @@
-"""Shared staged, animated-style success feedback for CUTIE Discord features.
+"""Shared staged success feedback for CUTIE Discord features.
 
-Discord messages cannot animate plain text. CUTIE creates a short loading -> sparkle ->
-success embed transition, then leaves a feature-specific final confirmation.
+Discord cannot animate plain text; CUTIE edits the same embed through a short
+loading -> almost-ready -> success sequence, then leaves a feature-specific result.
 """
 import asyncio
 
@@ -14,7 +14,7 @@ DEFAULT_THEME = "🌸  ✧  💫  ✧  🎀"
 def success_embed(title, description, color=DEFAULT_COLOR, theme=DEFAULT_THEME):
     embed = discord.Embed(
         title=f"✨ {title}",
-        description=f"{theme}\n\n{description}\n\n╰┈➤ **Completed successfully • CUTIE** 💗",
+        description=f"{theme}\\n\\n{description}\\n\\n╰┈➤ **Completed successfully • CUTIE** 💗",
         color=discord.Color(color),
         timestamp=discord.utils.utcnow(),
     )
@@ -25,7 +25,7 @@ def success_embed(title, description, color=DEFAULT_COLOR, theme=DEFAULT_THEME):
 def loading_embed(title="CUTIE is working…", color=DEFAULT_COLOR, theme=DEFAULT_THEME):
     embed = discord.Embed(
         title=f"⏳ {title}",
-        description=f"{theme}\n\nA little moment… CUTIE is processing your request ♡",
+        description=f"{theme}\\n\\nA little moment… CUTIE is processing your request ♡",
         color=discord.Color(color),
         timestamp=discord.utils.utcnow(),
     )
@@ -34,9 +34,10 @@ def loading_embed(title="CUTIE is working…", color=DEFAULT_COLOR, theme=DEFAUL
 
 
 async def animate_interaction_success(
-    interaction, title, description, color=DEFAULT_COLOR, theme=DEFAULT_THEME, ephemeral=True
+    interaction, title, description, color=DEFAULT_COLOR, theme=DEFAULT_THEME,
+    ephemeral=True, image_url=None
 ):
-    """Send or follow up with a three-stage confirmation without double-responding."""
+    """Send or follow up with a staged confirmation without double-responding."""
     if interaction.response.is_done():
         message = await interaction.followup.send(
             embed=loading_embed("Finishing up…", color, theme),
@@ -54,11 +55,14 @@ async def animate_interaction_success(
     await asyncio.sleep(0.25)
     await edit(embed=loading_embed("✨ Almost ready…", color, "🌸  →  💫  →  🎀"))
     await asyncio.sleep(0.25)
-    final = success_embed(title, description, color, theme)\n    if image_url:\n        final.set_image(url=image_url)\n    await edit(embed=final)
+    final = success_embed(title, description, color, theme)
+    if image_url:
+        final.set_image(url=image_url)
+    await edit(embed=final)
 
 
 async def animate_prefix_success(ctx, title, description, color=DEFAULT_COLOR, theme=DEFAULT_THEME, final_embed=None):
-    """Send a prefix-command confirmation and animate it by editing the same message."""
+    """Send a prefix-command confirmation and animate it by editing one message."""
     message = await ctx.send(embed=loading_embed("Finishing your action…", color, theme))
     await asyncio.sleep(0.25)
     await message.edit(embed=loading_embed("✨ Almost ready…", color, "🌸  →  💫  →  🎀"))

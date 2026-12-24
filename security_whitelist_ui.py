@@ -81,20 +81,30 @@ class WhitelistTargetPicker(discord.ui.View):
                 changed = await remove_whitelist_entry(guild.id, self.category, self.target_type, target_id, interaction.user.id)
                 result = "Removed from whitelist" if changed else "No matching whitelist entry found"
             label = CATEGORY_LABELS[self.category]
-            status = "Added" if self.operation == "add" else "Removed"
             name = getattr(target, "display_name", getattr(target, "name", str(target_id)))
-            embed = discord.Embed(
-                title="CUTIE • Whitelist Success",
-                description=f"**{label}**\n{result}\nTarget: {name}",
-                color=discord.Color(0xF4B8D7),
-            )
-            embed.set_footer(text="CUTIE Security • Saved successfully 💗")
-            await interaction.response.send_message(embed=embed, ephemeral=True)
-            # Only animate after the database confirms the change/result.
-            for frame in ("💗 ✨ 💗", "✨ 💗 ✨", "💗 ✨ 💗"):
-                await asyncio.sleep(0.22)
-                embed.set_footer(text=f"CUTIE Security • {status} successfully {frame}")
-                await interaction.edit_original_response(embed=embed)
+            if changed:
+                status = "Added" if self.operation == "add" else "Removed"
+                embed = discord.Embed(
+                    title="CUTIE • Whitelist Success",
+                    description=f"**{label}**\\n{result}\\nTarget: {name}",
+                    color=discord.Color(0xF4B8D7),
+                )
+                embed.set_footer(text="CUTIE Security • Saved successfully 💗")
+                await interaction.response.send_message(embed=embed, ephemeral=True)
+                # Animate only when the database confirms a real mutation.
+                for frame in ("💗 ✨ 💗", "✨ 💗 ✨", "💗 ✨ 💗"):
+                    await asyncio.sleep(0.22)
+                    embed.set_footer(text=f"CUTIE Security • {status} successfully {frame}")
+                    await interaction.edit_original_response(embed=embed)
+            else:
+                # No-op outcomes are informative, not successful mutations.
+                embed = discord.Embed(
+                    title="CUTIE • Whitelist Unchanged",
+                    description=f"**{label}**\\n{result}\\nTarget: {name}",
+                    color=discord.Color(0x9B9B9B),
+                )
+                embed.set_footer(text="CUTIE Security • No changes were made")
+                await interaction.response.send_message(embed=embed, ephemeral=True)
         except Exception:
             log.exception("Whitelist UI operation failed")
             if not interaction.response.is_done():

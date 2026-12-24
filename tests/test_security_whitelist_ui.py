@@ -56,6 +56,42 @@ class WhitelistPickerGuardTests(unittest.IsolatedAsyncioTestCase):
         interaction.response.send_message.assert_awaited_once()
         self.assertIn("opened this whitelist panel", interaction.response.send_message.await_args.args[0])
 
+    async def test_noop_add_does_not_show_success_animation(self):
+        import security_whitelist_ui
+        panel = WhitelistPanel(guild_id=123, user_id=456)
+        picker = WhitelistTargetPicker(panel, "add", "member")
+        target = SimpleNamespace(id=987, display_name="Test Member")
+        picker.children[0].values = [target]
+        interaction = self.make_interaction()
+        interaction.guild = SimpleNamespace(id=123, owner_id=1, get_member=lambda _id: target)
+        interaction.response.send_message = AsyncMock()
+        interaction.edit_original_response = AsyncMock()
+        with patch.object(security_whitelist_ui, "staff_permission_allowed", AsyncMock(return_value=True)), \\
+             patch.object(security_whitelist_ui, "add_whitelist_entry", AsyncMock(return_value=False)):
+            await picker.on_target_selected(interaction)
+        embed = interaction.response.send_message.await_args.kwargs["embed"]
+        self.assertEqual(embed.title, "CUTIE • Whitelist Unchanged")
+        self.assertIn("Already whitelisted", embed.description)
+        interaction.edit_original_response.assert_not_awaited()
+
+    async def test_real_add_shows_success_animation(self):
+        import security_whitelist_ui
+        panel = WhitelistPanel(guild_id=123, user_id=456)
+        picker = WhitelistTargetPicker(panel, "add", "member")
+        target = SimpleNamespace(id=987, display_name="Test Member")
+        picker.children[0].values = [target]
+        interaction = self.make_interaction()
+        interaction.guild = SimpleNamespace(id=123, owner_id=1, get_member=lambda _id: target)
+        interaction.response.send_message = AsyncMock()
+        interaction.edit_original_response = AsyncMock()
+        with patch.object(security_whitelist_ui, "staff_permission_allowed", AsyncMock(return_value=True)), \\
+             patch.object(security_whitelist_ui, "add_whitelist_entry", AsyncMock(return_value=True)), \\
+             patch.object(security_whitelist_ui.asyncio, "sleep", AsyncMock()):
+            await picker.on_target_selected(interaction)
+        embed = interaction.response.send_message.await_args.kwargs["embed"]
+        self.assertEqual(embed.title, "CUTIE • Whitelist Success")
+        self.assertEqual(interaction.edit_original_response.await_count, 3)
+
     async def test_view_entries_reports_database_failure_safely(self):
         import security_whitelist_ui
         panel = WhitelistPanel(guild_id=123, user_id=456)

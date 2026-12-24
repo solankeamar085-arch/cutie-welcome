@@ -198,7 +198,7 @@ class ProtectionPreviewButton(discord.ui.Button):
                 lines.append(f"⚠️ Skip {role.mention}: role is at/above CUTIE's hierarchy.")
             else:
                 lines.append(f"Will remove **{finding.permission}** only from {role.mention}.")
-        await interaction.response.send_message("**Fix preview (no changes made):**\n" + "\n".join(lines), ephemeral=True)
+        self.parent_view.previewed = True\n        await interaction.response.send_message("**Fix preview (no changes made):**\n" + "\n".join(lines), ephemeral=True)
 
 
 class ProtectionConfirmButton(discord.ui.Button):

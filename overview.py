@@ -4,6 +4,8 @@ from discord import app_commands
 
 from config import DB_PATH
 from database import get_settings
+from security_automod import RULES, get_all_automod_configs
+from security_antinuke import RULES as ANTINUKE_RULES, get_rule_config
 import leveling
 
 ACCENT = 0xECA9D2
@@ -56,6 +58,29 @@ async def _snapshot(guild):
         ("Embed Links", bool(me and me.guild_permissions.embed_links)),
     ]
     return settings, level_cfg, ta, modules, security, role_panels, tickets, reports, applications
+
+
+async def _security_snapshot(guild_id):
+    """Return saved protection toggles and category whitelist counts; failures are marked unknown."""
+    try:
+        automod = await get_all_automod_configs(guild_id)
+        antinuke = {key: await get_rule_config(guild_id, key) for key in ANTINUKE_RULES}
+        with _db() as con:
+            whitelist_count = _count(con, "cutie_security_whitelist", guild_id)
+            staff_count = _count(con, "cutie_security_staff_access", guild_id)
+            case_count = _count(con, "cutie_moderation_cases", guild_id)
+        auto_on = sum(bool(cfg.get("enabled")) for cfg in automod.values())
+        anti_on = sum(bool(cfg.get("enabled")) for cfg in antinuke.values())
+        return {"known": True, "automod_on": auto_on, "automod_total": len(RULES),
+                "antinuke_on": anti_on, "antinuke_total": len(ANTINUKE_RULES),
+                "whitelist": whitelist_count, "staff": staff_count, "cases": case_count,
+                "everyone_here": bool(automod.get("everyone_here", {}).get("enabled"))}
+    except Exception:
+        import logging
+        logging.getLogger("cutie.overview").exception("Security overview snapshot failed for guild %s", guild_id)
+        return {"known": False, "automod_on": 0, "automod_total": len(RULES),
+                "antinuke_on": 0, "antinuke_total": len(ANTINUKE_RULES),
+                "whitelist": None, "staff": None, "cases": None, "everyone_here": None}
 
 
 def _utility_commands(bot):
@@ -120,6 +145,7 @@ async def build_overview(guild, bot=None):
     module_lines = "\n".join(f"{'🌷' if enabled else '🥀'} {name} • {'🟢 ON' if enabled else '🔴 OFF'}" for name, enabled in modules)
     utility_items = _utility_commands(bot)
     utility_ok, utility_total, utility_percent = _percent(utility_items)
+    sec_detail = await _security_snapshot(guild.id)
     utility_lines = "\n".join(f"{'🩵' if ok else '🩶'} {name}" for name, ok in utility_items)
 
     e = discord.Embed(
@@ -129,7 +155,25 @@ async def build_overview(guild, bot=None):
     )
     e.add_field(name="🌸 Active Modules", value=f"**{percent}%**  •  {active}/{total} enabled\n{_progress(percent)}", inline=True)
     e.add_field(name="🫧 Disabled Modules", value=f"**{100-percent}%**  •  {total-active}/{total} off\n{'🩶' * round((100-percent) / 10)}{'▫️' * (10-round((100-percent) / 10))}", inline=True)
-    e.add_field(name="🛡️ Security Status", value=f"**{sec_percent}% permission checks passed** • {sec_ok}/{len(security_checks)}\n{_progress(sec_percent, '💚', '❤️‍🩹')}\n{sec_lines}", inline=False)
+    if sec_detail["known"]:
+        security_detail_lines = (
+            f"🧹 Automod rules ON: **{sec_detail['automod_on']}/{sec_detail['automod_total']}**"
+            f"\n🌋 AntiNuke rules ON: **{sec_detail['antinuke_on']}/{sec_detail['antinuke_total']}**"
+            f"\n📣 Everyone / Here protection: **{'ON' if sec_detail['everyone_here'] else 'OFF'}**"
+            f"\n🧾 Whitelist entries: **{sec_detail['whitelist']}**"
+            f"\n👥 Staff profiles: **{sec_detail['staff']}**"
+            f"\n📚 Moderation cases: **{sec_detail['cases']}**"
+        )
+    else:
+        security_detail_lines = "\n⚠️ Saved security configuration couldn't be read. Counts are Unknown; refresh or check database logs."
+    e.add_field(
+        name="🛡️ Security Status",
+        value=f"**Discord permission checks: {sec_ok}/{len(security_checks)}**\n"
+              f"{_progress(sec_percent, '💚', '❤️‍🩹')}\n{sec_lines}\n\n"
+              f"**Security Configuration**\n{security_detail_lines}\n\n"
+              "_Enabled means saved as ON; this isn't a live detector/Discord permission health probe._",
+        inline=False,
+    )
     e.add_field(name="🧰 Utility Status", value=f"**{utility_percent}% available** • {utility_ok}/{utility_total} commands\n{_progress(utility_percent, '🩵', '🩶')}\n{utility_lines}\n🗃️ Database-backed settings", inline=False)
     e.add_field(name="🌷 Module Status", value=module_lines, inline=False)
     e.add_field(name="📊 Activity Snapshot", value=f"🎫 Tickets: **{tickets}**\n🚨 Reports: **{reports}**\n📝 Applications: **{applications}**\n🎀 Role panels: **{role_panels}**", inline=True)

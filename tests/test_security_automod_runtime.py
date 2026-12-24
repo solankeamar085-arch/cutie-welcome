@@ -230,3 +230,4 @@ class AutomodConfiguredAlertChannelTests(unittest.IsolatedAsyncioTestCase):
             })
         configured.send.assert_awaited_once()
         fallback.send.assert_not_awaited()
+\n\nclass EveryoneHereRuleTests(unittest.TestCase):\n    def test_rule_detects_discord_broadcast_mention(self):\n        message = SimpleNamespace(mention_everyone=True)\n        cfg = {"max_mentions": 5}\n        self.assertTrue(detect_rule("everyone_here", message, "@everyone important announcement", cfg, 1, (1, 2)))\n        self.assertTrue(detect_rule("everyone_here", message, "@here update", cfg, 1, (1, 2)))\n\n    def test_rule_does_not_trigger_without_broadcast_mention(self):\n        message = SimpleNamespace(mention_everyone=False)\n        cfg = {"max_mentions": 5}\n        self.assertFalse(detect_rule("everyone_here", message, "hello everyone", cfg, 1, (1, 2)))\n

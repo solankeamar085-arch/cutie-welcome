@@ -1,0 +1,284 @@
+import asyncio
+import logging
+import re
+
+import aiosqlite
+import discord
+from discord import app_commands
+
+from config import DB_PATH
+
+log = logging.getLogger("cutie.channelguard")
+ACCENT = 0xECA9D2
+INVITE_PATTERN = re.compile(
+    r"(?:https?://)?(?:discord\.gg/[A-Za-z0-9-]+|discord(?:app)?\.com/invite/[A-Za-z0-9-]+)",
+    re.IGNORECASE,
+)
+CONFIG_FIELDS = {
+    "link_channel_id", "media_channel_id", "count_channel_id",
+    "link_enabled", "media_enabled", "count_enabled",
+}
+
+
+async def init_db():
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("""
+            CREATE TABLE IF NOT EXISTS cutie_channelguard (
+                guild_id INTEGER PRIMARY KEY,
+                link_channel_id INTEGER,
+                media_channel_id INTEGER,
+                count_channel_id INTEGER,
+                link_enabled INTEGER NOT NULL DEFAULT 0,
+                media_enabled INTEGER NOT NULL DEFAULT 0,
+                count_enabled INTEGER NOT NULL DEFAULT 0,
+                count_next INTEGER NOT NULL DEFAULT 1,
+                count_last_user INTEGER
+            )
+        """)
+        await db.commit()
+
+
+async def get_config(guild_id: int) -> dict:
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT * FROM cutie_channelguard WHERE guild_id = ?", (guild_id,)
+        )
+        row = await cur.fetchone()
+    if row:
+        return dict(row)
+    defaults = {
+        "guild_id": guild_id, "link_channel_id": None, "media_channel_id": None,
+        "count_channel_id": None, "link_enabled": 0, "media_enabled": 0,
+        "count_enabled": 0, "count_next": 1, "count_last_user": None,
+    }
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT OR IGNORE INTO cutie_channelguard (guild_id) VALUES (?)",
+            (guild_id,),
+        )
+        await db.commit()
+    return defaults
+
+
+async def update_config(guild_id: int, **changes):
+    if not changes or any(key not in CONFIG_FIELDS for key in changes):
+        raise ValueError("Unsupported ChannelGuard setting")
+    current = await get_config(guild_id)
+    current.update(changes)
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("""
+            INSERT INTO cutie_channelguard (
+                guild_id, link_channel_id, media_channel_id, count_channel_id,
+                link_enabled, media_enabled, count_enabled, count_next, count_last_user
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(guild_id) DO UPDATE SET
+                link_channel_id=excluded.link_channel_id,
+                media_channel_id=excluded.media_channel_id,
+                count_channel_id=excluded.count_channel_id,
+                link_enabled=excluded.link_enabled,
+                media_enabled=excluded.media_enabled,
+                count_enabled=excluded.count_enabled
+        """, (
+            guild_id, current["link_channel_id"], current["media_channel_id"],
+            current["count_channel_id"], current["link_enabled"],
+            current["media_enabled"], current["count_enabled"],
+            current["count_next"], current["count_last_user"],
+        ))
+        await db.commit()
+
+
+async def save_count_state(guild_id: int, next_count: int, last_user: int):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT OR IGNORE INTO cutie_channelguard (guild_id) VALUES (?)",
+            (guild_id,),
+        )
+        await db.execute(
+            "UPDATE cutie_channelguard SET count_next = ?, count_last_user = ? WHERE guild_id = ?",
+            (next_count, last_user, guild_id),
+        )
+        await db.commit()
+
+
+def panel_embed(cfg: dict) -> discord.Embed:
+    def channel_line(channel_id, enabled):
+        channel = f"<#{channel_id}>" if channel_id else "Not selected"
+        state = "🟢 ON" if enabled else "⚪ OFF"
+        return f"{state} • {channel}"
+
+    embed = discord.Embed(
+        title="୨୧ CUTIE • ChannelGuard",
+        description=(
+            "Set up three purpose-only channels. CUTIE automatically removes messages "
+            "that don't match the selected channel's rules. Choose a channel below, "
+            "then use the ON/OFF buttons. 💗"
+        ),
+        color=ACCENT,
+    )
+    embed.add_field(name="🔗 Discord Invite Link Only", value=channel_line(cfg["link_channel_id"], cfg["link_enabled"]), inline=False)
+    embed.add_field(name="🖼️ Image / Video Only", value=channel_line(cfg["media_channel_id"], cfg["media_enabled"]), inline=False)
+    embed.add_field(name="🔢 Counting", value=channel_line(cfg["count_channel_id"], cfg["count_enabled"]), inline=False)
+    embed.add_field(name="Next count", value=str(cfg["count_next"]), inline=True)
+    embed.add_field(name="Last counter", value=f"<@{cfg['count_last_user']}>" if cfg["count_last_user"] else "None yet", inline=True)
+    embed.set_footer(text="CUTIE • ChannelGuard settings are saved per server")
+    return embed
+
+
+class ChannelGuardPanel(discord.ui.View):
+    def __init__(self, guild_id: int):
+        super().__init__(timeout=600)
+        self.guild_id = guild_id
+
+    async def interaction_check(self, interaction: discord.Interaction):
+        if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message(
+                "Manage Server permission is required to configure ChannelGuard 💗",
+                ephemeral=True,
+            )
+            return False
+        return True
+
+    async def refresh(self, interaction: discord.Interaction):
+        await interaction.response.edit_message(embed=panel_embed(await get_config(self.guild_id)), view=self)
+
+    @discord.ui.channel_select(
+        placeholder="Choose Discord invite-link channel",
+        channel_types=[discord.ChannelType.text],
+        min_values=1, max_values=1, row=0,
+    )
+    async def link_channel(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect):
+        await update_config(self.guild_id, link_channel_id=select.values[0].id)
+        await self.refresh(interaction)
+
+    @discord.ui.channel_select(
+        placeholder="Choose image/video-only channel",
+        channel_types=[discord.ChannelType.text],
+        min_values=1, max_values=1, row=1,
+    )
+    async def media_channel(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect):
+        await update_config(self.guild_id, media_channel_id=select.values[0].id)
+        await self.refresh(interaction)
+
+    @discord.ui.channel_select(
+        placeholder="Choose counting channel",
+        channel_types=[discord.ChannelType.text],
+        min_values=1, max_values=1, row=2,
+    )
+    async def count_channel(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect):
+        await update_config(self.guild_id, count_channel_id=select.values[0].id)
+        await self.refresh(interaction)
+
+    @discord.ui.button(label="Invite Links ON/OFF", emoji="🔗", style=discord.ButtonStyle.primary, row=3)
+    async def toggle_link(self, interaction: discord.Interaction, button: discord.ui.Button):
+        cfg = await get_config(self.guild_id)
+        if not cfg["link_channel_id"]:
+            return await interaction.response.send_message("Select the invite-link channel first 💗", ephemeral=True)
+        await update_config(self.guild_id, link_enabled=0 if cfg["link_enabled"] else 1)
+        await self.refresh(interaction)
+
+    @discord.ui.button(label="Media ON/OFF", emoji="🖼️", style=discord.ButtonStyle.primary, row=3)
+    async def toggle_media(self, interaction: discord.Interaction, button: discord.ui.Button):
+        cfg = await get_config(self.guild_id)
+        if not cfg["media_channel_id"]:
+            return await interaction.response.send_message("Select the image/video channel first 💗", ephemeral=True)
+        await update_config(self.guild_id, media_enabled=0 if cfg["media_enabled"] else 1)
+        await self.refresh(interaction)
+
+    @discord.ui.button(label="Counting ON/OFF", emoji="🔢", style=discord.ButtonStyle.primary, row=3)
+    async def toggle_count(self, interaction: discord.Interaction, button: discord.ui.Button):
+        cfg = await get_config(self.guild_id)
+        if not cfg["count_channel_id"]:
+            return await interaction.response.send_message("Select the counting channel first 💗", ephemeral=True)
+        await update_config(self.guild_id, count_enabled=0 if cfg["count_enabled"] else 1)
+        await self.refresh(interaction)
+
+    @discord.ui.button(label="Refresh", emoji="🔄", style=discord.ButtonStyle.secondary, row=4)
+    async def refresh_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.refresh(interaction)
+
+
+count_locks: dict[int, asyncio.Lock] = {}
+
+
+async def handle_message(message: discord.Message):
+    if message.guild is None or message.author.bot:
+        return
+    cfg = await get_config(message.guild.id)
+    channel_id = message.channel.id
+    mode = None
+    if cfg["link_enabled"] and cfg["link_channel_id"] == channel_id:
+        mode = "link"
+    elif cfg["media_enabled"] and cfg["media_channel_id"] == channel_id:
+        mode = "media"
+    elif cfg["count_enabled"] and cfg["count_channel_id"] == channel_id:
+        mode = "count"
+    if not mode:
+        return
+
+    # Moderators can still post operational notices and help manage the channel.
+    if message.author.guild_permissions.manage_messages or message.author.guild_permissions.manage_guild:
+        return
+
+    allowed = False
+    if mode == "link":
+        text = message.content.strip()
+        matches = INVITE_PATTERN.findall(text)
+        allowed = bool(matches) and INVITE_PATTERN.sub("", text).strip() == ""
+    elif mode == "media":
+        allowed = (
+            not message.content.strip()
+            and bool(message.attachments)
+            and all(
+                (attachment.content_type or "").lower().startswith(("image/", "video/"))
+                for attachment in message.attachments
+            )
+        )
+    elif mode == "count":
+        lock = count_locks.setdefault(message.guild.id, asyncio.Lock())
+        async with lock:
+            cfg = await get_config(message.guild.id)
+            expected = int(cfg["count_next"] or 1)
+            last_user = cfg["count_last_user"]
+            try:
+                number = int(message.content.strip())
+                is_number = message.content.strip().isdigit()
+            except (TypeError, ValueError):
+                number, is_number = -1, False
+            allowed = (
+                is_number and number == expected
+                and message.author.id != last_user
+                and not message.attachments
+            )
+            if allowed:
+                await save_count_state(message.guild.id, expected + 1, message.author.id)
+            else:
+                try:
+                    await message.delete()
+                except discord.HTTPException:
+                    log.warning("Could not delete invalid counting message %s in guild %s", message.id, message.guild.id)
+            return
+
+    if not allowed:
+        try:
+            await message.delete()
+        except discord.HTTPException:
+            log.warning("Could not delete invalid %s message %s in guild %s", mode, message.id, message.guild.id)
+
+
+async def setup(bot):
+    await init_db()
+    group = app_commands.Group(name="channelguard", description="CUTIE purpose-only channel controls")
+
+    @group.command(name="setup", description="Open the three-channel ChannelGuard control panel")
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(manage_guild=True)
+    async def channelguard_setup(interaction: discord.Interaction):
+        cfg = await get_config(interaction.guild_id)
+        await interaction.response.send_message(
+            embed=panel_embed(cfg),
+            view=ChannelGuardPanel(interaction.guild_id),
+            ephemeral=True,
+        )
+
+    bot.tree.add_command(group)

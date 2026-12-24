@@ -136,9 +136,15 @@ def make_interaction_command(command_name: str, api_action: str, caption_key: st
 
             # Put the interaction caption in the embed footer so it appears
             # directly beneath the GIF, in the same single Discord embed.
-            caption = build_caption(command_name, ctx.author.mention, target.mention)
+            # Embed footer text cannot render Discord mentions. Use readable
+            # server display names instead of raw user IDs / <@...> strings.
+            actor_name = discord.utils.escape_markdown(ctx.author.display_name)
+            target_name = discord.utils.escape_markdown(target.display_name)
+            caption = build_caption(command_name, actor_name, target_name)
+
+            # Compact, readable caption below the GIF in the same embed.
             embed.set_footer(
-                text=f"{caption}\n\n୨୧ CUTIE • cute moments, kind vibes ♡"
+                text=f"{caption}\n୨୧ CUTIE • cute moments, kind vibes ♡"
             )
 
             # Keep the bot's GIF embed/caption permanently in the channel.

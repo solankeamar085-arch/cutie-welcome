@@ -12,6 +12,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from config import DATA_DIR
+from success_messages import animate_interaction_success, animate_prefix_success
 
 log = logging.getLogger("cutie.pokemon")
 DB_PATH = DATA_DIR / "cutie.sqlite3"
@@ -366,7 +367,7 @@ class SpawnTimerModal(discord.ui.Modal, title="⏱️ Pokémon spawn timer"):
         except ValueError:
             return await interaction.response.send_message("Choose a timer from 5 to 240 minutes.", ephemeral=True)
         await save_config(self.guild_id, spawn_interval=minutes * 60)
-        await interaction.response.send_message(f"Pokémon spawn interval saved: {minutes} minutes. ⏱️", ephemeral=True)
+        await animate_interaction_success(interaction, "Pokémon Spawn Timer Saved!", f"Wild Pokémon will spawn every **{minutes} minutes**. ⏱️", 0xA7D8F4, "⏱️  ✧  🌿  ✧  💗")
 
 
 class PokemonPanel(discord.ui.View):
@@ -384,13 +385,13 @@ class PokemonPanel(discord.ui.View):
     async def spawn_channel(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect):
         channel = select.values[0]
         await save_config(self.guild_id, spawn_channel_id=channel.id)
-        await interaction.response.send_message(f"Wild Pokémon will spawn in {channel.mention}. 🌿", ephemeral=True)
+        await animate_interaction_success(interaction, "Pokémon Spawn Channel Saved!", f"Wild Pokémon will appear in {channel.mention}. 🌿", 0xA7D8F4, "📍  ✧  🌿  ✧  💗")
 
     @discord.ui.select(cls=discord.ui.ChannelSelect, placeholder="Choose Pokémon level-up channel", channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=1)
     async def level_channel(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect):
         channel = select.values[0]
         await save_config(self.guild_id, level_channel_id=channel.id)
-        await interaction.response.send_message(f"Level-up notices will go to {channel.mention}. ✨", ephemeral=True)
+        await animate_interaction_success(interaction, "Level-Up Channel Saved!", f"Level-up notices will be sent to {channel.mention}. ✨", 0xA7D8F4, "📍  ✧  ⭐  ✧  💗")
 
     @discord.ui.button(label="Set Spawn Timer", emoji="⏱️", style=discord.ButtonStyle.secondary, row=2)
     async def timer(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -401,7 +402,7 @@ class PokemonPanel(discord.ui.View):
         config = await get_config(self.guild_id)
         enabled = not bool(config["enabled"])
         await save_config(self.guild_id, enabled=int(enabled))
-        await interaction.response.send_message(f"Automatic wild Pokémon spawning is now {'ON 🟢' if enabled else 'OFF ⚪'}.", ephemeral=True)
+        await animate_interaction_success(interaction, "Pokémon Auto Spawn Updated!", f"Automatic wild Pokémon spawning is now **{'ON 🟢' if enabled else 'OFF ⚪'}**.", 0xA7D8F4, "🔄  ✧  🌿  ✧  💗")
 
     @discord.ui.button(label="Leaderboard", emoji="🏆", style=discord.ButtonStyle.primary, row=3)
     async def ranks(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -496,7 +497,7 @@ class PokemonGame:
                 return await ctx.send("That Pokémon name didn't match! Try again, Trainer. 🌱")
             return await ctx.send("No wild Pokémon is here right now. Wait for the next spawn in the spawn channel! 🌱")
         embed = pokemon_embed(wild["pokemon_name"], wild["sprite_url"], f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}**!\n\n🎉 Added to your collection at Level 1.", "🎉 Pokémon caught!")
-        await ctx.send(embed=embed)
+        await animate_prefix_success(ctx, "Pokémon Caught! 🎉", f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}** and added it to their collection! 💗", 0xA7D8F4, "🎉  ✧  🌿  ✧  🎒", final_embed=embed)
 
     async def start_command(self, ctx: commands.Context):
         if not ctx.guild:
@@ -558,7 +559,7 @@ class PokemonGame:
             channel = ctx.guild.get_channel(config.get("level_channel_id"))
             if channel:
                 await channel.send(f"✨ {winner.mention}'s **{winner_pokemon['pokemon_name']}** reached Level **{reward['level']}**! 🎉")
-        await ctx.send(embed=embed)
+        await animate_prefix_success(ctx, "Trainer Battle Complete! ⚔️", f"**{discord.utils.escape_markdown(winner.display_name)}** won the battle and earned **25 XP**! 🏆", 0xF4B8D7, "⚔️  ✧  🏆  ✧  💗", final_embed=embed)
 
     async def spawn_loop(self):
         await self.bot.wait_until_ready()

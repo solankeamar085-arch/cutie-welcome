@@ -380,7 +380,7 @@ async def setup(bot):
     register_commands(bot)
     # Restore persistent collect buttons for cards still active after a restart.
     async with aiosqlite.connect(DB_PATH) as db:
-        cur = await db.execute(\"SELECT guild_id,character_name,anime_title,message_id,expires_at FROM anime_active_spawn\")
+        cur = await db.execute("SELECT guild_id,character_name,anime_title,message_id,expires_at FROM anime_active_spawn")
         active = await cur.fetchall()
     for guild_id, name, series, message_id, expires_at in active:
         if message_id and expires_at > time.time():

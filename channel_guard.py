@@ -265,6 +265,28 @@ async def handle_message(message: discord.Message):
             )
             if allowed:
                 await save_count_state(message.guild.id, expected + 1, message.author.id)
+                # Cute temporary success moment: react to the accepted count,
+                # then show a small celebration that disappears after 3.5 seconds.
+                try:
+                    await message.add_reaction("✅")
+                except discord.HTTPException:
+                    log.debug("Could not add count success reaction to message %s", message.id)
+                success_embed = discord.Embed(
+                    title="୨୧ CUTIE • Count Accepted! ✨",
+                    description=(
+                        f"**{expected}** ･ﾟ✧\n"
+                        "૮ ˶ᵔ ᵕ ᵔ˶ ა  Perfect counting!\n"
+                        "Keep the cute streak going 💗"
+                    ),
+                    color=ACCENT,
+                )
+                success_embed.set_footer(text="✨ Count verified • Next number is ready ✨")
+                try:
+                    notice = await message.channel.send(embed=success_embed)
+                    await asyncio.sleep(3.5)
+                    await notice.delete()
+                except discord.HTTPException:
+                    log.debug("Could not send or clean up count success notice in channel %s", channel_id)
             else:
                 try:
                     await message.delete()

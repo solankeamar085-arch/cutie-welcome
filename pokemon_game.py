@@ -414,10 +414,24 @@ class PokemonGame:
         await init_db()
         self.bot.tree.add_command(pokemon_panel)
         self.bot.tree.add_command(pokemon_leaderboard)
-        self.bot.add_command(commands.Command(self.catch_command, name="catch"))
-        self.bot.add_command(commands.Command(self.start_command, name="cstart"))
-        self.bot.add_command(commands.Command(self.collection_command, name="pokemon"))
-        self.bot.add_command(commands.Command(self.battle_command, name="battle"))
+        # Explicit wrapper callbacks give discord.py a clean command signature.
+        # Passing bound methods directly can confuse signature inspection on some versions.
+        async def catch(ctx: commands.Context, *, pokemon_name: str):
+            await self.catch_command(ctx, pokemon_name=pokemon_name)
+
+        async def cstart(ctx: commands.Context):
+            await self.start_command(ctx)
+
+        async def pokemon(ctx: commands.Context):
+            await self.collection_command(ctx)
+
+        async def battle(ctx: commands.Context, opponent: Optional[discord.Member] = None):
+            await self.battle_command(ctx, opponent=opponent)
+
+        self.bot.add_command(commands.Command(catch, name="catch"))
+        self.bot.add_command(commands.Command(cstart, name="cstart"))
+        self.bot.add_command(commands.Command(pokemon, name="pokemon"))
+        self.bot.add_command(commands.Command(battle, name="battle"))
         if self.spawn_task is None or self.spawn_task.done():
             self.spawn_task = asyncio.create_task(self.spawn_loop())
 

@@ -34,7 +34,7 @@ class CuteInteractionsTests(unittest.TestCase):
         caption = build_caption("kiss", "CHHAVA", "Priya")
         self.assertIn("CHHAVA", caption)
         self.assertIn("Priya", caption)
-        self.assertIn("♡", caption)
+        self.assertIn("💗", caption)
 
 
 if __name__ == "__main__":

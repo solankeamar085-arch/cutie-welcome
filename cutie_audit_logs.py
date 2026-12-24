@@ -84,8 +84,12 @@ async def send_log(guild: discord.Guild, key: str, title: str, description: str,
     try:
         cfg = await get_log_settings(guild.id)
         channel_id = cfg.get(f"{key}_channel_id")
-        channel = guild.get_channel(int(channel_id)) if channel_id else None
+        if not channel_id:
+            log.warning("Audit log channel is not configured: guild=%s key=%s; run /imp logs.", guild.id, key)
+            return
+        channel = guild.get_channel(int(channel_id))
         if not isinstance(channel, discord.TextChannel):
+            log.warning("Configured audit log channel is missing or inaccessible: guild=%s key=%s channel_id=%s; run /imp logs to repair.", guild.id, key, channel_id)
             return
         embed = discord.Embed(
             title=_safe_text(title, 250),
@@ -213,28 +217,48 @@ async def _audit_actor(guild, action, target_id, *, max_age=8):
 async def setup(bot):
     await init_db()
 
-    async def on_message_delete(message):
-        if not message.guild or message.author.bot:
+    async def on_raw_message_delete(payload):
+        guild = bot.get_guild(payload.guild_id) if payload.guild_id else None
+        channel = guild.get_channel(payload.channel_id) if guild else None
+        cached = payload.cached_message
+        if guild is None or channel is None:
+            log.warning("Raw message delete could not resolve guild/channel: guild=%s channel=%s", payload.guild_id, payload.channel_id)
             return
-        await send_log(message.guild, "messages", "🗑️ Message Deleted",
-                       f"Author: {message.author.mention} ({message.author.id})\nChannel: {message.channel.mention}\nMessage ID: {message.id}",
-                       fields=[("Deleted content", message.content or "[No cached text / attachment-only message]"),
-                               ("Attachments", "\n".join(a.url for a in message.attachments) or "None")])
+        if cached and cached.author.bot:
+            return
+        author = f"{cached.author.mention} ({cached.author.id})" if cached else "Unknown / uncached"
+        content = cached.content if cached else "[Message was not cached; content unavailable]"
+        attachments = "\\n".join(a.url for a in cached.attachments) if cached else "Unavailable (uncached)"
+        await send_log(guild, "messages", "🗑️ Message Deleted",
+                       f"Author: {author}\\nChannel: {channel.mention}\\nMessage ID: {payload.message_id}\\nJump link: https://discord.com/channels/{guild.id}/{channel.id}/{payload.message_id}",
+                       fields=[("Deleted content", content or "[No text content]"), ("Attachments", attachments or "None")])
 
-    async def on_bulk_message_delete(messages):
-        messages = list(messages)
-        if not messages or not messages[0].guild:
+    async def on_raw_bulk_message_delete(payload):
+        guild = bot.get_guild(payload.guild_id) if payload.guild_id else None
+        channel = guild.get_channel(payload.channel_id) if guild else None
+        if guild is None or channel is None:
+            log.warning("Raw bulk delete could not resolve guild/channel: guild=%s channel=%s", payload.guild_id, payload.channel_id)
             return
-        guild = messages[0].guild
+        ids = list(payload.message_ids)
         await send_log(guild, "messages", "🗑️ Bulk Messages Deleted",
-                       f"Channel: {messages[0].channel.mention}\nMessages: {len(messages)}\nIDs: " + ", ".join(str(m.id) for m in messages[:30]))
+                       f"Channel: {channel.mention}\\nMessages: {len(ids)}\\nMessage IDs (first 30): " + ", ".join(str(message_id) for message_id in ids[:30]))
 
-    async def on_message_edit(before, after):
-        if not before.guild or before.author.bot or before.content == after.content:
+    async def on_raw_message_edit(payload):
+        guild = bot.get_guild(payload.guild_id) if payload.guild_id else None
+        channel = guild.get_channel(payload.channel_id) if guild else None
+        cached = payload.cached_message
+        after_content = payload.data.get("content")
+        if guild is None or channel is None or after_content is None:
             return
-        await send_log(before.guild, "messages", "✏️ Message Edited",
-                       f"Author: {before.author.mention} ({before.author.id})\nChannel: {before.channel.mention}\nMessage: https://discord.com/channels/{before.guild.id}/{before.channel.id}/{before.id}",
-                       fields=[("Before", before.content or "[empty]"), ("After", after.content or "[empty]")])
+        if cached and cached.author.bot:
+            return
+        before_content = cached.content if cached else "[Before text unavailable (uncached)]"
+        if cached and before_content == after_content:
+            return
+        author = f"{cached.author.mention} ({cached.author.id})" if cached else "Unknown / uncached"
+        await send_log(guild, "messages", "✏️ Message Edited",
+                       f"Author: {author}\\nChannel: {channel.mention}\\nMessage ID: {payload.message_id}\\nJump link: https://discord.com/channels/{guild.id}/{channel.id}/{payload.message_id}",
+                       fields=[("Before", before_content or "[empty]"), ("After", after_content or "[empty]")])
 
     async def on_member_update(before, after):
         if before.guild is None:
@@ -359,7 +383,7 @@ async def setup(bot):
 
     # add_listener preserves existing welcome/goodbye and other bot.py event handlers.
     for event_name in (
-        "on_message_delete", "on_bulk_message_delete", "on_message_edit",
+        "on_raw_message_delete", "on_raw_bulk_message_delete", "on_raw_message_edit",
         "on_member_update", "on_member_join", "on_member_remove",
         "on_member_ban", "on_member_unban", "on_voice_state_update",
         "on_guild_update", "on_guild_role_create", "on_guild_role_delete", "on_guild_role_update",

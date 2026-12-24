@@ -14,6 +14,7 @@ import ticket_apply
 import leveling
 import overview
 import security
+import security_protection
 import channel_guard
 import embed_message
 import security_scan
@@ -44,6 +45,7 @@ class CutieBot(commands.Bot):
         await leveling.setup(self)
         await security.setup(self)
         await channel_guard.setup(self)
+        security_protection.register(self)
         await embed_message.setup(self)
         cute_interactions.register_commands(self)
         self.weekly_leaderboard_task = asyncio.create_task(leveling.weekly_leaderboard_scheduler(self))

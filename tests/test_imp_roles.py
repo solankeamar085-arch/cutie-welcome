@@ -17,8 +17,8 @@ class ImportantRolesPresetTests(unittest.TestCase):
         admin_roles = [name for name, perms in imp_roles.ROLE_DEFINITIONS if perms.administrator]
         self.assertEqual(admin_roles, ["👑 Owner"])
 
-    def test_muted_preset_blocks_chat_and_voice(self):
-        perms = dict(imp_roles.ROLE_DEFINITIONS)["🔇 Muted"]
+    def test_mute_role_preset_starts_without_extra_permissions(self):
+        perms = dict(imp_roles.ROLE_DEFINITIONS)["🔇 Mute Role"]
         self.assertFalse(perms.send_messages)
         self.assertFalse(perms.speak)
         self.assertFalse(perms.add_reactions)

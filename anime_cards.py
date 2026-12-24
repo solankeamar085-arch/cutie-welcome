@@ -1,0 +1,384 @@
+"""CUTIE Anime Card collection: timed anime-character spawns and button/modal collecting."""
+import asyncio
+import logging
+import random
+import time
+
+import aiohttp
+import aiosqlite
+import discord
+from discord import app_commands
+from discord.ext import commands, tasks
+
+from config import DB_PATH, DATA_DIR
+
+log = logging.getLogger("cutie.anime_cards")
+PINK = discord.Color(0xF4B8D7)
+SPAWN_INTERVALS = {
+    "30 minutes": 1800, "1 hour": 3600, "2 hours": 7200,
+    "3 hours": 10800, "6 hours": 21600,
+}
+# Broad starter roster. Add more names over time; the feature supports all anime
+# characters through the modal's exact-name validation against the current spawn.
+CHARACTERS = [
+    ("Naruto Uzumaki", "Naruto"), ("Sasuke Uchiha", "Naruto"),
+    ("Sakura Haruno", "Naruto"), ("Kakashi Hatake", "Naruto"),
+    ("Monkey D. Luffy", "One Piece"), ("Roronoa Zoro", "One Piece"),
+    ("Nami", "One Piece"), ("Sanji", "One Piece"),
+    ("Goku", "Dragon Ball"), ("Vegeta", "Dragon Ball"),
+    ("Tanjiro Kamado", "Demon Slayer"), ("Nezuko Kamado", "Demon Slayer"),
+    ("Zenitsu Agatsuma", "Demon Slayer"), ("Giyu Tomioka", "Demon Slayer"),
+    ("Izuku Midoriya", "My Hero Academia"), ("Katsuki Bakugo", "My Hero Academia"),
+    ("Shoto Todoroki", "My Hero Academia"), ("Ochaco Uraraka", "My Hero Academia"),
+    ("Sailor Moon", "Sailor Moon"), ("Usagi Tsukino", "Sailor Moon"),
+    ("Anya Forger", "Spy x Family"), ("Loid Forger", "Spy x Family"),
+    ("Yor Forger", "Spy x Family"), ("Gojo Satoru", "Jujutsu Kaisen"),
+    ("Yuji Itadori", "Jujutsu Kaisen"), ("Megumi Fushiguro", "Jujutsu Kaisen"),
+    ("Nobara Kugisaki", "Jujutsu Kaisen"), ("Mikasa Ackerman", "Attack on Titan"),
+    ("Eren Yeager", "Attack on Titan"), ("Levi Ackerman", "Attack on Titan"),
+    ("Light Yagami", "Death Note"), ("L", "Death Note"),
+    ("Edward Elric", "Fullmetal Alchemist"), ("Winry Rockbell", "Fullmetal Alchemist"),
+    ("Rem", "Re:Zero"), ("Emilia", "Re:Zero"), ("Rimuru Tempest", "That Time I Got Reincarnated as a Slime"),
+    ("Violet Evergarden", "Violet Evergarden"), ("Zero Two", "Darling in the Franxx"),
+    ("Haruhi Fujioka", "Ouran High School Host Club"), ("Tohru Honda", "Fruits Basket"),
+    ("Kyo Sohma", "Fruits Basket"), ("Shinobu Kocho", "Demon Slayer"),
+    ("Mitsuri Kanroji", "Demon Slayer"), ("Power", "Chainsaw Man"),
+    ("Denji", "Chainsaw Man"), ("Makima", "Chainsaw Man"),
+]
+DB_LOCK = asyncio.Lock()
+
+
+async def init_db():
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("""CREATE TABLE IF NOT EXISTS anime_guild_config (
+            guild_id INTEGER PRIMARY KEY, spawn_channel_id INTEGER,
+            leaderboard_channel_id INTEGER, interval_seconds INTEGER NOT NULL DEFAULT 7200,
+            enabled INTEGER NOT NULL DEFAULT 0, next_spawn_at REAL NOT NULL DEFAULT 0
+        )""")
+        await db.execute("""CREATE TABLE IF NOT EXISTS anime_active_spawn (
+            guild_id INTEGER PRIMARY KEY, character_name TEXT NOT NULL,
+            anime_title TEXT NOT NULL, gif_url TEXT, spawned_at REAL NOT NULL,
+            expires_at REAL NOT NULL, message_id INTEGER, channel_id INTEGER
+        )""")
+        await db.execute("""CREATE TABLE IF NOT EXISTS anime_collection (
+            guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+            character_name TEXT NOT NULL, anime_title TEXT NOT NULL,
+            collected_at REAL NOT NULL, count INTEGER NOT NULL DEFAULT 1,
+            PRIMARY KEY(guild_id, user_id, character_name)
+        )""")
+        await db.commit()
+
+
+async def get_config(guild_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute("SELECT * FROM anime_guild_config WHERE guild_id=?", (guild_id,))
+        row = await cur.fetchone()
+    if row:
+        return dict(row)
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("INSERT OR IGNORE INTO anime_guild_config(guild_id) VALUES(?)", (guild_id,))
+        await db.commit()
+    return {"guild_id": guild_id, "spawn_channel_id": None, "leaderboard_channel_id": None,
+            "interval_seconds": 7200, "enabled": 0, "next_spawn_at": 0}
+
+
+async def update_config(guild_id, **values):
+    allowed = {"spawn_channel_id", "leaderboard_channel_id", "interval_seconds", "enabled", "next_spawn_at"}
+    values = {k: v for k, v in values.items() if k in allowed}
+    await get_config(guild_id)
+    if not values:
+        return
+    sql = ", ".join(f"{key}=?" for key in values)
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(f"UPDATE anime_guild_config SET {sql} WHERE guild_id=?",
+                         (*values.values(), guild_id))
+        await db.commit()
+
+
+async def fetch_anime_gif():
+    # Public no-key API returns anime GIF/image art; card names remain from the roster.
+    try:
+        timeout = aiohttp.ClientTimeout(total=8)
+        async with aiohttp.ClientSession(timeout=timeout) as session:
+            async with session.get("https://nekos.best/api/v2/neko") as response:
+                if response.status == 200:
+                    data = await response.json()
+                    url = data.get("results", [{}])[0].get("url")
+                    if url and url.startswith("https://"):
+                        return url
+    except Exception:
+        log.warning("Anime art API unavailable; sending text-only card.", exc_info=True)
+    return None
+
+
+async def spawn_card(bot, guild_id, test=False):
+    cfg = await get_config(guild_id)
+    channel = bot.get_channel(cfg.get("spawn_channel_id"))
+    if not isinstance(channel, discord.TextChannel):
+        return False, "Set a valid Anime Spawn Channel in /anime first."
+    name, series = random.choice(CHARACTERS)
+    gif_url = await fetch_anime_gif()
+    embed = discord.Embed(
+        title="✨ A wild Anime Character appeared! ✨",
+        description=(
+            f"୨୧ **{name}** has appeared from *{series}*!\n\n"
+            "💗 **Collect this card:** Press the button below and enter the character's name.\n"
+            "⏳ Hurry before the card expires!"
+        ),
+        color=PINK,
+        timestamp=discord.utils.utcnow(),
+    )
+    embed.add_field(name="Anime", value=series, inline=True)
+    embed.add_field(name="Card type", value="Anime • Character", inline=True)
+    embed.set_footer(text="CUTIE Anime Cards • Collect your favorite characters ♡")
+    if gif_url:
+        embed.set_image(url=gif_url)
+    view = SpawnCardView(guild_id, name, series)
+    try:
+        message = await channel.send(embed=embed, view=view)
+    except discord.HTTPException:
+        return False, "I couldn't post the anime card. Check my channel permissions."
+    now = time.time()
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("""INSERT INTO anime_active_spawn
+            (guild_id,character_name,anime_title,gif_url,spawned_at,expires_at,message_id,channel_id)
+            VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(guild_id) DO UPDATE SET
+            character_name=excluded.character_name,anime_title=excluded.anime_title,
+            gif_url=excluded.gif_url,spawned_at=excluded.spawned_at,expires_at=excluded.expires_at,
+            message_id=excluded.message_id,channel_id=excluded.channel_id""",
+            (guild_id, name, series, gif_url, now, now + cfg["interval_seconds"], message.id, channel.id))
+        await db.commit()
+    await update_config(guild_id, next_spawn_at=now + cfg["interval_seconds"])
+    if test:
+        return True, f"Test card posted in {channel.mention}."
+    return True, "Anime card spawned."
+
+
+class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
+    character_name = discord.ui.TextInput(
+        label="Anime character name", placeholder="Enter the name shown on the card",
+        max_length=80, required=True,
+    )
+
+    def __init__(self, guild_id, expected_name, anime_title):
+        super().__init__()
+        self.guild_id, self.expected_name, self.anime_title = guild_id, expected_name, anime_title
+
+    async def on_submit(self, interaction: discord.Interaction):
+        entered = " ".join(self.character_name.value.casefold().split())
+        expected = " ".join(self.expected_name.casefold().split())
+        if entered != expected:
+            return await interaction.response.send_message(
+                "That character name doesn't match this card. Check the card and try again! 💗",
+                ephemeral=True,
+            )
+        async with DB_LOCK:
+            async with aiosqlite.connect(DB_PATH) as db:
+                cur = await db.execute(
+                    "SELECT expires_at FROM anime_active_spawn WHERE guild_id=? AND character_name=?",
+                    (self.guild_id, self.expected_name),
+                )
+                row = await cur.fetchone()
+                if not row or row[0] < time.time():
+                    return await interaction.response.send_message(
+                        "This anime card has expired. Wait for the next spawn! 🌸", ephemeral=True)
+                await db.execute("""INSERT INTO anime_collection
+                    (guild_id,user_id,character_name,anime_title,collected_at,count)
+                    VALUES(?,?,?,?,?,1) ON CONFLICT(guild_id,user_id,character_name)
+                    DO UPDATE SET count=count+1,collected_at=excluded.collected_at""",
+                    (self.guild_id, interaction.user.id, self.expected_name, self.anime_title, time.time()))
+                await db.commit()
+        await interaction.response.send_message(
+            f"🎉 **{self.expected_name}** from *{self.anime_title}* was added to your Anime Collection! ♡",
+            ephemeral=True,
+        )
+        await post_leaderboard(interaction.client, self.guild_id)
+
+
+class SpawnCardView(discord.ui.View):
+    def __init__(self, guild_id, name, series):
+        super().__init__(timeout=None)
+        self.guild_id, self.name, self.series = guild_id, name, series
+
+    @discord.ui.button(label="Collect Card", emoji="💗", style=discord.ButtonStyle.primary, custom_id="anime:collect")
+    async def collect(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not interaction.guild:
+            return await interaction.response.send_message("Use this inside a server.", ephemeral=True)
+        await interaction.response.send_modal(CollectAnimeModal(self.guild_id, self.name, self.series))
+
+
+class ChannelConfigView(discord.ui.View):
+    def __init__(self, guild_id):
+        super().__init__(timeout=180)
+        self.guild_id = guild_id
+
+    @discord.ui.select(cls=discord.ui.ChannelSelect, channel_types=[discord.ChannelType.text],
+                       placeholder="Choose Anime Spawn Channel", min_values=1, max_values=1, row=0)
+    async def spawn_channel(self, interaction, select):
+        channel = select.values[0]
+        await update_config(self.guild_id, spawn_channel_id=channel.id)
+        await interaction.response.send_message(f"Anime spawn channel set to {channel.mention} 🌸", ephemeral=True)
+
+    @discord.ui.select(cls=discord.ui.ChannelSelect, channel_types=[discord.ChannelType.text],
+                       placeholder="Choose Anime Leaderboard Channel", min_values=1, max_values=1, row=1)
+    async def leaderboard_channel(self, interaction, select):
+        channel = select.values[0]
+        await update_config(self.guild_id, leaderboard_channel_id=channel.id)
+        await interaction.response.send_message(f"Anime leaderboard channel set to {channel.mention} 🏆", ephemeral=True)
+
+
+class TimerConfigView(discord.ui.View):
+    def __init__(self, guild_id):
+        super().__init__(timeout=180)
+        self.guild_id = guild_id
+        options = [discord.SelectOption(label=label, value=str(seconds))
+                   for label, seconds in SPAWN_INTERVALS.items()]
+        select = discord.ui.Select(placeholder="Choose spawn timer", options=options, min_values=1, max_values=1)
+        select.callback = self.choose_timer
+        self.add_item(select)
+
+    async def choose_timer(self, interaction):
+        seconds = int(interaction.data["values"][0])
+        await update_config(self.guild_id, interval_seconds=seconds, next_spawn_at=time.time() + seconds)
+        await interaction.response.send_message(
+            f"Anime spawn timer set to **{seconds // 60} minutes**. ♡", ephemeral=True)
+
+
+class AnimePanelView(discord.ui.View):
+    def __init__(self, guild_id):
+        super().__init__(timeout=240)
+        self.guild_id = guild_id
+
+    @discord.ui.button(label="Set Channels", emoji="⚙️", row=0)
+    async def channels(self, interaction, button):
+        await interaction.response.send_message("Choose your anime channels below:", view=ChannelConfigView(self.guild_id), ephemeral=True)
+
+    @discord.ui.button(label="Spawn Timer", emoji="⏱️", row=0)
+    async def timer(self, interaction, button):
+        await interaction.response.send_message("Choose how often a new anime card spawns:", view=TimerConfigView(self.guild_id), ephemeral=True)
+
+    @discord.ui.button(label="Test Spawn", emoji="🎴", row=0)
+    async def test_spawn(self, interaction, button):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        ok, msg = await spawn_card(interaction.client, self.guild_id, test=True)
+        await interaction.followup.send(msg, ephemeral=True)
+
+    @discord.ui.button(label="My Collection", emoji="📚", row=1)
+    async def collection(self, interaction, button):
+        await show_collection(interaction)
+
+    @discord.ui.button(label="Leaderboard", emoji="🏆", row=1)
+    async def leaderboard(self, interaction, button):
+        await show_leaderboard(interaction)
+
+    @discord.ui.button(label="Auto Spawn ON/OFF", emoji="🔄", row=1)
+    async def toggle(self, interaction, button):
+        cfg = await get_config(self.guild_id)
+        enabled = not bool(cfg["enabled"])
+        await update_config(self.guild_id, enabled=int(enabled), next_spawn_at=time.time() + cfg["interval_seconds"])
+        await interaction.response.send_message(
+            f"Automatic anime spawning is now **{'ON' if enabled else 'OFF'}**. 🌸", ephemeral=True)
+
+
+async def show_collection(interaction):
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("""SELECT character_name,anime_title,count FROM anime_collection
+            WHERE guild_id=? AND user_id=? ORDER BY collected_at DESC LIMIT 20""",
+            (interaction.guild_id, interaction.user.id))
+        rows = await cur.fetchall()
+    embed = discord.Embed(title=f"📚 {interaction.user.display_name}'s Anime Collection",
+                          color=PINK, timestamp=discord.utils.utcnow())
+    embed.description = "\n".join(f"🎴 **{name}** — *{series}*  ×{count}" for name, series, count in rows) or "No cards yet! Catch an anime character to start your collection. ♡"
+    embed.set_footer(text="Showing your 20 most recently collected unique cards")
+    await interaction.response.send_message(embed=embed, ephemeral=True)
+
+
+async def show_leaderboard(interaction):
+    await interaction.response.send_message(embed=await leaderboard_embed(interaction.guild_id), ephemeral=True)
+
+
+async def leaderboard_embed(guild_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("""SELECT user_id,COUNT(*),SUM(count) FROM anime_collection
+            WHERE guild_id=? GROUP BY user_id ORDER BY COUNT(*) DESC,SUM(count) DESC LIMIT 10""", (guild_id,))
+        rows = await cur.fetchall()
+    embed = discord.Embed(title="🏆 Anime Card Leaderboard", color=PINK)
+    embed.description = "\n".join(f"**#{i}** <@{uid}> — **{unique}** unique cards · {total} total"
+                                   for i, (uid, unique, total) in enumerate(rows, 1)) or "No anime cards collected yet!"
+    embed.set_footer(text="CUTIE Anime Cards • Collect them all ♡")
+    return embed
+
+
+async def post_leaderboard(bot, guild_id):
+    cfg = await get_config(guild_id)
+    channel = bot.get_channel(cfg.get("leaderboard_channel_id"))
+    if isinstance(channel, discord.TextChannel):
+        try:
+            await channel.send(embed=await leaderboard_embed(guild_id))
+        except discord.HTTPException:
+            log.warning("Could not post Anime leaderboard in guild %s", guild_id)
+
+
+@tasks.loop(seconds=30)
+async def spawn_scheduler():
+    from bot import bot
+    now = time.time()
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("SELECT guild_id,next_spawn_at FROM anime_guild_config WHERE enabled=1")
+        due = await cur.fetchall()
+    for guild_id, next_spawn_at in due:
+        if next_spawn_at and now >= next_spawn_at:
+            try:
+                ok, message = await spawn_card(bot, guild_id)
+                if not ok:
+                    log.warning("Anime spawn skipped for guild %s: %s", guild_id, message)
+                    await update_config(guild_id, next_spawn_at=now + 300)
+            except Exception:
+                log.exception("Anime scheduler failed for guild %s", guild_id)
+                await update_config(guild_id, next_spawn_at=now + 300)
+
+
+@spawn_scheduler.before_loop
+async def before_scheduler():
+    await bot_wait_ready()
+
+
+async def bot_wait_ready():
+    from bot import bot
+    await bot.wait_until_ready()
+
+
+def register_commands(bot):
+    group = app_commands.Group(name="anime", description="Anime character cards, collections and server setup")
+
+    @group.command(name="panel", description="Open the Anime Cards control panel")
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(manage_guild=True)
+    async def panel(interaction):
+        cfg = await get_config(interaction.guild_id)
+        embed = discord.Embed(
+            title="୨୧ CUTIE • ANIME CARDS",
+            description=(
+                "Collect anime characters from all kinds of anime—boys, girls and everyone! ✨\n\n"
+                "Use the buttons to set spawn/leaderboard channels, choose the timer, test a card, "
+                "view collections and rankings, or toggle automatic spawns.\n\n"
+                f"**Spawn channel:** <#{cfg['spawn_channel_id']}>\n"
+                f"**Leaderboard:** <#{cfg['leaderboard_channel_id']}>\n"
+                f"**Timer:** {cfg['interval_seconds'] // 60} minutes\n"
+                f"**Auto spawn:** {'ON' if cfg['enabled'] else 'OFF'}"
+            ),
+            color=PINK,
+        )
+        embed.set_footer(text="Anime cards • Cute animated art • Build your collection ♡")
+        await interaction.response.send_message(embed=embed, view=AnimePanelView(interaction.guild_id), ephemeral=True)
+
+    bot.tree.add_command(group)
+
+
+async def setup(bot):
+    await init_db()
+    register_commands(bot)
+    if not spawn_scheduler.is_running():
+        spawn_scheduler.start()

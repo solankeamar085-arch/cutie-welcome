@@ -188,6 +188,8 @@ class EmbedStudioView(discord.ui.View):
     def __init__(self, guild_id):
         super().__init__(timeout=600)
         self.guild_id = guild_id
+        # Keep the native Discord channel picker directly in the main studio panel.
+        self.add_item(EmbedPublishChannelSelect(guild_id))
 
     async def interaction_check(self, i):
         if i.guild_id != self.guild_id or not i.user.guild_permissions.manage_guild:

@@ -263,9 +263,20 @@ async def fetch_pokemon(pokemon_id: int) -> dict:
 
 
 def pokemon_embed(name: str, sprite: str, description: str, title: str = "🌿 A wild Pokémon appeared!"):
-    embed = discord.Embed(title=title, description=description, color=discord.Color(0xA7D8F4))
-    embed.set_image(url=sprite)
-    embed.set_footer(text="CUTIE Pokémon • Catch it with +catch pokemon-name ♡")
+    embed = discord.Embed(
+        title=title,
+        description=f"୨୧ **{discord.utils.escape_markdown(name)}** ୨୧\\n\\n{description}",
+        color=discord.Color(0xB9E6D3),
+    )
+    # High-resolution official art fills the main embed image; animated sprite stays as thumbnail.
+    match = re.search(r"/(\\d+)\\.(?:gif|png)$", sprite)
+    if match:
+        pokemon_id = match.group(1)
+        embed.set_image(url=f"https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/{pokemon_id}.png")
+    else:
+        embed.set_image(url=sprite)
+    embed.set_thumbnail(url=sprite)
+    embed.set_footer(text="♡ CUTIE Pokémon • +catch pokemon-name • Gotta catch 'em all! ♡")
     return embed
 
 
@@ -549,7 +560,7 @@ class PokemonGame:
                         await db.commit()
                     channel = guild.get_channel(config["spawn_channel_id"])
                     if isinstance(channel, discord.TextChannel):
-                        embed = pokemon_embed(pokemon["name"], pokemon["sprite"], f"A wild **{pokemon['name']}** appeared!\n\nQuick, catch it with +catch {pokemon['name'].lower()} before it disappears! ⏳")
+                        embed = pokemon_embed(pokemon["name"], pokemon["sprite"], f"୨୧ **A wild {pokemon['name']} appeared!** ୨୧\\n\\nA new friend is waiting to be caught! 🌿\\n\\n**Quick!** Use `+catch {pokemon['name'].lower()}` before it disappears. ⏳\\n\\n*Good luck, Trainer! ✨*)
                         await channel.send(embed=embed)
             except Exception:
                 log.exception("Pokémon spawn scheduler error")

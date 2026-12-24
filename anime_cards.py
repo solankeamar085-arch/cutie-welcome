@@ -351,9 +351,7 @@ async def bot_wait_ready():
 
 
 def register_commands(bot):
-    group = app_commands.Group(name="anime", description="Anime character cards, collections and server setup")
-
-    @group.command(name="panel", description="Open the Anime Cards control panel")
+    @bot.tree.command(name="anime", description="Open the Anime Cards control panel")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)
     async def panel(interaction):
@@ -374,7 +372,6 @@ def register_commands(bot):
         embed.set_footer(text="Anime cards • Cute animated art • Build your collection ♡")
         await interaction.response.send_message(embed=embed, view=AnimePanelView(interaction.guild_id), ephemeral=True)
 
-    bot.tree.add_command(group)
 
 
 async def setup(bot):

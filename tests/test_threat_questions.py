@@ -1,0 +1,74 @@
+"""Tests for CUTIE Threat / Question setup persistence and command registration."""
+import asyncio
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import discord
+from discord.ext import commands
+
+import threat_questions
+
+
+class ThreatQuestionsTests(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.original_db_path = threat_questions.DB_PATH
+        threat_questions.DB_PATH = Path(self.temp_dir.name) / "cutie-test.sqlite3"
+        with threat_questions.connect() as con:
+            con.execute("""
+                CREATE TABLE cutie_threat_config (
+                    guild_id INTEGER PRIMARY KEY,
+                    question_channel_id INTEGER,
+                    question_post_channel_id INTEGER,
+                    thread_post_channel_id INTEGER,
+                    submit_role_id INTEGER,
+                    staff_role_id INTEGER,
+                    reaction_emojis TEXT NOT NULL DEFAULT '💗, 🌸, ✨',
+                    enabled INTEGER NOT NULL DEFAULT 1
+                )
+            """)
+            con.commit()
+
+    def tearDown(self):
+        threat_questions.DB_PATH = self.original_db_path
+        self.temp_dir.cleanup()
+
+    def test_config_defaults_and_per_guild_persistence(self):
+        cfg = threat_questions.get_config(123)
+        self.assertEqual(cfg["guild_id"], 123)
+        self.assertEqual(cfg["reaction_emojis"], "💗, 🌸, ✨")
+        self.assertEqual(cfg["enabled"], 1)
+        threat_questions.update_config(
+            123, question_channel_id=10, question_post_channel_id=11,
+            thread_post_channel_id=12, submit_role_id=20, staff_role_id=21,
+            reaction_emojis="💗, 🌸", enabled=0,
+        )
+        saved = threat_questions.get_config(123)
+        self.assertEqual(saved["question_channel_id"], 10)
+        self.assertEqual(saved["question_post_channel_id"], 11)
+        self.assertEqual(saved["thread_post_channel_id"], 12)
+        self.assertEqual(saved["submit_role_id"], 20)
+        self.assertEqual(saved["staff_role_id"], 21)
+        self.assertEqual(saved["reaction_emojis"], "💗, 🌸")
+        self.assertEqual(saved["enabled"], 0)
+        self.assertNotEqual(threat_questions.get_config(124)["question_channel_id"], 10)
+
+    def test_panel_displays_unconfigured_channels_and_default_emojis(self):
+        embed = threat_questions.panel_embed(555)
+        self.assertIn("Question Channel", embed.description)
+        self.assertIn("Not set", embed.description)
+        self.assertIn("💗, 🌸, ✨", embed.description)
+
+    def test_setup_registers_threat_command_group(self):
+        bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
+        asyncio.run(threat_questions.setup(bot))
+        threat_group = bot.tree.get_command("threat")
+        self.assertIsNotNone(threat_group)
+        self.assertEqual({command.name for command in threat_group.commands}, {"setup", "ask"})
+        asyncio.run(bot.close())
+
+
+if __name__ == "__main__":
+    unittest.main()

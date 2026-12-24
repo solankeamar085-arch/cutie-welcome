@@ -23,6 +23,14 @@ DEFAULT = {"enabled": False, "threshold": 5, "window_seconds": 8,
 VALID_ACTIONS = {"alert", "delete_message", "timeout"}
 
 
+def default_config(rule: str) -> dict:
+    """Return safe defaults, with broadcast-mention protection deleting and timing out by default."""
+    config = dict(DEFAULT)
+    if rule == "everyone_here":
+        config["punishments"] = ["alert", "delete_message", "timeout"]
+    return config
+
+
 def validate_config(rule: str, config: dict) -> dict:
     if rule not in RULES or not isinstance(config, dict):
         raise ValueError("Unknown Automod rule or invalid config object.")
@@ -69,12 +77,12 @@ async def get_automod_config(guild_id: int, rule: str) -> dict:
         cur = await db.execute("SELECT config_json FROM cutie_automod_rules WHERE guild_id=? AND rule_key=?", (guild_id, rule))
         row = await cur.fetchone()
     if not row:
-        return validate_config(rule, DEFAULT)
+        return validate_config(rule, default_config(rule))
     try:
         return validate_config(rule, json.loads(row[0]))
     except (json.JSONDecodeError, TypeError, ValueError):
         log.error("Corrupt Automod config guild=%s rule=%s; safe defaults returned", guild_id, rule)
-        safe = validate_config(rule, DEFAULT); safe["enabled"] = False
+        safe = validate_config(rule, default_config(rule)); safe["enabled"] = False
         return safe
 
 
@@ -117,4 +125,4 @@ async def get_all_automod_configs(guild_id: int) -> dict:
             safe = validate_config(rule_key, DEFAULT)
             safe["enabled"] = False
             stored[rule_key] = safe
-    return {rule: stored.get(rule, validate_config(rule, DEFAULT)) for rule in RULES}
+    return {rule: stored.get(rule, validate_config(rule, default_config(rule))) for rule in RULES}

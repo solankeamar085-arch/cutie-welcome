@@ -133,14 +133,18 @@ def make_interaction_command(command_name: str, api_action: str, caption_key: st
                 timestamp=discord.utils.utcnow(),
             )
             embed.set_image(url=gif_url)
-            embed.set_footer(text="୨୧ CUTIE • cute moments, kind vibes ♡")
 
-            # No delete_after here: this bot message and the GIF remain in Discord.
-            await ctx.send(embed=embed)
-
+            # Put the interaction caption in the embed footer so it appears
+            # directly beneath the GIF, in the same single Discord embed.
             caption = build_caption(command_name, ctx.author.mention, target.mention)
+            embed.set_footer(
+                text=f"{caption}\n\n୨୧ CUTIE • cute moments, kind vibes ♡"
+            )
+
+            # Keep the bot's GIF embed/caption permanently in the channel.
+            # Only the user's command message has the 15-second delete timer.
             await ctx.send(
-                caption,
+                embed=embed,
                 allowed_mentions=discord.AllowedMentions(
                     users=[ctx.author, target],
                     roles=False,

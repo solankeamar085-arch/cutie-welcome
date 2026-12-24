@@ -49,6 +49,8 @@ async def handle_message(message: discord.Message):
         log.exception("Automod config batch load failed guild=%s; message skipped fail-closed", guild.id)
         return
     _record_message(key, now, text)
+    # RULES order is intentional priority: execute only the first matching
+    # enabled rule so one message cannot trigger conflicting/repeated actions.
     for rule in RULES:
         cfg = configs.get(rule)
         if not cfg or not cfg["enabled"]:

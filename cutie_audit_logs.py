@@ -201,7 +201,7 @@ class SecurityLogsPanel(discord.ui.View):
         if len(channel_ids) == len(CHANNELS):
             await send_log(
                 guild, "cutie", "🛡️ Security Logs Created / Repaired",
-                f"Server owner: {interaction.user.mention} ({interaction.user.id})\\nCategory: {category.mention}\\nCreated: {len(created)}\\nRepaired / reused: {len(reused)}\\nSaved log channels: {len(channel_ids)}/6",
+                f"Server owner: {interaction.user.mention} ({interaction.user.id})\nCategory: {category.mention}\nCreated: {len(created)}\nRepaired / reused: {len(reused)}\nSaved log channels: {len(channel_ids)}/6",
             )
 
     @discord.ui.button(label="Refresh Panel", emoji="🔄", style=discord.ButtonStyle.secondary)
@@ -235,9 +235,9 @@ async def setup(bot):
             return
         author = f"{cached.author.mention} ({cached.author.id})" if cached else "Unknown / uncached"
         content = cached.content if cached else "[Message was not cached; content unavailable]"
-        attachments = "\\n".join(a.url for a in cached.attachments) if cached else "Unavailable (uncached)"
+        attachments = "\n".join(a.url for a in cached.attachments) if cached else "Unavailable (uncached)"
         await send_log(guild, "messages", "🗑️ Message Deleted",
-                       f"Author: {author}\\nChannel: {channel.mention}\\nMessage ID: {payload.message_id}\\nJump link: https://discord.com/channels/{guild.id}/{channel.id}/{payload.message_id}",
+                       f"Author: {author}\nChannel: {channel.mention}\nMessage ID: {payload.message_id}\nJump link: https://discord.com/channels/{guild.id}/{channel.id}/{payload.message_id}",
                        fields=[("Deleted content", content or "[No text content]"), ("Attachments", attachments or "None")])
 
     async def on_raw_bulk_message_delete(payload):
@@ -248,7 +248,7 @@ async def setup(bot):
             return
         ids = list(payload.message_ids)
         await send_log(guild, "messages", "🗑️ Bulk Messages Deleted",
-                       f"Channel: {channel.mention}\\nMessages: {len(ids)}\\nMessage IDs (first 30): " + ", ".join(str(message_id) for message_id in ids[:30]))
+                       f"Channel: {channel.mention}\nMessages: {len(ids)}\nMessage IDs (first 30): " + ", ".join(str(message_id) for message_id in ids[:30]))
 
     async def on_raw_message_edit(payload):
         guild = bot.get_guild(payload.guild_id) if payload.guild_id else None
@@ -264,7 +264,7 @@ async def setup(bot):
             return
         author = f"{cached.author.mention} ({cached.author.id})" if cached else "Unknown / uncached"
         await send_log(guild, "messages", "✏️ Message Edited",
-                       f"Author: {author}\\nChannel: {channel.mention}\\nMessage ID: {payload.message_id}\\nJump link: https://discord.com/channels/{guild.id}/{channel.id}/{payload.message_id}",
+                       f"Author: {author}\nChannel: {channel.mention}\nMessage ID: {payload.message_id}\nJump link: https://discord.com/channels/{guild.id}/{channel.id}/{payload.message_id}",
                        fields=[("Before", before_content or "[empty]"), ("After", after_content or "[empty]")])
 
     async def on_member_update(before, after):

@@ -64,7 +64,20 @@ def scan_guild(guild: discord.Guild) -> list[Finding]:
     """Inspect role grants, channel overwrites, and CUTIE's effective permissions."""
     findings: list[Finding] = []
     for role in guild.roles:
-        if role.is_default() or role.managed:
+        if role.is_default():
+            # @everyone's base permissions affect every member. Report them
+            # separately and read-only; they must never enter role auto-fix UI.
+            for perm, (title, explanation) in DANGEROUS_ROLE_PERMISSIONS.items():
+                if getattr(role.permissions, perm, False):
+                    findings.append(Finding(
+                        key=f"everyone:{guild.id}:{perm}", target_kind="@everyone base role",
+                        target_id=role.id, target_name=role.name, permission=perm,
+                        severity=SEVERITY[perm], source="base @everyone permission",
+                        explanation=f"{title} is granted by the server's default role to all members. {explanation}",
+                        recommendation=f"Review the server-wide {title} grant carefully; this affects every member and is report-only in CUTIE.",
+                    ))
+            continue
+        if role.managed:
             continue
         for perm, (title, explanation) in DANGEROUS_ROLE_PERMISSIONS.items():
             if getattr(role.permissions, perm, False):

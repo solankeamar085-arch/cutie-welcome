@@ -16,6 +16,7 @@ import overview
 import security
 import channel_guard
 import embed_message
+import security_scan
 
 from welcome import build_welcome, format_message
 
@@ -236,6 +237,7 @@ async def hex_set(interaction: discord.Interaction):
 bot.tree.add_command(hex_group)
 bot.tree.add_command(app_commands.Command(name="overview", description="Show CUTIE module and system overview", callback=overview.overview_command))
 security.register_command(bot)
+security_scan.register_command(bot)
 
 @bot.tree.command(name="setup", description="Open CUTIE server setup control panel")
 @app_commands.guild_only()

@@ -143,6 +143,7 @@ class ProtectionFixView(discord.ui.View):
         self.findings = findings
         self.selected: set[str] = set()
         self.confirmed = False
+        self.previewed = False
         # Only server role permission findings are eligible for this safe fix UI.
         self.eligible = {
             f.key: f for f in findings
@@ -173,6 +174,7 @@ class ProtectionSelect(discord.ui.Select):
 
     async def callback(self, interaction: discord.Interaction):
         self.parent_view.selected = set(self.values)
+        self.parent_view.previewed = False
         await interaction.response.send_message(f"Selected **{len(self.values)}** role-permission finding(s). Click Preview before applying.", ephemeral=True)
 
 
@@ -184,6 +186,7 @@ class ProtectionPreviewButton(discord.ui.Button):
     async def callback(self, interaction: discord.Interaction):
         selected = [self.parent_view.eligible[k] for k in self.parent_view.selected if k in self.parent_view.eligible]
         if not selected:
+            self.parent_view.previewed = False
             await interaction.response.send_message("Select at least one eligible role finding first.", ephemeral=True)
             return
         lines = []
@@ -204,8 +207,8 @@ class ProtectionConfirmButton(discord.ui.Button):
         super().__init__(label="Confirm Fix Selected", style=discord.ButtonStyle.danger)
 
     async def callback(self, interaction: discord.Interaction):
-        if not self.parent_view.selected:
-            await interaction.response.send_message("Select findings and preview them first.", ephemeral=True)
+        if not self.parent_view.selected or not self.parent_view.previewed:
+            await interaction.response.send_message("Select findings, then click Preview before final confirmation.", ephemeral=True)
             return
         await interaction.response.send_message(
             "Final confirmation: this removes only the selected permission flags from eligible roles. "

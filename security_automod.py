@@ -19,7 +19,7 @@ RULES = {
 DEFAULT = {"enabled": False, "threshold": 5, "window_seconds": 8,
           "punishments": ["alert", "delete_message"], "timeout_seconds": 300,
           "max_mentions": 5, "max_caps_percent": 75, "words": [],
-          "allowed_domains": []}
+          "allowed_domains": [], "alert_channel_id": None}
 VALID_ACTIONS = {"alert", "delete_message", "timeout"}
 
 
@@ -44,7 +44,7 @@ def validate_config(rule: str, config: dict) -> dict:
                            ("max_caps_percent", 1, 100)):
         if type(v[key]) is not int or not low <= v[key] <= high:
             raise ValueError(f"{key} must be an integer between {low} and {high}.")
-    actions = v["punishments"]
+    channel_id = v["alert_channel_id"]\n    if channel_id is not None and (type(channel_id) is not int or channel_id <= 0):\n        raise ValueError("alert_channel_id must be a positive channel ID or null.")\n    actions = v["punishments"]
     if not isinstance(actions, list) or not actions or any(a not in VALID_ACTIONS for a in actions):
         raise ValueError("Select one or more supported punishment actions.")
     v["punishments"] = list(dict.fromkeys(actions))

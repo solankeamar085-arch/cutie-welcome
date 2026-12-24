@@ -247,7 +247,7 @@ async def cute_help(interaction: discord.Interaction):
             field_name = category if index == 1 else f"{category} • continued {index}"
             embed.add_field(name=field_name, value=chunk, inline=False)
 
-    prefix_lines = [f"`C.{name} @member` — Cute GIF interaction" for name in cute_interactions.GIF_ACTIONS]
+    prefix_lines = [f"`C.{name[1:]} @member` — Cute GIF interaction" for name in cute_interactions.GIF_ACTIONS]
     embed.add_field(
         name="💞  PREFIX / GIF COMMANDS",
         value=(

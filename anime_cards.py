@@ -98,26 +98,61 @@ async def update_config(guild_id, **values):
 
 
 async def fetch_character_art(character_name):
-    """Fetch art for the exact character; never attach unrelated random anime art."""
-    try:
-        timeout = aiohttp.ClientTimeout(total=10)
-        async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.get("https://api.jikan.moe/v4/characters",
-                                   params={"q": character_name, "limit": 5}) as response:
-                if response.status != 200:
+    """Find matching character artwork through Jikan, then AniList as a fallback."""
+    wanted = " ".join(character_name.casefold().split())
+    timeout = aiohttp.ClientTimeout(total=12)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        # Jikan often has the most useful character portraits. Accept exact
+        # English/alternative-name matches only to avoid showing the wrong character.
+        try:
+            async with session.get(
+                "https://api.jikan.moe/v4/characters",
+                params={"q": character_name, "limit": 8},
+            ) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    for item in data.get("data", []):
+                        names = [item.get("name", "")]
+                        names.extend(item.get("nicknames", []) or [])
+                        names.extend(item.get("name_kanji", "") and [item.get("name_kanji")] or [])
+                        if any(" ".join(str(n).casefold().split()) == wanted for n in names if n):
+                            images = item.get("images", {}).get("jpg", {})
+                            image_url = images.get("large_image_url") or images.get("image_url")
+                            if image_url and image_url.startswith("https://"):
+                                return image_url
+                else:
                     log.warning("Jikan character art lookup returned HTTP %s", response.status)
-                    return None
-                data = await response.json()
-                wanted = " ".join(character_name.casefold().split())
-                for item in data.get("data", []):
-                    found = " ".join(item.get("name", "").casefold().split())
-                    if found == wanted:
-                        images = item.get("images", {}).get("jpg", {})
-                        image_url = images.get("image_url") or images.get("large_image_url")
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+            log.warning("Jikan character art lookup failed; trying AniList.", exc_info=True)
+
+        # AniList is a second independent source. Use the character's full name
+        # and alternatives for validation before accepting its portrait.
+        try:
+            query = """
+            query ($search: String) {
+              Character(search: $search) {
+                name { full alternative }
+                image { large }
+              }
+            }
+            """
+            async with session.post(
+                "https://graphql.anilist.co",
+                json={"query": query, "variables": {"search": character_name}},
+            ) as response:
+                if response.status == 200:
+                    data = await response.json()
+                    character = data.get("data", {}).get("Character") or {}
+                    names = [character.get("name", {}).get("full", "")]
+                    names.extend(character.get("name", {}).get("alternative", []) or [])
+                    if any(" ".join(str(n).casefold().split()) == wanted for n in names if n):
+                        image_url = character.get("image", {}).get("large")
                         if image_url and image_url.startswith("https://"):
                             return image_url
-    except Exception:
-        log.warning("Exact anime character art lookup failed; posting card without art.", exc_info=True)
+                else:
+                    log.warning("AniList character art lookup returned HTTP %s", response.status)
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+            log.warning("AniList character art lookup failed.", exc_info=True)
     return None
 
 
@@ -128,6 +163,9 @@ async def spawn_card(bot, guild_id, test=False):
         return False, "Set a valid Anime Spawn Channel in /anime first."
     name, series = random.choice(CHARACTERS)
     art_url = await fetch_character_art(name)
+    if not art_url:
+        # Never publish a broken/missing-image card or use unrelated placeholder art.
+        return False, "I couldn't load this character's artwork from the anime image sources. Please try Test Spawn again in a moment."
     embed = discord.Embed(
         title="✨ A wild Anime Character appeared! ✨",
         description=(
@@ -139,7 +177,7 @@ async def spawn_card(bot, guild_id, test=False):
         timestamp=discord.utils.utcnow(),
     )
     embed.add_field(name="Anime", value=series, inline=True)
-    embed.add_field(name="Card", value="Mystery Character 🎴", inline=True)
+    embed.add_field(name="Card", value="Anime Character 🎴", inline=True)
     embed.set_footer(text="CUTIE Anime Cards • Guess & collect ♡")
     if art_url:
         embed.set_image(url=art_url)

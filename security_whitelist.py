@@ -130,6 +130,8 @@ async def is_whitelisted(guild_id: int, category: str, member_id: int,
                 (guild_id, category, member_id, *sorted(member_role_ids)))
             return await cur.fetchone() is not None
     except aiosqlite.Error:
-        # Storage failure must not grant an exemption or crash an event handler.
-        log.exception("Whitelist lookup failed; treating target as not whitelisted")
-        return False
+        # A failed lookup is not a confirmed non-whitelisted member. Propagate
+        # storage failure so enforcement callers skip the event instead of
+        # acting on a member whose exemption state is unknown.
+        log.exception("Whitelist lookup failed; exemption state is unknown")
+        raise

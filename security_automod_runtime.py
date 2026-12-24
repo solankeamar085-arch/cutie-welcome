@@ -73,8 +73,13 @@ async def _execute_actions(message, rule, cfg):
                     # Import lazily to avoid coupling runtime imports to setup.
                     from security import get_security_settings
                     settings = await get_security_settings(guild.id)
-                    channel_id = settings.get("log_channel_id")
+                    # Prefer the rule's explicitly configured alert channel; if
+                    # unset or unavailable, fall back to the private security log.
+                    channel_id = cfg.get("alert_channel_id")
                     channel = guild.get_channel(int(channel_id)) if channel_id else None
+                    if not isinstance(channel, discord.TextChannel):
+                        channel_id = settings.get("log_channel_id")
+                        channel = guild.get_channel(int(channel_id)) if channel_id else None
                     if isinstance(channel, discord.TextChannel):
                         embed = discord.Embed(
                             title="CUTIE • Automod Alert",

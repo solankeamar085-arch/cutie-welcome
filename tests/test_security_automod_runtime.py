@@ -102,6 +102,18 @@ class AutomodDetectorTests(unittest.TestCase):
         self.assertFalse(detect_rule("spam", self.message(), "different", self.cfg, 20, self.key))
 
 
+class AutomodActionConfigTests(unittest.TestCase):
+    def test_only_runtime_supported_automod_actions_are_accepted(self):
+        from security_automod import DEFAULT, validate_config
+        for action in ("alert", "delete_message", "timeout"):
+            config = validate_config("spam", {**DEFAULT, "punishments": [action]})
+            self.assertEqual(config["punishments"], [action])
+        for unsupported in ("warn", "kick", "ban", "tempban", "strip_roles", "quarantine"):
+            with self.subTest(action=unsupported):
+                with self.assertRaises(ValueError):
+                    validate_config("spam", {**DEFAULT, "punishments": [unsupported]})
+
+
 class AutomodActionSafetyTests(unittest.IsolatedAsyncioTestCase):
     async def test_delete_action_skips_when_bot_lacks_manage_messages(self):
         member = SimpleNamespace(id=42, top_role=1)

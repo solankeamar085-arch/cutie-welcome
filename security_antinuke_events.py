@@ -105,8 +105,15 @@ async def handle_detected_event(guild: discord.Guild, rule_key: str,
     if actor.id in config["exempt_member_ids"] or actor_role_ids.intersection(config["exempt_role_ids"]):
         return
     # Category whitelist exemptions are guild-scoped and checked before counters
-    # or response actions. Database/lookup errors are not converted to grants.
-    if await is_whitelisted(guild.id, "antinuke", actor.id, actor_role_ids):
+    # or response actions. If storage is unavailable, exemption state is unknown:
+    # alert and skip this event rather than count or punish the actor.
+    try:
+        if await is_whitelisted(guild.id, "antinuke", actor.id, actor_role_ids):
+            return
+    except Exception:
+        log.exception("AntiNuke whitelist lookup failed in guild %s; skipping event safely", guild.id)
+        await _send_alert(guild, config,
+            "⚠️ AntiNuke whitelist could not be checked because storage is unavailable. This event was not counted and no punishment applied.")
         return
     triggered, count, config = await record_event_and_check_threshold(
         guild.id, rule_key, actor.id, happened_at or time.time())

@@ -19,6 +19,7 @@ import embed_message
 import security_scan
 import cute_interactions
 import relationships
+import pokemon_game
 
 from welcome import build_welcome, format_message
 
@@ -44,6 +45,7 @@ class CutieBot(commands.Bot):
         await channel_guard.setup(self)
         await embed_message.setup(self)
         cute_interactions.register_commands(self)
+        await pokemon_game.setup(self)
         relationships.register_commands(self)
         self.weekly_leaderboard_task = asyncio.create_task(leveling.weekly_leaderboard_scheduler(self))
         self.add_view(overview.OverviewView())
@@ -53,7 +55,7 @@ class CutieBot(commands.Bot):
         synced = await self.tree.sync()
         log.info("Synced %d application commands.", len(synced))
 
-bot = CutieBot(command_prefix=["!", "c.", "C."], intents=intents, case_insensitive=True)
+bot = CutieBot(command_prefix=["!", "c.", "C.", "+"], intents=intents, case_insensitive=True)
 BOT_STARTED_AT = time.monotonic()
 # Run legacy guild-command cleanup once per process only. Later reconnects must
 # preserve guild-scoped command overrides installed by signature-mismatch recovery.

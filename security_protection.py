@@ -78,8 +78,10 @@ def scan_guild(guild: discord.Guild) -> list[Finding]:
     for channel in guild.channels:
         for target, overwrite in channel.overwrites.items():
             # Do not flag member-level overwrites; scan role ACLs only.
-            if not isinstance(target, discord.Role) or target.is_default() or target.managed:
+            if not isinstance(target, discord.Role) or target.managed:
                 continue
+            # Include @everyone channel overrides in the read-only scan too;
+            # these can expose permissions even when the base role is clean.
             for perm in CHANNEL_DANGEROUS:
                 if getattr(overwrite, perm, None) is True:
                     title = DANGEROUS_ROLE_PERMISSIONS.get(perm, (perm, ""))[0]

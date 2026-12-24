@@ -16,6 +16,11 @@ async def setup(bot):
         title TEXT NOT NULL DEFAULT '', color INTEGER NOT NULL DEFAULT 16039007,
         delete_after INTEGER NOT NULL DEFAULT 10, enabled INTEGER NOT NULL DEFAULT 1,
         UNIQUE(guild_id, trigger_text))""")
+        cur = await db.execute("PRAGMA table_info(custom_triggers)")
+        columns = {row[1] for row in await cur.fetchall()}
+        for name, declaration in (("thumbnail_url", "TEXT NOT NULL DEFAULT ''"), ("banner_url", "TEXT NOT NULL DEFAULT ''"), ("banner_size", "TEXT NOT NULL DEFAULT 'wide'")):
+            if name not in columns:
+                await db.execute(f"ALTER TABLE custom_triggers ADD COLUMN {name} {declaration}")
         await db.commit()
     register_command(bot)
 
@@ -43,6 +48,13 @@ async def handle_message(message):
             continue
         embed = discord.Embed(title=item["title"] or None, description=item["response_text"][:4096],
                              color=discord.Color(item["color"]))
+        if item.get("thumbnail_url"):
+            embed.set_thumbnail(url=item["thumbnail_url"])
+        if item.get("banner_url"):
+            if item.get("banner_size", "wide") == "compact" and not item.get("thumbnail_url"):
+                embed.set_thumbnail(url=item["banner_url"])
+            else:
+                embed.set_image(url=item["banner_url"])
         embed.set_footer(text="୨୧ CUTIE • Custom Trigger ♡")
         try:
             sent = await message.channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
@@ -120,6 +132,35 @@ class TriggerModal(discord.ui.Modal, title="🌸 Trigger Customization"):
         success.set_footer(text="୨୧ CUTIE • Trigger Studio ♡")
         await interaction.edit_original_response(content="🌸 💗 ✨", embed=success, view=TriggerSuccessView(self.guild_id))
 
+
+
+class TriggerImagesModal(discord.ui.Modal, title="🎀 Thumbnail & Banner Setup"):
+    thumbnail_input = discord.ui.TextInput(label="Small thumbnail image URL (optional)", required=False, max_length=500)
+    banner_input = discord.ui.TextInput(label="Banner image URL (optional)", required=False, max_length=500)
+    size_input = discord.ui.TextInput(label="Banner size: wide or compact", default="wide", max_length=7)
+
+    def __init__(self, guild_id, trigger_id):
+        super().__init__(timeout=180)
+        self.guild_id, self.trigger_id = guild_id, trigger_id
+
+    async def on_submit(self, interaction):
+        thumb = self.thumbnail_input.value.strip()
+        banner = self.banner_input.value.strip()
+        size = self.size_input.value.strip().casefold()
+        if size not in ("wide", "compact"):
+            return await interaction.response.send_message("Size me wide ya compact likho 🌸", ephemeral=True)
+        for url in (thumb, banner):
+            if url and not url.startswith(("https://", "http://")):
+                return await interaction.response.send_message("Image URL http:// ya https:// se start hona chahiye 💗", ephemeral=True)
+        async with aiosqlite.connect(DB_PATH) as db:
+            cur = await db.execute("UPDATE custom_triggers SET thumbnail_url=?, banner_url=?, banner_size=? WHERE id=? AND guild_id=?",
+                                   (thumb, banner, size, self.trigger_id, self.guild_id))
+            await db.commit()
+        if not cur.rowcount:
+            return await interaction.response.send_message("Trigger nahi mila. Panel refresh karo 🌸", ephemeral=True)
+        await interaction.response.send_message(
+            f"✨ Images saved!\n🖼️ Thumbnail: {'Added' if thumb else 'None'}\n🎀 Banner: {'Added' if banner else 'None'}\n📐 Banner display: **{size}**",
+            ephemeral=True)
 
 
 class TriggerSuccessView(discord.ui.View):
@@ -215,6 +256,20 @@ class TriggerPanel(discord.ui.View):
             f"Delete trigger **{discord.utils.escape_markdown(row['trigger_text'])}**?",
             view=DeleteConfirm(self.guild_id, self.selected_id), ephemeral=True)
 
+
+    @discord.ui.button(label="Thumbnail / Banner", emoji="🖼️", style=discord.ButtonStyle.primary, row=2)
+    async def images(self, i, b):
+        if not self.selected_id:
+            return await i.response.send_message("Pehle dropdown se trigger select karo 🌸", ephemeral=True)
+        row = await get_trigger(self.selected_id, self.guild_id)
+        if not row:
+            return await i.response.send_message("Trigger nahi mila. Panel refresh karo.", ephemeral=True)
+        modal = TriggerImagesModal(self.guild_id, self.selected_id)
+        modal.thumbnail_input.default = row.get("thumbnail_url", "")
+        modal.banner_input.default = row.get("banner_url", "")
+        modal.size_input.default = row.get("banner_size", "wide")
+        await i.response.send_modal(modal)
+
     @discord.ui.button(label="Refresh Panel", emoji="🔄", style=discord.ButtonStyle.success, row=2)
     async def refresh(self, i, b):
         rows = await get_triggers(self.guild_id)
@@ -252,7 +307,7 @@ def panel_embed(rows):
         title="୨୧ CUTIE • TRIGGER STUDIO ♡",
         description=(
             "Create custom phrase replies and manage them from this panel.\n\n"
-            "✨ Add New • 🎨 Customize Selected (or create if none selected) • 🔁 Enable/Disable • 🗑️ Delete • 🔄 Refresh\n"
+            "✨ Add New • 🎨 Customize • 🖼️ Thumbnail/Banner • 🔁 Enable/Disable • 🗑️ Delete • 🔄 Refresh\n"
             "⏱️ Auto-delete timer in seconds (0 = never; max 24 hours).\n"
             "Match is case-insensitive and checks if the phrase appears in a message. Bot messages ignored."
         ),

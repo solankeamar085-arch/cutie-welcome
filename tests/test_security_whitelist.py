@@ -36,7 +36,10 @@ class WhitelistTests(unittest.TestCase):
 
     def test_category_member_and_role_exemptions_are_guild_and_category_scoped(self):
         async def scenario():
-            self.assertTrue(await security_whitelist.add_whitelist_entry(1, "everyone_here", "member", 100, 900))\n            self.assertTrue(await security_whitelist.is_whitelisted(1, "everyone_here", 100, set()))\n            self.assertFalse(await security_whitelist.is_whitelisted(1, "automod", 100, set()))\n            self.assertTrue(await security_whitelist.add_whitelist_entry(1, "automod", "member", 100, 900))
+            self.assertTrue(await security_whitelist.add_whitelist_entry(1, "everyone_here", "member", 100, 900))
+            self.assertTrue(await security_whitelist.is_whitelisted(1, "everyone_here", 100, set()))
+            self.assertFalse(await security_whitelist.is_whitelisted(1, "automod", 100, set()))
+            self.assertTrue(await security_whitelist.add_whitelist_entry(1, "automod", "member", 100, 900))
             self.assertTrue(await security_whitelist.add_whitelist_entry(1, "automod", "role", 200, 900))
             self.assertTrue(await security_whitelist.is_whitelisted(1, "automod", 100, set()))
             self.assertTrue(await security_whitelist.is_whitelisted(1, "automod", 101, {200}))

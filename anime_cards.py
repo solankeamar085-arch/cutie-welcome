@@ -141,8 +141,8 @@ async def spawn_card(bot, guild_id, test=False):
     embed.add_field(name="Anime", value=series, inline=True)
     embed.add_field(name="Card", value="Mystery Character 🎴", inline=True)
     embed.set_footer(text="CUTIE Anime Cards • Guess & collect ♡")
-    if gif_url:
-        embed.set_image(url=gif_url)
+    if art_url:
+        embed.set_image(url=art_url)
     view = SpawnCardView(guild_id, name, series, message_id=None)
     try:
         message = await channel.send(embed=embed, view=view)

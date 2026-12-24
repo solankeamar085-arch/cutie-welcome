@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 from channel_guard import (
     valid_count_message,
+    moderator_bypass_allowed,
     valid_invite_message,
     valid_media_message,
 )
@@ -31,6 +32,16 @@ class ChannelGuardValidationTests(unittest.TestCase):
         self.assertFalse(valid_media_message("my picture", [image]))
         self.assertFalse(valid_media_message("", [archive]))
         self.assertFalse(valid_media_message("plain text", []))
+
+    def test_moderators_cannot_bypass_counting_validation(self):
+        self.assertFalse(moderator_bypass_allowed("count", True, False))
+        self.assertFalse(moderator_bypass_allowed("count", False, True))
+        self.assertFalse(moderator_bypass_allowed("count", True, True))
+
+    def test_moderator_bypass_remains_for_link_and_media_channels(self):
+        self.assertTrue(moderator_bypass_allowed("link", True, False))
+        self.assertTrue(moderator_bypass_allowed("media", False, True))
+        self.assertFalse(moderator_bypass_allowed("link", False, False))
 
     def test_counting_requires_next_integer_and_different_user(self):
         self.assertTrue(valid_count_message("1", 0, 1, None, 101))

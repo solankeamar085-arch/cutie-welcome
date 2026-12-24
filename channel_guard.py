@@ -36,6 +36,11 @@ def valid_media_message(content: str, attachments) -> bool:
     )
 
 
+def moderator_bypass_allowed(mode: str, has_manage_messages: bool, has_manage_guild: bool) -> bool:
+    """Keep moderator bypass for purpose-only channels, but always validate counting."""
+    return mode != "count" and (has_manage_messages or has_manage_guild)
+
+
 def valid_count_message(content: str, attachment_count: int, expected: int, last_user, author_id: int) -> bool:
     text = (content or "").strip()
     return (
@@ -246,7 +251,11 @@ async def handle_message(message: discord.Message):
         return
 
     # Moderators can still post operational notices and help manage the channel.
-    if message.author.guild_permissions.manage_messages or message.author.guild_permissions.manage_guild:
+    if moderator_bypass_allowed(
+        mode,
+        message.author.guild_permissions.manage_messages,
+        message.author.guild_permissions.manage_guild,
+    ):
         return
 
     allowed = False

@@ -200,6 +200,7 @@ async def cute_help(interaction: discord.Interaction):
             "✧ XP, levels, ranks and leaderboards\n"
             "✧ Embed Message Studio and interactive buttons\n"
             "✧ ChannelGuard, AutoMod, AntiNuke and security controls\n"
+            "✧ Pokémon catching, starter choices, trainer battles, levels and leaderboard\n"
             "✧ Staff tools, cases, whitelist and Security Scan"
         ),
         inline=False,

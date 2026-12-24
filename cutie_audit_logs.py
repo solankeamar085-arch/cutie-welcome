@@ -1,5 +1,6 @@
 """CUTIE's private six-channel audit and moderation log system."""
 
+import asyncio
 import logging
 from datetime import datetime, timezone
 
@@ -253,6 +254,8 @@ async def setup(bot):
                        f"Member: {member.mention} ({member.id})\nAccount created: {discord.utils.format_dt(member.created_at, style='R')}")
 
     async def on_member_remove(member):
+        # Give Discord's audit log a moment to publish a matching kick entry.
+        await asyncio.sleep(1)
         actor, reason = await _audit_actor(member.guild, discord.AuditLogAction.kick, member.id)
         if actor:
             await send_log(member.guild, "moderation", "👢 Member Kicked",

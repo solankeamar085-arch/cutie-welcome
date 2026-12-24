@@ -222,9 +222,9 @@ def panel_embed(rows):
     e = discord.Embed(
         title="୨୧ CUTIE • TRIGGER STUDIO ♡",
         description=(
-            "Create custom phrase replies and manage them from this panel.\\n\\n"
-            "✨ Create • 🎨 Edit response/embed • 🔁 Enable/Disable • 🗑️ Delete • 🔄 Refresh\\n"
-            "⏱️ Auto-delete timer in seconds (0 = never; max 24 hours).\\n"
+            "Create custom phrase replies and manage them from this panel.\n\n"
+            "✨ Create • 🎨 Edit response/embed • 🔁 Enable/Disable • 🗑️ Delete • 🔄 Refresh\n"
+            "⏱️ Auto-delete timer in seconds (0 = never; max 24 hours).\n"
             "Match is case-insensitive and checks if the phrase appears in a message. Bot messages ignored."
         ),
         color=discord.Color(0xF4B8D7))

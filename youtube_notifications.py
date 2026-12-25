@@ -117,7 +117,7 @@ class AddCreatorModal(discord.ui.Modal, title="📺 Add YouTube Creator"):
         path = parsed.path.strip("/")
         if not (path.startswith("@") or path.startswith("channel/UC") or path.startswith("user/") or path.startswith("c/")):
             return await interaction.response.send_message("Use a channel profile URL (not a video, playlist or search link).", ephemeral=True)
-        if path.startswith("channel/") and not re.fullmatch(r"channel/UC[\\w-]+", path):
+        if path.startswith("channel/") and not re.fullmatch(r"channel/UC[\w-]+", path):
             return await interaction.response.send_message("Invalid YouTube channel ID format.", ephemeral=True)
         if path.startswith("user/") and not re.fullmatch(r"user/[A-Za-z0-9._-]+", path):
             return await interaction.response.send_message("Invalid legacy YouTube username format.", ephemeral=True)

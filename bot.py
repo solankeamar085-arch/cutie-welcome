@@ -288,13 +288,13 @@ async def cute_help(interaction: discord.Interaction):
             return embed
 
         @discord.ui.button(label="Previous", style=discord.ButtonStyle.secondary, emoji="◀", row=0)
-        async def previous(self, button: discord.ui.Button, button_interaction: discord.Interaction):
+        async def previous(self, button_interaction: discord.Interaction, button: discord.ui.Button):
             self.page = max(0, self.page - 1)
             self.update_buttons()
             await button_interaction.response.edit_message(embed=self.build_embed(), view=self)
 
         @discord.ui.button(label="Next", style=discord.ButtonStyle.primary, emoji="▶", row=0)
-        async def next(self, button: discord.ui.Button, button_interaction: discord.Interaction):
+        async def next(self, button_interaction: discord.Interaction, button: discord.ui.Button):
             self.page = min(len(pages) - 1, self.page + 1)
             self.update_buttons()
             await button_interaction.response.edit_message(embed=self.build_embed(), view=self)

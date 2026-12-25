@@ -93,11 +93,6 @@ def make_interaction_command(command_name: str, api_action: str, caption_key: st
                 await ctx.message.delete()
             except (discord.NotFound, discord.Forbidden):
                 pass
-            await asyncio.sleep(15)
-            try:
-                await sent.delete()
-            except (discord.NotFound, discord.Forbidden):
-                pass
         except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError, ValueError):
             log.exception("GIF interaction failed for command %s", command_name)
             await ctx.reply("૮꒰ ˶• ༝ •˶꒱ The cute GIF is taking a little nap. Please try again soon! 💗", mention_author=False)

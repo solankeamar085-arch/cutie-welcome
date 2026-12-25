@@ -1,4 +1,5 @@
 """CUTIE customizable server poll system with persistent voting controls."""
+import asyncio
 import json
 import logging
 import re
@@ -48,6 +49,10 @@ async def setup(bot: commands.Bot):
         )""")
         con.commit()
     register_command(bot)
+    # Close timed polls automatically even when nobody clicks their controls.
+    expiry_task = getattr(bot, "_cutie_poll_expiry_task", None)
+    if expiry_task is None or expiry_task.done():
+        bot._cutie_poll_expiry_task = asyncio.create_task(poll_expiry_loop(bot))
     # Restore select/button callbacks for active polls after a process restart.
     with connect() as con:
         rows = con.execute("SELECT poll_id, options FROM cutie_polls WHERE closed=0").fetchall()
@@ -99,6 +104,38 @@ def poll_counts(poll_id: int, option_count: int):
     return counts, len(rows)
 
 
+def poll_voter_summary(poll: dict, limit_per_option: int = 5):
+    """Return voter mentions for public polls; never expose identities for anonymous polls."""
+    if bool(poll.get("anonymous", 0)):
+        return None
+    options = json.loads(poll["options"])
+    voters_by_option = [[] for _ in options]
+    with connect() as con:
+        rows = con.execute(
+            "SELECT user_id,option_indexes FROM cutie_poll_votes WHERE poll_id=? ORDER BY updated_at",
+            (poll["poll_id"],),
+        ).fetchall()
+    for row in rows:
+        try:
+            indexes = json.loads(row["option_indexes"])
+        except (TypeError, ValueError):
+            log.warning("Ignoring malformed voter row for poll %s", poll["poll_id"])
+            continue
+        for index in indexes:
+            if isinstance(index, int) and 0 <= index < len(options):
+                voters_by_option[index].append(int(row["user_id"]))
+    lines = []
+    for option, voters in zip(options, voters_by_option):
+        if not voters:
+            continue
+        shown = ", ".join(f"<@{user_id}>" for user_id in voters[:limit_per_option])
+        if len(voters) > limit_per_option:
+            shown += f" and {len(voters) - limit_per_option} more"
+        lines.append(f"**{discord.utils.escape_markdown(option)}**: {shown}")
+    summary = "\n".join(lines) or "No votes yet."
+    return summary[:1021] + "…" if len(summary) > 1024 else summary
+
+
 def poll_embed(poll: dict, closed: bool | None = None):
     options = json.loads(poll["options"])
     emojis = json.loads(poll["emojis"])
@@ -120,6 +157,9 @@ def poll_embed(poll: dict, closed: bool | None = None):
     )
     embed.add_field(name="Votes", value=f"**{total_votes}** total vote(s) · **{voter_count}** voter(s)", inline=True)
     embed.add_field(name="Voting", value="Multiple choices" if poll["multi_vote"] else "One choice", inline=True)
+    embed.add_field(name="Privacy", value="Anonymous" if poll.get("anonymous") else "Public", inline=True)
+    if not poll.get("anonymous"):
+        embed.add_field(name="Public voters", value=poll_voter_summary(poll), inline=False)
     if poll.get("closes_at"):
         remaining = max(0, int(poll["closes_at"] - time.time()))
         embed.add_field(name="Closes", value="Closed" if is_closed or remaining <= 0 else f"<t:{int(poll['closes_at'])}:R>", inline=True)
@@ -131,6 +171,33 @@ def close_poll(poll_id: int):
     with connect() as con:
         con.execute("UPDATE cutie_polls SET closed=1 WHERE poll_id=?", (poll_id,))
         con.commit()
+
+
+def close_expired_polls(now: float | None = None):
+    """Mark due polls closed in SQLite and return their message references."""
+    now = time.time() if now is None else now
+    with connect() as con:
+        rows = con.execute(
+            "SELECT poll_id,channel_id,message_id FROM cutie_polls "
+            "WHERE closed=0 AND closes_at IS NOT NULL AND closes_at<=?",
+            (now,),
+        ).fetchall()
+        if rows:
+            con.executemany("UPDATE cutie_polls SET closed=1 WHERE poll_id=?", ((row["poll_id"],) for row in rows))
+            con.commit()
+    return rows
+
+
+async def poll_expiry_loop(bot: commands.Bot):
+    """Persistently close timed polls and refresh their messages every 30 seconds."""
+    await bot.wait_until_ready()
+    while not bot.is_closed():
+        rows = close_expired_polls()
+        for row in rows:
+            poll = get_poll(row["poll_id"])
+            if poll and poll.get("message_id"):
+                await refresh_poll_message(bot, poll)
+        await asyncio.sleep(30)
 
 
 class PollOptionSelect(discord.ui.Select):
@@ -315,6 +382,24 @@ class PollPanelView(discord.ui.View):
     @discord.ui.button(label="Refresh Panel", emoji="🔄", style=discord.ButtonStyle.secondary, row=2)
     async def refresh(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.edit_message(embed=panel_embed(self.guild_id), view=PollPanelView(self.guild_id))
+
+    @discord.ui.button(label="Published Polls", emoji="📬", style=discord.ButtonStyle.secondary, row=2)
+    async def published(self, interaction: discord.Interaction, button: discord.ui.Button):
+        with connect() as con:
+            rows = con.execute("SELECT poll_id,channel_id,message_id,question,closed,closes_at FROM cutie_polls WHERE guild_id=? AND message_id IS NOT NULL ORDER BY created_at DESC LIMIT 10", (self.guild_id,)).fetchall()
+        if not rows:
+            return await interaction.response.send_message("No polls have been published yet. Create your first one with **New Poll**. 🌸", ephemeral=True)
+        lines = []
+        for row in rows:
+            status = "🔒 Closed" if row["closed"] or (row["closes_at"] and time.time() >= row["closes_at"]) else "🟢 Active"
+            link = "https://discord.com/channels/" + str(self.guild_id) + "/" + str(row["channel_id"]) + "/" + str(row["message_id"])
+            question = discord.utils.escape_markdown(row["question"][:160])
+            if len(row["question"]) > 160:
+                question += "…"
+            lines.append(status + " • **" + question + "**\n<#"+str(row["channel_id"])+"> · [Open poll]("+link+")")
+        embed = discord.Embed(title="୨୧ CUTIE • PUBLISHED POLLS 📬", description="\n\n".join(lines), color=discord.Color(PINK))
+        embed.set_footer(text="Showing your 10 most recent polls • CUTIE ♡")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
 class PollSettingsView(discord.ui.View):

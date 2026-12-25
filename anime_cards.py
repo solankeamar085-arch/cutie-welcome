@@ -280,7 +280,7 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
         success_embed.set_footer(text="CUTIE Anime Cards • Collection updated ♡")
         await animate_interaction_success(
             interaction, f"{self.expected_name} Collected! 🎴",
-            f"**{self.expected_name}** — *{self.anime_title}*\\n\\nAdded to your collection successfully! 💗",
+            f"**{self.expected_name}** — *{self.anime_title}*\n\nAdded to your collection successfully! 💗",
             PINK, "🎴  ✧  🌸  ✧  💗", image_url=art_url,
         )
         await post_leaderboard(interaction.client, self.guild_id)

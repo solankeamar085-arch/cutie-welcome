@@ -95,6 +95,21 @@ class PokemonGamePersistenceTests(unittest.TestCase):
             self.assertEqual(await pokemon_game.claim_battle_cooldown(1, [100, 200], 60), 0)
         asyncio.run(run())
 
+    def test_wild_spawn_embed_shows_species_name_and_clean_multiline_copy(self):
+        embed = pokemon_game.pokemon_embed(
+            "Clefairy",
+            "https://example.test/clefairy.gif",
+            "💞 **Catch:** `C.catch Clefairy`\n*Quick, before it escapes! ⏳*",
+            title="୨୧ A wild Clefairy appeared! 🌿",
+            type_label="✨ Fairy",
+            stage="Stage 2 • Evolution",
+        )
+        self.assertIn("Clefairy", embed.title)
+        self.assertIn("C.catch Clefairy", embed.description)
+        self.assertIn("**Type**  ✨ Fairy", embed.description)
+        self.assertIn("**Evolution**  🌱 Stage 2 • Evolution", embed.description)
+        self.assertNotIn("\\n", embed.description)
+
     def test_power_uses_level_and_species_id(self):
         self.assertGreater(
             pokemon_game.pokemon_power({"level": 5, "pokemon_id": 25}),

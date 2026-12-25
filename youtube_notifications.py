@@ -329,6 +329,7 @@ async def notification_loop(bot):
                                 con.execute("UPDATE cutie_yt_creators SET channel_id=? WHERE creator_id=?", (resolved, creator["creator_id"]))
                                 con.commit()
                             creator["channel_id"] = resolved
+
                         config = get_config(creator["guild_id"])
                         selected_types = set((config.get("notification_types") or "video,shorts,live").split(","))
                         for feed_type in ("video", "shorts", "live"):
@@ -337,24 +338,32 @@ async def notification_loop(bot):
                             latest = await fetch_latest(session, creator["channel_id"], feed_type)
                             if not latest or not latest["id"]:
                                 continue
+
                             with connect() as con:
-                                seen = con.execute("SELECT last_video_id FROM cutie_yt_seen WHERE creator_id=? AND feed_type=?", (creator["creator_id"], feed_type)).fetchone()
+                                seen = con.execute(
+                                    "SELECT last_video_id FROM cutie_yt_seen WHERE creator_id=? AND feed_type=?",
+                                    (creator["creator_id"], feed_type),
+                                ).fetchone()
                                 if not seen:
-                                    con.execute("INSERT INTO cutie_yt_seen(creator_id,feed_type,last_video_id) VALUES(?,?,?)", (creator["creator_id"], feed_type, latest["id"]))
+                                    # First scan is a baseline: don't announce existing uploads.
+                                    con.execute(
+                                        "INSERT INTO cutie_yt_seen(creator_id,feed_type,last_video_id) VALUES(?,?,?)",
+                                        (creator["creator_id"], feed_type, latest["id"]),
+                                    )
                                     con.commit()
                                     continue
+
                             if latest["id"] == seen["last_video_id"]:
                                 continue
                             if not config["enabled"]:
                                 with connect() as con:
-                                    con.execute("UPDATE cutie_yt_seen SET last_video_id=? WHERE creator_id=? AND feed_type=?", (latest["id"], creator["creator_id"], feed_type))
+                                    con.execute(
+                                        "UPDATE cutie_yt_seen SET last_video_id=? WHERE creator_id=? AND feed_type=?",
+                                        (latest["id"], creator["creator_id"], feed_type),
+                                    )
                                     con.commit()
                                 continue
-                            if not config["enabled"]:
-                                with connect() as con:
-                                    con.execute("UPDATE cutie_yt_creators SET last_video_id=? WHERE creator_id=?", (latest["id"], creator["creator_id"]))
-                                    con.commit()
-                                continue
+
                             channel = bot.get_channel(config["channel_id"]) if config["channel_id"] else None
                             if channel is None and config["channel_id"]:
                                 try:
@@ -371,8 +380,18 @@ async def notification_loop(bot):
                             if not permissions.view_channel or not permissions.send_messages or not permissions.embed_links:
                                 log.warning("CUTIE lacks View Channel, Send Messages or Embed Links in YouTube destination %s", channel.id)
                                 continue
-                            type_label = {"video": "New YouTube Video", "shorts": "New YouTube Short", "live": "YouTube Live Upload"}[feed_type]
-                            message = config["template"].replace("{creator}", str(creator["handle"])).replace("{title}", latest["title"]).replace("{url}", latest["url"])
+
+                            type_label = {
+                                "video": "New YouTube Video",
+                                "shorts": "New YouTube Short",
+                                "live": "YouTube Live Upload",
+                            }[feed_type]
+                            message = (
+                                config["template"]
+                                .replace("{creator}", str(creator["handle"]))
+                                .replace("{title}", latest["title"])
+                                .replace("{url}", latest["url"])
+                            )
                             embed = discord.Embed(title="🎬 " + type_label, description=message[:4000], color=PINK)
                             embed.set_footer(text="CUTIE • YouTube Notifications")
                             try:
@@ -380,10 +399,14 @@ async def notification_loop(bot):
                             except Exception:
                                 log.exception("YouTube notification delivery failed for creator %s", creator["creator_id"])
                                 continue
+
                             with connect() as con:
-                                con.execute("UPDATE cutie_yt_seen SET last_video_id=? WHERE creator_id=? AND feed_type=?", (latest["id"], creator["creator_id"], feed_type))
+                                con.execute(
+                                    "UPDATE cutie_yt_seen SET last_video_id=? WHERE creator_id=? AND feed_type=?",
+                                    (latest["id"], creator["creator_id"], feed_type),
+                                )
                                 con.commit()
-                        except Exception:
+                    except Exception:
                         log.exception("YouTube poll failed for creator %s", creator["creator_id"])
         except Exception:
             log.exception("CUTIE YouTube notification polling loop failed")

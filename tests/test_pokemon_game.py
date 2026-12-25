@@ -122,6 +122,10 @@ class PokemonGamePersistenceTests(unittest.TestCase):
         view = pokemon_game.PokemonPanel(123)
         labels = [item.label for item in view.children if isinstance(item, __import__("discord").ui.Button)]
         self.assertIn("Pokémon Test Panel", labels)
+        catch_view = pokemon_game.WildCatchView(123, "Pikachu")
+        self.assertIsNone(catch_view.timeout)
+        catch_button = next(item for item in catch_view.children if isinstance(item, __import__("discord").ui.Button))
+        self.assertEqual(catch_button.custom_id, "pokemon_catch_active_spawn")
         test_view = pokemon_game.PokemonTestPanel(123)
         test_labels = [item.label for item in test_view.children if isinstance(item, __import__("discord").ui.Button)]
         self.assertIn("Run Setup Checks", test_labels)

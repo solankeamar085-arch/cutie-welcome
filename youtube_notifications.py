@@ -20,6 +20,35 @@ POLL_SECONDS = 300
 YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com"}
 
 
+def normalize_creator_input(value):
+    """Normalize a YouTube channel URL, share URL, or handle to a clean profile URL."""
+    raw = value.strip()
+    if not raw:
+        raise ValueError("Enter a YouTube channel URL or handle.")
+    if re.fullmatch(r"@?[A-Za-z0-9._-]+", raw):
+        raw = "https://www.youtube.com/@" + raw.lstrip("@")
+    try:
+        parsed = urlparse(raw)
+    except ValueError as exc:
+        raise ValueError("That YouTube URL is invalid.") from exc
+    if parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.hostname.lower() not in YOUTUBE_HOSTS:
+        raise ValueError("Use an official YouTube channel URL or @handle.")
+    path = parsed.path.strip("/")
+    if not (path.startswith("@") or path.startswith("channel/UC") or path.startswith("user/") or path.startswith("c/")):
+        raise ValueError("Use a channel profile URL (not a video, playlist or search link).")
+    checks = (
+        ("channel/", r"channel/UC[\\w-]+", "Invalid YouTube channel ID format."),
+        ("user/", r"user/[A-Za-z0-9._-]+", "Invalid legacy YouTube username format."),
+        ("c/", r"c/[A-Za-z0-9._-]+", "Invalid custom YouTube channel URL format."),
+        ("@", r"@[A-Za-z0-9._-]+", "Invalid YouTube handle format."),
+    )
+    for prefix, pattern, message in checks:
+        if path.startswith(prefix) and not re.fullmatch(pattern, path):
+            raise ValueError(message)
+    normalized = "https://www.youtube.com/" + path
+    return normalized, path.split("/")[-1]
+
+
 def connect():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     import sqlite3
@@ -111,18 +140,10 @@ class AddCreatorModal(discord.ui.Modal, title="📺 Add YouTube Creator"):
         super().__init__()
         self.guild_id = guild_id
     async def on_submit(self, interaction):
-        raw = str(self.source.value).strip()
-        # Accept @handle, bare handle, and full profile URL (including YouTube
-        # share query strings such as ?si=...). Never treat arbitrary URLs as handles.
-        if re.fullmatch(r"@?[A-Za-z0-9._-]+", raw):
-            raw = "https://www.youtube.com/@" + raw.lstrip("@")
         try:
-            parsed = urlparse(raw)
-        except ValueError:
-            parsed = None
-        if not parsed or parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.hostname.lower() not in YOUTUBE_HOSTS:
-            return await interaction.response.send_message("Please enter an official YouTube channel URL or @handle.", ephemeral=True)
-        path = parsed.path.strip("/")
+            normalized, handle = normalize_creator_input(str(self.source.value))
+        except ValueError as exc:
+            return await interaction.response.send_message(str(exc), ephemeral=True)
         if not (path.startswith("@") or path.startswith("channel/UC") or path.startswith("user/") or path.startswith("c/")):
             return await interaction.response.send_message("Use a channel profile URL (not a video, playlist or search link).", ephemeral=True)
         if path.startswith("channel/") and not re.fullmatch(r"channel/UC[\w-]+", path):
@@ -306,13 +327,13 @@ async def resolve_channel_id(session, source_url):
     # YouTube changes its profile-page markup frequently. Check several
     # stable channel-ID markers instead of relying on only one JSON field.
     patterns = (
-        r'"channelId"\\s*:\\s*"(UC[\\w-]+)"',
-        r'"browseId"\\s*:\\s*"(UC[\\w-]+)"',
-        r'"externalId"\\s*:\\s*"(UC[\\w-]+)"',
-        r'<meta[^>]+itemprop="channelId"[^>]+content="(UC[\\w-]+)',
-        r'<meta[^>]+content="(UC[\\w-]+)"[^>]+itemprop="channelId"',
-        r'<link[^>]+rel="canonical"[^>]+href="https?://(?:www\\.)?youtube\\.com/channel/(UC[\\w-]+)',
-        r'https?://(?:www\\.)?youtube\\.com/channel/(UC[\\w-]+)',
+        r'"channelId"\s*:\s*"(UC[\w-]+)"',
+        r'"browseId"\s*:\s*"(UC[\w-]+)"',
+        r'"externalId"\s*:\s*"(UC[\w-]+)"',
+        r'<meta[^>]+itemprop="channelId"[^>]+content="(UC[\w-]+)',
+        r'<meta[^>]+content="(UC[\w-]+)"[^>]+itemprop="channelId"',
+        r'<link[^>]+rel="canonical"[^>]+href="https?://(?:www\.)?youtube\.com/channel/(UC[\w-]+)',
+        r'https?://(?:www\.)?youtube\.com/channel/(UC[\w-]+)',
     )
     for pattern in patterns:
         match = re.search(pattern, html, re.IGNORECASE)
@@ -337,7 +358,7 @@ async def resolve_channel_id(session, source_url):
         for entry in info.get("entries") or []:
             if isinstance(entry, dict):
                 candidates.extend((entry.get("channel_id"), entry.get("channel")))
-        return next((value for value in candidates if isinstance(value, str) and re.fullmatch(r"UC[\\w-]+", value)), None)
+        return next((value for value in candidates if isinstance(value, str) and re.fullmatch(r"UC[\w-]+", value)), None)
 
     try:
         return await asyncio.to_thread(extract_profile_id)

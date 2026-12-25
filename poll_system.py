@@ -316,6 +316,21 @@ class PollPanelView(discord.ui.View):
     async def refresh(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.edit_message(embed=panel_embed(self.guild_id), view=PollPanelView(self.guild_id))
 
+    @discord.ui.button(label="Published Polls", emoji="📬", style=discord.ButtonStyle.secondary, row=2)
+    async def published(self, interaction: discord.Interaction, button: discord.ui.Button):
+        with connect() as con:
+            rows = con.execute("SELECT poll_id,channel_id,message_id,question,closed,closes_at FROM cutie_polls WHERE guild_id=? ORDER BY created_at DESC LIMIT 10", (self.guild_id,)).fetchall()
+        if not rows:
+            return await interaction.response.send_message("No polls have been published yet. Create your first one with **New Poll**. 🌸", ephemeral=True)
+        lines = []
+        for row in rows:
+            status = "🔒 Closed" if row["closed"] or (row["closes_at"] and time.time() >= row["closes_at"]) else "🟢 Active"
+            link = "https://discord.com/channels/" + str(self.guild_id) + "/" + str(row["channel_id"]) + "/" + str(row["message_id"])
+            lines.append(status + " • **" + discord.utils.escape_markdown(row["question"]) + "**\\n<#"+str(row["channel_id"])+"> · [Open poll]("+link+")")
+        embed = discord.Embed(title="୨୧ CUTIE • PUBLISHED POLLS 📬", description="\\n\\n".join(lines), color=discord.Color(PINK))
+        embed.set_footer(text="Showing your 10 most recent polls • CUTIE ♡")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
 
 class PollSettingsView(discord.ui.View):
     def __init__(self, guild_id: int):

@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import shutil
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +28,14 @@ YTDL_OPTIONS = {
 }
 FFMPEG_BEFORE = "-reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5"
 FFMPEG_OPTIONS = "-vn"
+
+
+def _ffmpeg_path() -> str:
+    """Resolve FFmpeg explicitly and provide a clear error if the host lacks it."""
+    executable = shutil.which("ffmpeg")
+    if not executable:
+        raise RuntimeError("FFmpeg executable not found in PATH; install FFmpeg on the host")
+    return executable
 
 
 @dataclass
@@ -215,8 +224,9 @@ async def _play_next(guild_id: int):
             await _play_next(guild_id)
             return
         player.current = track
+        ffmpeg = _ffmpeg_path()
         source = discord.PCMVolumeTransformer(
-            discord.FFmpegPCMAudio(track.stream_url, before_options=FFMPEG_BEFORE, options=FFMPEG_OPTIONS),
+            discord.FFmpegPCMAudio(track.stream_url, executable=ffmpeg, before_options=FFMPEG_BEFORE, options=FFMPEG_OPTIONS),
             volume=player.volume,
         )
         player.resolving = False
@@ -225,8 +235,13 @@ async def _play_next(guild_id: int):
     except Exception:
         player.resolving = False
         log.exception("Music playback failed in guild %s", guild_id)
+        error = "Audio source failed to start. Check FFmpeg and voice dependencies."
         try:
-            await player.text_channel.send("CUTIE couldn't start this audio source. Check the host's FFmpeg and voice support. 💗")
+            _ffmpeg_path()
+        except RuntimeError as ffmpeg_error:
+            error = str(ffmpeg_error)
+        try:
+            await player.text_channel.send(f"୨୧ CUTIE Music error: {discord.utils.escape_markdown(error)} 💗")
         except discord.HTTPException:
             pass
 

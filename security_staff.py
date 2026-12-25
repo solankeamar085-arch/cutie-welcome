@@ -302,7 +302,7 @@ class StaffPermissionManager(discord.ui.View):
                 ephemeral=True)
         target = interaction.guild.get_role(self.target_id) if self.target_type == "role" else interaction.guild.get_member(self.target_id)
         target_label = target.mention if target else f"{self.target_type} ID {self.target_id}"
-        await animate_interaction_success(interaction, "Staff Profile Saved!", f"🎀 Saved **{self.profile.title()}** profile for {target_label}.\\nPermission assignment is stored and audit-logged. Bot action handlers must call the permission guard before granting any action 💗", 0xF4B8D7, "🛡️  ✧  🎀  ✧  💗")
+        await animate_interaction_success(interaction, "Staff Profile Saved!", f"🎀 Saved **{self.profile.title()}** profile for {target_label}.\nPermission assignment is stored and audit-logged. Bot action handlers must call the permission guard before granting any action 💗", 0xF4B8D7, "🛡️  ✧  🎀  ✧  💗")
 
     @discord.ui.button(label="Remove Assignment", emoji="🗑️", style=discord.ButtonStyle.danger, row=4)
     async def remove_assignment(self, interaction: discord.Interaction, button: discord.ui.Button):

@@ -70,6 +70,7 @@ class Track:
     thumbnail: str | None
     duration: int | None
     requester_id: int
+    source_name: str = "YouTube"
 
 
 @dataclass
@@ -113,15 +114,23 @@ def _query_match(query: str, title: str) -> bool:
 
 
 async def _extract(query: str, requester_id: int) -> Track | None:
-    def work():
-        options = {**YTDL_OPTIONS, "default_search": "ytsearch5"}
+    """Try YouTube first; only on its bot-check block, search SoundCloud as backup.
+
+    Never substitute a loosely related result: each provider must pass the same
+    title-match check before CUTIE queues the audio stream.
+    """
+    is_url = query.startswith(("http://", "https://"))
+
+    def work(search_prefix: str, source_name: str):
+        options = {**YTDL_OPTIONS, "default_search": search_prefix}
         with yt_dlp.YoutubeDL(options) as ydl:
-            result = ydl.extract_info(query if query.startswith(("http://", "https://")) else f"ytsearch5:{query}", download=False)
+            target = query if is_url else f"{search_prefix}:{query}"
+            result = ydl.extract_info(target, download=False)
             if result and "entries" in result:
                 entries = [entry for entry in result.get("entries", []) if entry]
                 if not entries:
                     return None
-                if query.startswith(("http://", "https://")):
+                if is_url:
                     entry = entries[0]
                 else:
                     entry = next((item for item in entries if _query_match(query, item.get("title", ""))), None)
@@ -137,23 +146,34 @@ async def _extract(query: str, requester_id: int) -> Track | None:
                 "stream_url": entry.get("url") or "",
                 "thumbnail": entry.get("thumbnail"),
                 "duration": entry.get("duration"),
+                "source_name": source_name,
             }
+
     try:
-        data = await asyncio.to_thread(work)
+        data = await asyncio.to_thread(work, "ytsearch5", "YouTube")
     except yt_dlp.utils.DownloadError as exc:
         reason = _classify_extraction_error(exc)
         log.warning("YouTube extraction failed (%s) for query %r: %s", reason, query, str(exc)[:500])
-        raise MusicExtractionError(reason) from exc
+        if reason != "youtube_verification" or is_url:
+            raise MusicExtractionError(reason) from exc
+        log.info("Trying SoundCloud search fallback for exact-match query %r", query)
+        try:
+            data = await asyncio.to_thread(work, "scsearch5", "SoundCloud")
+        except yt_dlp.utils.DownloadError as fallback_exc:
+            log.warning("SoundCloud fallback failed for query %r: %s", query, str(fallback_exc)[:400])
+            raise MusicExtractionError("extract_failed") from fallback_exc
+        if not data or not data["stream_url"]:
+            raise MusicExtractionError("youtube_verification") from exc
     if not data or not data["stream_url"]:
         return None
-    return Track(query, data["title"], data["webpage_url"], data["stream_url"], data["thumbnail"], data["duration"], requester_id)
+    return Track(query, data["title"], data["webpage_url"], data["stream_url"], data["thumbnail"], data["duration"], requester_id, data["source_name"])
 
 
 def _player_embed(player: GuildPlayer, track: Track) -> discord.Embed:
     embed = discord.Embed(
         title="୨୧ CUTIE • NOW PLAYING ♡",
         description=f"🎧 **[{discord.utils.escape_markdown(track.title)}]({track.webpage_url})**\n"
-                    f"⏱️ { _format_duration(track.duration) }  ·  🔊 {round(player.volume * 100)}%\n"
+                    f"⏱️ { _format_duration(track.duration) }  ·  🔊 {round(player.volume * 100)}%  ·  🎼 {track.source_name}\n"
                     f"💗 Requested by <@{track.requester_id}>",
         color=COLOR,
     )
@@ -249,9 +269,8 @@ async def _play_next(guild_id: int):
             track = await _extract(query, requester_id)
         except MusicExtractionError as extraction_error:
             if extraction_error.reason == "youtube_verification":
-                message = (f"୨୧ YouTube is asking CUTIE’s hosting connection to verify it is not a bot. "
-                           f"This is a YouTube/host-network restriction, not a Discord or FFmpeg error. "
-                           f"**{discord.utils.escape_markdown(query)}** was skipped; try again later or choose another track. 💗")
+                message = (f"୨୧ YouTube verification blocked this host, so CUTIE couldn't find an exact match on its backup source. "
+                           f"**{discord.utils.escape_markdown(query)}** was skipped safely; no random song was played. Try later or another title. 💗")
             elif extraction_error.reason == "restricted":
                 message = f"୨୧ YouTube marked **{discord.utils.escape_markdown(query)}** as restricted, so CUTIE skipped it. 💗"
             elif extraction_error.reason == "unavailable":

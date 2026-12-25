@@ -330,7 +330,9 @@ def entries_after_baseline(entries, baseline_id):
     for index, entry in enumerate(entries):
         if entry["id"] == baseline_id:
             return list(reversed(entries[:index]))
-    return list(reversed(entries))
+    # Feed history is limited. If the baseline has aged out, safely rebaseline
+    # rather than risk repeating old alerts whose delivery state is unknown.
+    return None
 
 
 async def notification_loop(bot):
@@ -376,6 +378,15 @@ async def notification_loop(bot):
                                     continue
 
                             new_entries = entries_after_baseline(entries, seen["last_video_id"])
+                            if new_entries is None:
+                                with connect() as con:
+                                    con.execute(
+                                        "UPDATE cutie_yt_seen SET last_video_id=? WHERE creator_id=? AND feed_type=?",
+                                        (entries[0]["id"], creator["creator_id"], feed_type),
+                                    )
+                                    con.commit()
+                                log.warning("YouTube feed baseline aged out for creator %s (%s); safely rebaselined without replaying uncertain history", creator["creator_id"], feed_type)
+                                continue
                             if not new_entries:
                                 continue
                             if not config["enabled"]:

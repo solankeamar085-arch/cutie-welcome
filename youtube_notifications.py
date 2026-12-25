@@ -290,7 +290,7 @@ async def resolve_channel_id(session, source_url):
     return match.group(1) if match else None
 
 
-async def fetch_latest(session, channel_id, feed_type="video"):
+async def fetch_entries(session, channel_id, feed_type="video"):
     # YouTube category feeds: UULF=regular videos, UUSH=Shorts, UULV=live uploads.
     playlist_prefix = {"video": "UULF", "shorts": "UUSH", "live": "UULV"}.get(feed_type)
     if not playlist_prefix:
@@ -301,14 +301,36 @@ async def fetch_latest(session, channel_id, feed_type="video"):
             raise RuntimeError(f"YouTube feed HTTP {response.status}")
         data = await response.text()
     root = ET.fromstring(data)
-    entry = root.find("{http://www.w3.org/2005/Atom}entry")
-    if entry is None:
-        return None
     ns = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
-    video_id = entry.findtext("yt:videoId", namespaces=ns)
-    title = entry.findtext("a:title", namespaces=ns) or "New YouTube Video"
-    link = entry.find("a:link", ns)
-    return {"id": video_id, "title": title, "url": link.attrib.get("href") if link is not None else "https://www.youtube.com/watch?v=" + str(video_id)}
+    entries = []
+    for entry in root.findall("a:entry", ns):
+        video_id = entry.findtext("yt:videoId", namespaces=ns)
+        if not video_id:
+            continue
+        title = entry.findtext("a:title", namespaces=ns) or "New YouTube Video"
+        link = entry.find("a:link", ns)
+        entries.append({
+            "id": video_id,
+            "title": title,
+            "url": link.attrib.get("href") if link is not None else "https://www.youtube.com/watch?v=" + video_id,
+        })
+    return entries
+
+
+async def fetch_latest(session, channel_id, feed_type="video"):
+    """Compatibility helper returning the newest feed entry, if any."""
+    entries = await fetch_entries(session, channel_id, feed_type)
+    return entries[0] if entries else None
+
+
+def entries_after_baseline(entries, baseline_id):
+    """Return unseen entries oldest-to-newest; if baseline fell out of feed, use current feed."""
+    if not entries:
+        return []
+    for index, entry in enumerate(entries):
+        if entry["id"] == baseline_id:
+            return list(reversed(entries[:index]))
+    return list(reversed(entries))
 
 
 async def notification_loop(bot):
@@ -335,8 +357,8 @@ async def notification_loop(bot):
                         for feed_type in ("video", "shorts", "live"):
                             if feed_type not in selected_types:
                                 continue
-                            latest = await fetch_latest(session, creator["channel_id"], feed_type)
-                            if not latest or not latest["id"]:
+                            entries = await fetch_entries(session, creator["channel_id"], feed_type)
+                            if not entries:
                                 continue
 
                             with connect() as con:
@@ -348,18 +370,19 @@ async def notification_loop(bot):
                                     # First scan is a baseline: don't announce existing uploads.
                                     con.execute(
                                         "INSERT INTO cutie_yt_seen(creator_id,feed_type,last_video_id) VALUES(?,?,?)",
-                                        (creator["creator_id"], feed_type, latest["id"]),
+                                        (creator["creator_id"], feed_type, entries[0]["id"]),
                                     )
                                     con.commit()
                                     continue
 
-                            if latest["id"] == seen["last_video_id"]:
+                            new_entries = entries_after_baseline(entries, seen["last_video_id"])
+                            if not new_entries:
                                 continue
                             if not config["enabled"]:
                                 with connect() as con:
                                     con.execute(
                                         "UPDATE cutie_yt_seen SET last_video_id=? WHERE creator_id=? AND feed_type=?",
-                                        (latest["id"], creator["creator_id"], feed_type),
+                                        (entries[0]["id"], creator["creator_id"], feed_type),
                                     )
                                     con.commit()
                                 continue
@@ -386,26 +409,31 @@ async def notification_loop(bot):
                                 "shorts": "New YouTube Short",
                                 "live": "YouTube Live Upload",
                             }[feed_type]
-                            message = (
-                                config["template"]
-                                .replace("{creator}", str(creator["handle"]))
-                                .replace("{title}", latest["title"])
-                                .replace("{url}", latest["url"])
-                            )
-                            embed = discord.Embed(title="🎬 " + type_label, description=message[:4000], color=PINK)
-                            embed.set_footer(text="CUTIE • YouTube Notifications")
-                            try:
-                                await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
-                            except Exception:
-                                log.exception("YouTube notification delivery failed for creator %s", creator["creator_id"])
-                                continue
-
-                            with connect() as con:
-                                con.execute(
-                                    "UPDATE cutie_yt_seen SET last_video_id=? WHERE creator_id=? AND feed_type=?",
-                                    (latest["id"], creator["creator_id"], feed_type),
+                            delivery_failed = False
+                            for item in new_entries:
+                                message = (
+                                    config["template"]
+                                    .replace("{creator}", str(creator["handle"]))
+                                    .replace("{title}", item["title"])
+                                    .replace("{url}", item["url"])
                                 )
-                                con.commit()
+                                embed = discord.Embed(title="🎬 " + type_label, description=message[:4000], color=PINK)
+                                embed.set_footer(text="CUTIE • YouTube Notifications")
+                                try:
+                                    await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+                                except (discord.HTTPException, discord.Forbidden):
+                                    log.exception("YouTube notification delivery failed for creator %s", creator["creator_id"])
+                                    delivery_failed = True
+                                    break
+
+                                with connect() as con:
+                                    con.execute(
+                                        "UPDATE cutie_yt_seen SET last_video_id=? WHERE creator_id=? AND feed_type=?",
+                                        (item["id"], creator["creator_id"], feed_type),
+                                    )
+                                    con.commit()
+                            if delivery_failed:
+                                continue
                     except Exception:
                         log.exception("YouTube poll failed for creator %s", creator["creator_id"])
         except Exception:

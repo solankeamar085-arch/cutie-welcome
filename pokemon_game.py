@@ -415,6 +415,24 @@ class WildCatchView(discord.ui.View):
             except discord.HTTPException:
                 pass
             return await interaction.response.send_message("No wild Pokémon is available now. It may have escaped. 🌱", ephemeral=True)
+        # Prevent an old spawn card's persistent button from catching a newer
+        # species that appeared later in the same channel.
+        posted_species_id = None
+        if interaction.message.embeds:
+            image_url = interaction.message.embeds[0].image.url or ""
+            match = re.search(r"/official-artwork/(\d+)\.png$", image_url)
+            if not match:
+                match = re.search(r"/(\d+)\.(?:gif|png)$", image_url)
+            if match:
+                posted_species_id = int(match.group(1))
+        if posted_species_id is not None and posted_species_id != active_wild["pokemon_id"]:
+            for item in self.children:
+                item.disabled = True
+            try:
+                await interaction.message.edit(view=self)
+            except discord.HTTPException:
+                pass
+            return await interaction.response.send_message("This Pokémon card is from an older spawn. Catch the newest wild Pokémon card instead! 🌿", ephemeral=True)
         try:
             wild = await catch_wild(guild_id, interaction.user.id, active_wild["pokemon_name"])
         except PermissionError as exc:

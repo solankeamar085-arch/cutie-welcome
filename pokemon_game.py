@@ -496,7 +496,7 @@ class PokemonGame:
             if current and current["expires_at"] > time.time():
                 return await ctx.send("That Pokémon name didn't match! Try again, Trainer. 🌱")
             return await ctx.send("No wild Pokémon is here right now. Wait for the next spawn in the spawn channel! 🌱")
-        embed = pokemon_embed(wild["pokemon_name"], wild["sprite_url"], f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}**!\n\n🎉 Added to your collection at Level 1.", "🎉 Pokémon caught!")
+        embed = pokemon_embed(wild["pokemon_name"], wild["sprite_url"], f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}**!\n\n🎉 Added to your collection at Level 1.", f"🎉 {wild['pokemon_name']} caught!")
         await animate_prefix_success(ctx, "Pokémon Caught! 🎉", f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}** and added it to their collection! 💗", 0xA7D8F4, "🎉  ✧  🌿  ✧  🎒", final_embed=embed)
 
     async def start_command(self, ctx: commands.Context):
@@ -594,7 +594,6 @@ class PokemonGame:
                         log.warning("Pokémon spawn skipped for guild %s: configured channel is missing/not text", guild.id)
                         continue
                     message = (
-                        f"୨୧ **A wild {discord.utils.escape_markdown(pokemon['name'])} appeared!** 🌿\n\n"
                         f"💞 **Catch:** `C.catch {pokemon['name']}`\n"
                         "*Quick, before it escapes! ⏳*"
                     )
@@ -602,6 +601,7 @@ class PokemonGame:
                         pokemon["name"], pokemon["sprite"], message,
                         type_label=pokemon.get("type_label", "🔹 Unknown"),
                         stage=pokemon.get("stage", "Stage 1 • Basic"),
+                        title=f"୨୧ A wild {pokemon['name']} appeared! 🌿",
                     )
                     try:
                         await channel.send(embed=embed)

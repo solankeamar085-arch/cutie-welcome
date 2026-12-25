@@ -13,18 +13,18 @@ def build_bot_added_message() -> tuple[discord.Embed, discord.ui.View]:
     embed = discord.Embed(
         title="୨୧ CUTIE IS HERE! ✨",
         description=(
-            "Thank you for adding **CUTIE** to your server! 💗\\n"
+            "Thank you for adding **CUTIE** to your server! 💗\n"
             "Your cute all-in-one Discord companion is ready to help make your community "
-            "fun, organized, and safer.\\n\\n"
-            "♡ **WHAT I CAN DO**\\n"
-            "🌷 Welcome & Goodbye cards\\n"
-            "🎀 Auto Roles, Tickets & Applications\\n"
-            "⭐ Levels, Ranks & Leaderboards\\n"
-            "💞 Cute GIF Interactions & Love tools\\n"
-            "🎮 Pokémon, Polls & Custom Message Panels\\n"
-            "🛡️ AutoMod, AntiNuke & Server Protection\\n"
-            "📺 YouTube Creator Notifications\\n\\n"
-            "Need help, updates, or want to meet the CUTIE community?\\n"
+            "fun, organized, and safer.\n\n"
+            "♡ **WHAT I CAN DO**\n"
+            "🌷 Welcome & Goodbye cards\n"
+            "🎀 Auto Roles, Tickets & Applications\n"
+            "⭐ Levels, Ranks & Leaderboards\n"
+            "💞 Cute GIF Interactions & Love tools\n"
+            "🎮 Pokémon, Polls & Custom Message Panels\n"
+            "🛡️ AutoMod, AntiNuke & Server Protection\n"
+            "📺 YouTube Creator Notifications\n\n"
+            "Need help, updates, or want to meet the CUTIE community?\n"
             "Come visit our support server below! ♡"
         ),
         color=discord.Color(0xF4B8D7),

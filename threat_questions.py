@@ -1,4 +1,5 @@
 """CUTIE Threat/Question system: per-guild channel, role and reaction setup."""
+import asyncio
 import logging
 import re
 import sqlite3
@@ -70,7 +71,7 @@ def panel_embed(guild_id):
     cfg = get_config(guild_id)
     description = "\n".join([
         "Configure question submissions, public question posts, discussion threads, roles and reaction emojis.",
-        "Settings save automatically per server. Every regular member message in the Question Channel starts a thread automatically; **/threat ask** remains available for modal submissions.",
+        "Settings save automatically per server. Question Channel messages containing **?** are forwarded as plain text to Question Post Channel and get a ❓ reaction—no threads there. Messages without **?** are deleted and the author gets a 5-second reminder. Thread Post Channel keeps automatic discussion threads. **/threat ask** remains available for modal submissions.",
         "",
         _channel_line("Question Channel", cfg["question_channel_id"]),
         _channel_line("Question Post Channel", cfg["question_post_channel_id"]),
@@ -248,29 +249,63 @@ class QuestionModal(discord.ui.Modal, title="୨୧ CUTIE • Submit a Question"
 
 
 async def handle_message(message: discord.Message):
-    """Automatically start a discussion thread for member posts in either configured intake channel (Question or Thread Post)."""
+    """Forward question-mark messages from Question Channel; auto-thread only Thread Post Channel."""
     if message.guild is None or message.author.bot or message.webhook_id:
         return
     if not isinstance(message.channel, discord.TextChannel):
         return
     cfg = get_config(message.guild.id)
-    if not cfg["enabled"]:
+    if not cfg["enabled"] or message.type is not discord.MessageType.default:
         return
-    watched_channel_ids = {channel_id for channel_id in (cfg.get("question_channel_id"), cfg.get("thread_post_channel_id")) if channel_id}
-    if message.channel.id not in watched_channel_ids:
+    content = message.content.strip()
+    if not content and not message.attachments:
         return
-    if message.type is not discord.MessageType.default:
+
+    # Question intake is intentionally plain-text/no-thread: only explicit '?' questions qualify.
+    if message.channel.id == cfg.get("question_channel_id") and "?" not in content:
+        try:
+            await message.delete()
+            reminder = await message.channel.send(
+                f"୨୧ **CUTIE • Question Reminder** ♡\n{message.author.mention} Please add a question mark **(?)** at the end of your question so it can be accepted. 💗",
+                allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False),
+            )
+            await asyncio.sleep(5)
+            await reminder.delete()
+            log.info("Removed non-question message %s and sent 5-second reminder (guild %s)", message.id, message.guild.id)
+        except (discord.Forbidden, discord.HTTPException):
+            log.exception("Question Channel validation/reminder failed for message %s in guild %s", message.id, message.guild.id)
         return
-    if not message.content.strip() and not message.attachments:
+
+    if message.channel.id == cfg.get("question_channel_id") and "?" in content:
+        post_channel = message.guild.get_channel(cfg.get("question_post_channel_id")) if cfg.get("question_post_channel_id") else None
+        if not isinstance(post_channel, discord.TextChannel):
+            log.warning("Question Post Channel is not configured/available in guild %s", message.guild.id)
+            return
+        try:
+            await message.add_reaction("❓")
+            question_text = content
+            if message.attachments:
+                question_text += "\n" + "\n".join(attachment.url for attachment in message.attachments)
+            await post_channel.send(
+                f"❓ **Question**\n**Asked by:** {message.author.mention}\n{question_text}",
+                allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False),
+            )
+            log.info("Forwarded question message %s to channel %s (guild %s)", message.id, post_channel.id, message.guild.id)
+        except (discord.Forbidden, discord.HTTPException):
+            log.exception("Question forwarding failed for message %s in guild %s", message.id, message.guild.id)
         return
-    title_source = message.content.strip() or "Shared attachment"
-    title_source = re.sub(r"\s+", " ", title_source)
+
+    # Keep automatic discussion threads exclusively in the configured Thread Post Channel.
+    if message.channel.id != cfg.get("thread_post_channel_id"):
+        return
+    title_source = content or "Shared attachment"
+    title_source = re.sub(r"\\s+", " ", title_source)
     thread_name = f"Question • {title_source}"[:100]
     try:
         await message.create_thread(name=thread_name, auto_archive_duration=1440)
-        log.info("Created automatic Threat/Question thread for message %s in channel %s (guild %s)", message.id, message.channel.id, message.guild.id)
+        log.info("Created automatic Threat thread for message %s in channel %s (guild %s)", message.id, message.channel.id, message.guild.id)
     except (discord.Forbidden, discord.HTTPException):
-        log.exception("Automatic Threat/Question thread creation failed for message %s in channel %s (guild %s)", message.id, message.channel.id, message.guild.id)
+        log.exception("Automatic Threat thread creation failed for message %s in channel %s (guild %s)", message.id, message.channel.id, message.guild.id)
 
 def register_commands(bot: commands.Bot):
     group = app_commands.Group(name="threat", description="CUTIE question and discussion thread tools")

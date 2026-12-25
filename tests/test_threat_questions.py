@@ -71,7 +71,33 @@ class ThreatQuestionsTests(unittest.TestCase):
         self.assertTrue(all(isinstance(item, discord.ui.Button) for item in action_view.children))
 
 
-    def test_auto_thread_for_question_channel(self):
+    def test_question_mark_message_forwarded_plainly_with_reaction_not_thread(self):
+        message = MagicMock(spec=discord.Message)
+        message.guild.id = 123
+        message.author.bot = False
+        message.author.mention = "<@456>"
+        message.webhook_id = None
+        message.channel = MagicMock(spec=discord.TextChannel)
+        message.channel.id = 10
+        message.type = discord.MessageType.default
+        message.content = "Why is CUTIE so cute?"
+        message.attachments = []
+        message.add_reaction = AsyncMock()
+        post_channel = MagicMock(spec=discord.TextChannel)
+        post_channel.id = 11
+        post_channel.send = AsyncMock()
+        message.guild.get_channel = MagicMock(return_value=post_channel)
+        cfg = {"enabled": 1, "question_channel_id": 10, "question_post_channel_id": 11, "thread_post_channel_id": 12}
+        with patch.object(threat_questions, "get_config", return_value=cfg):
+            asyncio.run(threat_questions.handle_message(message))
+        message.add_reaction.assert_awaited_once_with("❓")
+        post_channel.send.assert_awaited_once()
+        sent = post_channel.send.await_args.args[0]
+        self.assertIn("❓ **Question**", sent)
+        self.assertIn("Why is CUTIE so cute?", sent)
+        message.create_thread.assert_not_awaited()
+
+    def test_question_channel_message_without_question_mark_is_ignored(self):
         message = MagicMock(spec=discord.Message)
         message.guild.id = 123
         message.author.bot = False
@@ -79,17 +105,24 @@ class ThreatQuestionsTests(unittest.TestCase):
         message.channel = MagicMock(spec=discord.TextChannel)
         message.channel.id = 10
         message.type = discord.MessageType.default
-        message.content = "Why is CUTIE so cute?"
+        message.content = "Hello everyone"
         message.attachments = []
+        message.add_reaction = AsyncMock()
+        message.delete = AsyncMock()
+        message.channel.send = AsyncMock()
         message.create_thread = AsyncMock()
-        cfg = {"enabled": 1, "question_channel_id": 10, "thread_post_channel_id": 12}
-        with patch.object(threat_questions, "get_config", return_value=cfg):
+        cfg = {"enabled": 1, "question_channel_id": 10, "question_post_channel_id": 11, "thread_post_channel_id": 12}
+        with patch.object(threat_questions, "get_config", return_value=cfg), patch.object(threat_questions.asyncio, "sleep", new=AsyncMock()):
             asyncio.run(threat_questions.handle_message(message))
-        message.create_thread.assert_awaited_once_with(
-            name="Question • Why is CUTIE so cute?", auto_archive_duration=1440
-        )
+        message.delete.assert_awaited_once()
+        message.channel.send.assert_awaited_once()
+        reminder = message.channel.send.await_args.args[0]
+        self.assertIn("Question Reminder", reminder)
+        self.assertIn("(?)", reminder)
+        message.add_reaction.assert_not_awaited()
+        message.create_thread.assert_not_awaited()
 
-    def test_auto_thread_for_thread_post_channel(self):
+    def test_thread_post_channel_still_creates_discussion_thread(self):
         message = MagicMock(spec=discord.Message)
         message.guild.id = 123
         message.author.bot = False
@@ -100,14 +133,14 @@ class ThreatQuestionsTests(unittest.TestCase):
         message.content = "Discuss this threat topic"
         message.attachments = []
         message.create_thread = AsyncMock()
-        cfg = {"enabled": 1, "question_channel_id": 10, "thread_post_channel_id": 12}
+        cfg = {"enabled": 1, "question_channel_id": 10, "question_post_channel_id": 11, "thread_post_channel_id": 12}
         with patch.object(threat_questions, "get_config", return_value=cfg):
             asyncio.run(threat_questions.handle_message(message))
         message.create_thread.assert_awaited_once_with(
             name="Question • Discuss this threat topic", auto_archive_duration=1440
         )
 
-    def test_auto_thread_ignores_messages_outside_configured_channels(self):
+    def test_auto_thread_ignores_messages_outside_thread_post_channel(self):
         message = MagicMock(spec=discord.Message)
         message.guild.id = 123
         message.author.bot = False
@@ -118,7 +151,7 @@ class ThreatQuestionsTests(unittest.TestCase):
         message.content = "This should not become a thread"
         message.attachments = []
         message.create_thread = AsyncMock()
-        with patch.object(threat_questions, "get_config", return_value={"enabled": 1, "question_channel_id": 10, "thread_post_channel_id": 12}):
+        with patch.object(threat_questions, "get_config", return_value={"enabled": 1, "question_channel_id": 10, "question_post_channel_id": 11, "thread_post_channel_id": 12}):
             asyncio.run(threat_questions.handle_message(message))
         message.create_thread.assert_not_awaited()
 

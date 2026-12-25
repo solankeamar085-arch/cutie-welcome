@@ -54,6 +54,7 @@ class GuildPlayer:
 
 
 players: dict[int, GuildPlayer] = {}
+BOT_LOOP: asyncio.AbstractEventLoop | None = None
 DB_PATH = Path(DB_PATH)
 
 
@@ -233,10 +234,9 @@ async def _play_next(guild_id: int):
 def _after_track(guild_id: int, error: Exception | None):
     if error:
         log.error("Voice playback error in guild %s: %s", guild_id, error)
-    try:
-        loop = asyncio.get_running_loop()
-        loop.create_task(_play_next(guild_id))
-    except RuntimeError:
+    if BOT_LOOP and BOT_LOOP.is_running():
+        asyncio.run_coroutine_threadsafe(_play_next(guild_id), BOT_LOOP)
+    else:
         log.error("No event loop available to continue music in guild %s", guild_id)
 
 
@@ -275,6 +275,8 @@ async def _save_247(guild_id: int, enabled: bool, channel_id: int | None):
 
 
 async def setup(bot: commands.Bot):
+    global BOT_LOOP
+    BOT_LOOP = bot.loop
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("""

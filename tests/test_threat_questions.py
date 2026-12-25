@@ -108,10 +108,17 @@ class ThreatQuestionsTests(unittest.TestCase):
         message.content = "Hello everyone"
         message.attachments = []
         message.add_reaction = AsyncMock()
+        message.delete = AsyncMock()
+        message.channel.send = AsyncMock()
         message.create_thread = AsyncMock()
         cfg = {"enabled": 1, "question_channel_id": 10, "question_post_channel_id": 11, "thread_post_channel_id": 12}
-        with patch.object(threat_questions, "get_config", return_value=cfg):
+        with patch.object(threat_questions, "get_config", return_value=cfg), patch.object(threat_questions.asyncio, "sleep", new=AsyncMock()):
             asyncio.run(threat_questions.handle_message(message))
+        message.delete.assert_awaited_once()
+        message.channel.send.assert_awaited_once()
+        reminder = message.channel.send.await_args.args[0]
+        self.assertIn("Question Reminder", reminder)
+        self.assertIn("(?)", reminder)
         message.add_reaction.assert_not_awaited()
         message.create_thread.assert_not_awaited()
 

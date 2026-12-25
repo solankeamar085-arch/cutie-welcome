@@ -138,20 +138,26 @@ def close_poll(poll_id: int):
         con.commit()
 
 
+def close_expired_polls(now: float | None = None):
+    """Mark due polls closed in SQLite and return their message references."""
+    now = time.time() if now is None else now
+    with connect() as con:
+        rows = con.execute(
+            "SELECT poll_id,channel_id,message_id FROM cutie_polls "
+            "WHERE closed=0 AND closes_at IS NOT NULL AND closes_at<=?",
+            (now,),
+        ).fetchall()
+        if rows:
+            con.executemany("UPDATE cutie_polls SET closed=1 WHERE poll_id=?", ((row["poll_id"],) for row in rows))
+            con.commit()
+    return rows
+
+
 async def poll_expiry_loop(bot: commands.Bot):
     """Persistently close timed polls and refresh their messages every 30 seconds."""
     await bot.wait_until_ready()
     while not bot.is_closed():
-        now = time.time()
-        with connect() as con:
-            rows = con.execute(
-                "SELECT poll_id,channel_id,message_id FROM cutie_polls "
-                "WHERE closed=0 AND closes_at IS NOT NULL AND closes_at<=?",
-                (now,),
-            ).fetchall()
-            if rows:
-                con.executemany("UPDATE cutie_polls SET closed=1 WHERE poll_id=?", ((row["poll_id"],) for row in rows))
-                con.commit()
+        rows = close_expired_polls()
         for row in rows:
             poll = get_poll(row["poll_id"])
             if poll and poll.get("message_id"):

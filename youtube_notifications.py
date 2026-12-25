@@ -7,6 +7,7 @@ import xml.etree.ElementTree as ET
 
 import aiohttp
 import discord
+import yt_dlp
 from discord import app_commands
 from discord.ext import commands
 
@@ -111,8 +112,10 @@ class AddCreatorModal(discord.ui.Modal, title="📺 Add YouTube Creator"):
         self.guild_id = guild_id
     async def on_submit(self, interaction):
         raw = str(self.source.value).strip()
-        if raw.startswith("@"):
-            raw = "https://www.youtube.com/" + raw
+        # Accept @handle, bare handle, and full profile URL (including YouTube
+        # share query strings such as ?si=...). Never treat arbitrary URLs as handles.
+        if re.fullmatch(r"@?[A-Za-z0-9._-]+", raw):
+            raw = "https://www.youtube.com/@" + raw.lstrip("@")
         try:
             parsed = urlparse(raw)
         except ValueError:
@@ -315,7 +318,32 @@ async def resolve_channel_id(session, source_url):
         match = re.search(pattern, html, re.IGNORECASE)
         if match:
             return match.group(1)
-    return None
+
+    # YouTube profile HTML is frequently changed or served differently to
+    # automated clients. yt-dlp's maintained YouTube extractor is a fallback.
+    def extract_profile_id():
+        options = {
+            "quiet": True,
+            "no_warnings": True,
+            "skip_download": True,
+            "extract_flat": True,
+            "socket_timeout": 20,
+        }
+        with yt_dlp.YoutubeDL(options) as ydl:
+            info = ydl.extract_info(source_url, download=False)
+        if not isinstance(info, dict):
+            return None
+        candidates = [info.get("channel_id"), info.get("id")]
+        for entry in info.get("entries") or []:
+            if isinstance(entry, dict):
+                candidates.extend((entry.get("channel_id"), entry.get("channel")))
+        return next((value for value in candidates if isinstance(value, str) and re.fullmatch(r"UC[\\w-]+", value)), None)
+
+    try:
+        return await asyncio.to_thread(extract_profile_id)
+    except Exception as exc:
+        log.warning("yt-dlp couldn't resolve YouTube profile %s: %s", source_url, exc)
+        return None
 
 
 async def fetch_entries(session, channel_id, feed_type="video"):

@@ -159,6 +159,20 @@ async def spawn_wild(guild_id: int, pokemon_name: str, pokemon_id: int, sprite_u
         await db.commit()
 
 
+async def clear_wild(guild_id: int, pokemon_name: Optional[str] = None) -> bool:
+    """Remove the guild's current wild spawn, optionally only if its species matches."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        if pokemon_name is None:
+            cur = await db.execute("DELETE FROM pokemon_wild WHERE guild_id=?", (guild_id,))
+        else:
+            cur = await db.execute(
+                "DELETE FROM pokemon_wild WHERE guild_id=? AND pokemon_name=?",
+                (guild_id, pokemon_name),
+            )
+        await db.commit()
+        return cur.rowcount > 0
+
+
 async def catch_wild(guild_id: int, user_id: int, pokemon_name: str) -> Optional[dict]:
     now = time.time()
     async with aiosqlite.connect(DB_PATH) as db:
@@ -314,7 +328,7 @@ def pokemon_embed(name: str, sprite: str, description: str, title: str = "🌿 A
     else:
         embed.set_image(url=sprite)
     embed.set_thumbnail(url=sprite)
-    embed.set_footer(text="♡ CUTIE Pokémon • Catch it with the command above • Gotta catch 'em all! ♡")
+    embed.set_footer(text="♡ CUTIE Pokémon • Tap 🎀 Catch below • Gotta catch 'em all! ♡")
     return embed
 
 
@@ -336,7 +350,7 @@ class StarterView(discord.ui.View):
             await interaction.response.edit_message(content="Your Pokémon journey has already started! Use C.pokemon to view your collection.", embed=None, view=None)
             return
         sprite = ANIMATED_SPRITE.format(pokemon_id=pokemon_id)
-        embed = pokemon_embed(name.title(), sprite, f"**{discord.utils.escape_markdown(interaction.user.display_name)}**, your journey begins with **{name.title()}**!\n\nUse C.catch pokemon-name when a wild Pokémon appears, and C.battle @member to challenge another trainer.", "🎉 Starter chosen!")
+        embed = pokemon_embed(name.title(), sprite, f"**{discord.utils.escape_markdown(interaction.user.display_name)}**, your journey begins with **{name.title()}**!\n\nUse C.catch when a wild Pokémon appears, and C.battle @member to challenge another trainer.", "🎉 Starter chosen!")
         await interaction.response.edit_message(embed=embed, content=None, view=None)
 
     @discord.ui.button(label="Bulbasaur", emoji="🌱", style=discord.ButtonStyle.success)
@@ -368,6 +382,189 @@ class SpawnTimerModal(discord.ui.Modal, title="⏱️ Pokémon spawn timer"):
             return await interaction.response.send_message("Choose a timer from 5 to 240 minutes.", ephemeral=True)
         await save_config(self.guild_id, spawn_interval=minutes * 60)
         await animate_interaction_success(interaction, "Pokémon Spawn Timer Saved!", f"Wild Pokémon will spawn every **{minutes} minutes**. ⏱️", 0xA7D8F4, "⏱️  ✧  🌿  ✧  💗")
+
+
+def pokemon_name_matches(wild: Optional[dict], submitted_name: str) -> bool:
+    """Validate a trainer's typed species name without consuming the spawn."""
+    return bool(
+        wild
+        and wild.get("expires_at", 0) > time.time()
+        and str(wild.get("pokemon_name", "")).casefold() == submitted_name.strip().casefold()
+    )
+
+
+class PokemonCatchModal(discord.ui.Modal, title="🎀 Catch Pokémon"):
+    pokemon_name = discord.ui.TextInput(
+        label="Pokémon name",
+        placeholder="Type the Pokémon's name here",
+        min_length=1,
+        max_length=40,
+        required=True,
+    )
+
+    def __init__(self, guild_id: int, posted_species_id: Optional[int] = None):
+        super().__init__()
+        self.guild_id = guild_id
+        self.posted_species_id = posted_species_id
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if not interaction.guild or interaction.guild_id != self.guild_id:
+            return await interaction.response.send_message("This Pokémon card belongs to a different server. 🌿", ephemeral=True)
+
+        active_wild = await get_wild(self.guild_id)
+        if not active_wild or active_wild["expires_at"] <= time.time():
+            return await interaction.response.send_message("No wild Pokémon is available now. It may have escaped. 🌱", ephemeral=True)
+
+        if self.posted_species_id is not None and self.posted_species_id != active_wild["pokemon_id"]:
+            return await interaction.response.send_message("This Pokémon card is from an older spawn. Catch the newest wild Pokémon card instead! 🌿", ephemeral=True)
+
+        submitted_name = self.pokemon_name.value.strip()
+        if not pokemon_name_matches(active_wild, submitted_name):
+            return await interaction.response.send_message("That name doesn't match the wild Pokémon. Check the card and try again! 🌱", ephemeral=True)
+
+        try:
+            wild = await catch_wild(self.guild_id, interaction.user.id, submitted_name)
+        except PermissionError as exc:
+            return await interaction.response.send_message(str(exc), ephemeral=True)
+
+        if not wild:
+            return await interaction.response.send_message("Someone already caught this Pokémon, or it escaped! 🌱", ephemeral=True)
+
+        embed = pokemon_embed(
+            wild["pokemon_name"], wild["sprite_url"],
+            f"🎉 **{discord.utils.escape_markdown(interaction.user.display_name)}** caught **{wild['pokemon_name']}**!\n\nAdded to your collection at Level 1. 💗",
+            f"🎉 {wild['pokemon_name']} caught!",
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+
+class WildCatchView(discord.ui.View):
+    """Persistent name-entry catch button; resolves active spawn after restarts."""
+    def __init__(self, guild_id: int = 0, pokemon_name: str = ""):
+        super().__init__(timeout=None)
+        self.guild_id = guild_id
+        self.pokemon_name = pokemon_name
+
+        button = discord.ui.Button(
+            label="Catch",
+            emoji="🎀",
+            style=discord.ButtonStyle.success,
+            custom_id="pokemon_catch_active_spawn",
+        )
+        button.callback = self.catch_button
+        self.add_item(button)
+
+    async def catch_button(self, interaction: discord.Interaction):
+        if not interaction.guild:
+            return await interaction.response.send_message("This wild Pokémon belongs to a server. 🌿", ephemeral=True)
+
+        posted_species_id = None
+        if interaction.message.embeds:
+            image_url = interaction.message.embeds[0].image.url or ""
+            match = re.search(r"/official-artwork/(\d+)\.png$", image_url)
+            if not match:
+                match = re.search(r"/(\d+)\.(?:gif|png)$", image_url)
+            if match:
+                posted_species_id = int(match.group(1))
+
+        active_wild = await get_wild(interaction.guild_id)
+        if not active_wild or active_wild["expires_at"] <= time.time():
+            for item in self.children:
+                item.disabled = True
+            try:
+                await interaction.message.edit(view=self)
+            except discord.HTTPException:
+                pass
+            return await interaction.response.send_message("No wild Pokémon is available now. It may have escaped. 🌱", ephemeral=True)
+
+        if posted_species_id is not None and posted_species_id != active_wild["pokemon_id"]:
+            for item in self.children:
+                item.disabled = True
+            try:
+                await interaction.message.edit(view=self)
+            except discord.HTTPException:
+                pass
+            return await interaction.response.send_message("This Pokémon card is from an older spawn. Catch the newest wild Pokémon card instead! 🌿", ephemeral=True)
+
+        await interaction.response.send_modal(PokemonCatchModal(interaction.guild_id, posted_species_id))
+
+
+class PokemonTestPanel(discord.ui.View):
+    def __init__(self, guild_id: int):
+        super().__init__(timeout=300)
+        self.guild_id = guild_id
+
+    async def interaction_check(self, interaction: discord.Interaction):
+        if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message("Manage Server permission is required for Pokémon tests. 🎀", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Run Setup Checks", emoji="🔍", style=discord.ButtonStyle.primary, row=0)
+    async def run_checks(self, interaction: discord.Interaction, button: discord.ui.Button):
+        config = await get_config(self.guild_id)
+        lines = []
+        passed = 0
+        total = 0
+
+        def add_check(ok: bool, label: str, detail: str = ""):
+            nonlocal passed, total
+            total += 1
+            passed += int(ok)
+            lines.append(f"{'✅' if ok else '❌'} **{label}**{f' — {detail}' if detail else ''}")
+
+        add_check(bool(config.get("spawn_channel_id")), "Spawn channel selected")
+        channel = interaction.guild.get_channel(config.get("spawn_channel_id")) if config.get("spawn_channel_id") else None
+        add_check(isinstance(channel, discord.TextChannel), "Spawn channel exists and is text")
+        bot_member = interaction.guild.me
+        perms = channel.permissions_for(bot_member) if isinstance(channel, discord.TextChannel) and bot_member else None
+        add_check(bool(perms and perms.view_channel), "Bot can view spawn channel")
+        add_check(bool(perms and perms.send_messages), "Bot can send messages")
+        add_check(bool(perms and perms.embed_links), "Bot can embed Pokémon cards")
+        add_check(bool(config.get("enabled")), "Automatic spawning enabled", "Turn it on in the control panel" if not config.get("enabled") else "Ready")
+        try:
+            async with aiosqlite.connect(DB_PATH) as db:
+                await db.execute("SELECT 1")
+            add_check(True, "Pokémon database reachable")
+        except (aiosqlite.Error, OSError):
+            log.exception("Pokémon test panel database check failed")
+            add_check(False, "Pokémon database reachable")
+        wild = await get_wild(self.guild_id)
+        active_wild = bool(wild and wild.get("expires_at", 0) > time.time())
+        add_check(not wild or "expires_at" in wild, "Wild spawn state readable", "A live wild Pokémon is active" if active_wild else "No active spawn")
+        embed = discord.Embed(
+            title="🧪 CUTIE Pokémon • Setup Test Results",
+            description="\n".join(lines) + f"\n\n**Checks passed:** {passed}/{total}",
+            color=discord.Color(0xB9E6D3 if passed == total else 0xF4B8D7),
+        )
+        embed.set_footer(text="Diagnostic only • No game data changed ♡")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    @discord.ui.button(label="Send Test Preview", emoji="🪄", style=discord.ButtonStyle.success, row=0)
+    async def send_preview(self, interaction: discord.Interaction, button: discord.ui.Button):
+        config = await get_config(self.guild_id)
+        channel = interaction.guild.get_channel(config.get("spawn_channel_id")) if config.get("spawn_channel_id") else None
+        if not isinstance(channel, discord.TextChannel):
+            return await interaction.response.send_message("Choose a valid text spawn channel first. 🌱", ephemeral=True)
+        bot_member = interaction.guild.me
+        perms = channel.permissions_for(bot_member) if bot_member else None
+        if not (perms and perms.view_channel and perms.send_messages and perms.embed_links):
+            return await interaction.response.send_message("CUTIE needs View Channel, Send Messages and Embed Links permissions in the spawn channel. 🔧", ephemeral=True)
+        preview = pokemon_embed(
+            "Pikachu",
+            STATIC_SPRITE.format(pokemon_id=25),
+            "💞 **Catch:** `C.catch`\n*Test preview only — this is not a live wild spawn and cannot be caught.*",
+            title="୨୧ A wild Pokémon appeared! 🌿",
+            type_label="⚡ Electric",
+            stage="Stage 1 • Basic",
+        )
+        preview.set_footer(text="🧪 TEST PREVIEW • No Pokémon saved to the game database ♡")
+        try:
+            await channel.send(embed=preview)
+        except discord.HTTPException:
+            log.exception("Pokémon test preview failed in guild %s", self.guild_id)
+            return await interaction.response.send_message("Could not send the preview. Check CUTIE's channel permissions and host logs. ⚠️", ephemeral=True)
+        await interaction.response.send_message(f"✅ Test preview sent to {channel.mention}. It did not create a catchable spawn or change game data. 💗", ephemeral=True)
 
 
 class PokemonPanel(discord.ui.View):
@@ -407,6 +604,20 @@ class PokemonPanel(discord.ui.View):
     @discord.ui.button(label="Leaderboard", emoji="🏆", style=discord.ButtonStyle.primary, row=3)
     async def ranks(self, interaction: discord.Interaction, button: discord.ui.Button):
         await send_leaderboard(interaction)
+
+    @discord.ui.button(label="Pokémon Test Panel", emoji="🧪", style=discord.ButtonStyle.secondary, row=4)
+    async def test_panel(self, interaction: discord.Interaction, button: discord.ui.Button):
+        embed = discord.Embed(
+            title="🧪 CUTIE Pokémon • Test Center",
+            description=(
+                "Run setup/permission/database checks, or send a safe card preview to your configured spawn channel.\n\n"
+                "**Setup Checks** will not change game data.\n"
+                "**Test Preview** sends a non-catchable sample card and does not save a wild Pokémon."
+            ),
+            color=discord.Color(0xA7D8F4),
+        )
+        embed.set_footer(text="Admin diagnostics • CUTIE Pokémon ♡")
+        await interaction.response.send_message(embed=embed, view=PokemonTestPanel(self.guild_id), ephemeral=True)
 
 
 async def send_leaderboard(interaction: discord.Interaction):
@@ -465,8 +676,8 @@ class PokemonGame:
         self.bot.tree.add_command(pokemon_leaderboard)
         # Explicit wrapper callbacks give discord.py a clean command signature.
         # Passing bound methods directly can confuse signature inspection on some versions.
-        async def catch(ctx: commands.Context, *, pokemon_name: str):
-            await self.catch_command(ctx, pokemon_name=pokemon_name)
+        async def catch(ctx: commands.Context):
+            await self.catch_command(ctx)
 
         async def cstart(ctx: commands.Context):
             await self.start_command(ctx)
@@ -484,19 +695,22 @@ class PokemonGame:
         if self.spawn_task is None or self.spawn_task.done():
             self.spawn_task = asyncio.create_task(self.spawn_loop())
 
-    async def catch_command(self, ctx: commands.Context, *, pokemon_name: str):
+    async def catch_command(self, ctx: commands.Context):
         if not ctx.guild:
             return await ctx.send("Pokémon catching works inside a server only. 🌿")
+        current = await get_wild(ctx.guild.id)
+        if not current or current["expires_at"] <= time.time():
+            return await ctx.send("No wild Pokémon is here right now. Wait for the next spawn in the spawn channel! 🌱")
         try:
-            wild = await catch_wild(ctx.guild.id, ctx.author.id, pokemon_name)
+            wild = await catch_wild(ctx.guild.id, ctx.author.id, current["pokemon_name"])
         except PermissionError as exc:
             return await ctx.send(str(exc))
         if not wild:
             current = await get_wild(ctx.guild.id)
             if current and current["expires_at"] > time.time():
-                return await ctx.send("That Pokémon name didn't match! Try again, Trainer. 🌱")
+                return await ctx.send("Someone already caught this Pokémon, or it escaped! 🌱")
             return await ctx.send("No wild Pokémon is here right now. Wait for the next spawn in the spawn channel! 🌱")
-        embed = pokemon_embed(wild["pokemon_name"], wild["sprite_url"], f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}**!\n\n🎉 Added to your collection at Level 1.", "🎉 Pokémon caught!")
+        embed = pokemon_embed(wild["pokemon_name"], wild["sprite_url"], f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}**!\n\n🎉 Added to your collection at Level 1.", f"🎉 {wild['pokemon_name']} caught!")
         await animate_prefix_success(ctx, "Pokémon Caught! 🎉", f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}** and added it to their collection! 💗", 0xA7D8F4, "🎉  ✧  🌿  ✧  🎒", final_embed=embed)
 
     async def start_command(self, ctx: commands.Context):
@@ -507,7 +721,7 @@ class PokemonGame:
             return await ctx.send("Your Pokémon journey already started! Use C.pokemon to see your collection. 🎀")
         embed = discord.Embed(
             title="🌿 CUTIE Pokémon • Trainer Rules",
-            description="Welcome, Trainer!\n\n• Choose one starter Pokémon below.\n• Wild Pokémon spawn in the configured server channel.\n• Catch them with C.catch pokemon-name before they disappear.\n• Battle other trainers with C.battle @member.\n• Pokémon gain levels and strength from battles.\n• Be kind, play fair, and have fun! 💗\n\n**Choose your first Pokémon:**",
+            description="Welcome, Trainer!\n\n• Choose one starter Pokémon below.\n• Wild Pokémon spawn in the configured server channel.\n• Catch them with C.catch or the Catch button before they disappear.\n• Battle other trainers with C.battle @member.\n• Pokémon gain levels and strength from battles.\n• Be kind, play fair, and have fun! 💗\n\n**Choose your first Pokémon:**",
             color=discord.Color(0xA7D8F4),
         )
         await ctx.send(embed=embed, view=StarterView(ctx.guild.id, ctx.author.id))
@@ -594,22 +808,24 @@ class PokemonGame:
                         log.warning("Pokémon spawn skipped for guild %s: configured channel is missing/not text", guild.id)
                         continue
                     message = (
-                        f"୨୧ **A wild {discord.utils.escape_markdown(pokemon['name'])} appeared!** 🌿\n\n"
-                        f"💞 **Catch:** `C.catch {pokemon['name']}`\n"
+                        "💞 **Tap the 🎀 Catch button below, then type this Pokémon name!**\n"
                         "*Quick, before it escapes! ⏳*"
                     )
                     embed = pokemon_embed(
                         pokemon["name"], pokemon["sprite"], message,
                         type_label=pokemon.get("type_label", "🔹 Unknown"),
                         stage=pokemon.get("stage", "Stage 1 • Basic"),
+                        title="୨୧ A wild Pokémon appeared! 🌿",
                     )
-                    try:
-                        await channel.send(embed=embed)
-                    except discord.HTTPException:
-                        log.exception("Pokémon spawn message failed for guild %s; wild spawn not saved", guild.id)
-                        continue
-                    # Save the wild spawn and advance timer only after Discord confirms the post.
+                    # Save the wild spawn BEFORE publishing its catch button so an
+                    # instant click can never race the database write.
                     await spawn_wild(guild.id, pokemon["name"], pokemon["id"], pokemon["sprite"], config["despawn_seconds"])
+                    try:
+                        await channel.send(embed=embed, view=WildCatchView(guild.id, pokemon["name"]))
+                    except discord.HTTPException:
+                        log.exception("Pokémon spawn message failed for guild %s; rolling back pending wild spawn", guild.id)
+                        await clear_wild(guild.id, pokemon["name"])
+                        continue
                     async with aiosqlite.connect(DB_PATH) as db:
                         await db.execute("""
                             INSERT INTO pokemon_spawn_state(guild_id,next_spawn_at) VALUES(?,?)
@@ -627,4 +843,7 @@ game = None
 async def setup(bot: commands.Bot):
     global game
     game = PokemonGame(bot)
+    # Register the persistent catch-button custom ID once at startup. Discord can
+    # then route clicks on already-posted wild Pokémon cards after a host restart.
+    bot.add_view(WildCatchView())
     await game.setup()

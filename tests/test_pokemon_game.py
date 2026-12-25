@@ -95,6 +95,54 @@ class PokemonGamePersistenceTests(unittest.TestCase):
             self.assertEqual(await pokemon_game.claim_battle_cooldown(1, [100, 200], 60), 0)
         asyncio.run(run())
 
+    def test_wild_spawn_embed_hides_species_name_and_prompts_for_catch_button(self):
+        embed = pokemon_game.pokemon_embed(
+            "Clefairy",
+            "https://example.test/clefairy.gif",
+            "💞 **Tap the 🎀 Catch button below, then type this Pokémon name!**\n*Quick, before it escapes! ⏳*",
+            title="୨୧ A wild Pokémon appeared! 🌿",
+            type_label="✨ Fairy",
+            stage="Stage 2 • Evolution",
+        )
+        self.assertNotIn("Clefairy", embed.title)
+        self.assertIn("🎀 Catch button below", embed.description)
+        self.assertNotIn("Clefairy", embed.description)
+        self.assertIn("**Type**  ✨ Fairy", embed.description)
+        self.assertIn("**Evolution**  🌱 Stage 2 • Evolution", embed.description)
+        self.assertNotIn("\\\\n", embed.description)
+
+    def test_typed_pokemon_name_matches_case_insensitively_and_trims_spaces(self):
+        wild = {"pokemon_name": "Pikachu", "expires_at": __import__("time").time() + 60}
+        self.assertTrue(pokemon_game.pokemon_name_matches(wild, "  pIKaChu "))
+        self.assertFalse(pokemon_game.pokemon_name_matches(wild, "Raichu"))
+        self.assertFalse(pokemon_game.pokemon_name_matches(wild, ""))
+        self.assertFalse(pokemon_game.pokemon_name_matches({**wild, "expires_at": 0}, "Pikachu"))
+
+    def test_clear_wild_rolls_back_failed_spawn_post(self):
+        async def run():
+            await pokemon_game.spawn_wild(1, "Pikachu", 25, "https://example.test/pika.gif", 900)
+            await pokemon_game.clear_wild(1, "Pikachu")
+            self.assertIsNone(await pokemon_game.get_wild(1))
+        asyncio.run(run())
+
+    def test_pokemon_admin_panel_contains_test_center_button(self):
+        view = pokemon_game.PokemonPanel(123)
+        labels = [item.label for item in view.children if isinstance(item, __import__("discord").ui.Button)]
+        self.assertIn("Pokémon Test Panel", labels)
+        catch_view = pokemon_game.WildCatchView(123, "Pikachu")
+        self.assertIsNone(catch_view.timeout)
+        catch_button = next(item for item in catch_view.children if isinstance(item, __import__("discord").ui.Button))
+        self.assertEqual(catch_button.custom_id, "pokemon_catch_active_spawn")
+        self.assertEqual(catch_button.label, "Catch")
+        self.assertEqual(str(catch_button.emoji), "🎀")
+        catch_modal = pokemon_game.PokemonCatchModal(123, 25)
+        self.assertEqual(catch_modal.pokemon_name.label, "Pokémon name")
+        self.assertEqual(catch_modal.pokemon_name.max_length, 40)
+        test_view = pokemon_game.PokemonTestPanel(123)
+        test_labels = [item.label for item in test_view.children if isinstance(item, __import__("discord").ui.Button)]
+        self.assertIn("Run Setup Checks", test_labels)
+        self.assertIn("Send Test Preview", test_labels)
+
     def test_power_uses_level_and_species_id(self):
         self.assertGreater(
             pokemon_game.pokemon_power({"level": 5, "pokemon_id": 25}),

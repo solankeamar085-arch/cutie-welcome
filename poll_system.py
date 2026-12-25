@@ -132,7 +132,7 @@ def poll_voter_summary(poll: dict, limit_per_option: int = 5):
         if len(voters) > limit_per_option:
             shown += f" and {len(voters) - limit_per_option} more"
         lines.append(f"**{discord.utils.escape_markdown(option)}**: {shown}")
-    summary = "\\n".join(lines) or "No votes yet."
+    summary = "\n".join(lines) or "No votes yet."
     return summary[:1021] + "…" if len(summary) > 1024 else summary
 
 

@@ -349,7 +349,7 @@ class ChannelPicker(discord.ui.View):
 
 class ChannelSelect(discord.ui.ChannelSelect):
     def __init__(self,guild_id,target):
-        super().__init__(channel_types=[discord.ChannelType.text],placeholder="Choose a text channel 🌷")
+        super().__init__(channel_types=[discord.ChannelType.text],placeholder="🔎 Search & choose a text channel 🌷")
         self.guild_id=guild_id; self.target=target
     async def callback(self,i):
         if i.guild_id!=self.guild_id or not i.user.guild_permissions.manage_guild:

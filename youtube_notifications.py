@@ -144,18 +144,6 @@ class AddCreatorModal(discord.ui.Modal, title="📺 Add YouTube Creator"):
             normalized, handle = normalize_creator_input(str(self.source.value))
         except ValueError as exc:
             return await interaction.response.send_message(str(exc), ephemeral=True)
-        if not (path.startswith("@") or path.startswith("channel/UC") or path.startswith("user/") or path.startswith("c/")):
-            return await interaction.response.send_message("Use a channel profile URL (not a video, playlist or search link).", ephemeral=True)
-        if path.startswith("channel/") and not re.fullmatch(r"channel/UC[\w-]+", path):
-            return await interaction.response.send_message("Invalid YouTube channel ID format.", ephemeral=True)
-        if path.startswith("user/") and not re.fullmatch(r"user/[A-Za-z0-9._-]+", path):
-            return await interaction.response.send_message("Invalid legacy YouTube username format.", ephemeral=True)
-        if path.startswith("c/") and not re.fullmatch(r"c/[A-Za-z0-9._-]+", path):
-            return await interaction.response.send_message("Invalid custom YouTube channel URL format.", ephemeral=True)
-        if path.startswith("@") and not re.fullmatch(r"@[A-Za-z0-9._-]+", path):
-            return await interaction.response.send_message("Invalid YouTube handle format.", ephemeral=True)
-        normalized = "https://www.youtube.com/" + path
-        handle = path.split("/")[-1]
         # Resolve to YouTube's canonical channel ID before saving, so @handles,
         # legacy URLs and /channel/UC... links cannot create duplicate entries.
         await interaction.response.defer(ephemeral=True)

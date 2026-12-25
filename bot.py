@@ -30,6 +30,7 @@ import music
 import poll_system
 
 from welcome import build_welcome, format_message
+from bot_added_welcome import send_bot_added_welcome
 
 
 logging.basicConfig(
@@ -148,6 +149,14 @@ async def on_message(message: discord.Message):
     except Exception:
         log.exception("CUTIE Automod message handler failed")
     await bot.process_commands(message)
+
+@bot.event
+async def on_guild_join(guild: discord.Guild):
+    """Welcome a server when CUTIE is newly added; reconnects do not retrigger this event."""
+    try:
+        await send_bot_added_welcome(guild)
+    except Exception:
+        log.exception("Failed to send bot-added welcome in guild %s", guild.id)
 
 @bot.event
 async def on_member_join(member: discord.Member):

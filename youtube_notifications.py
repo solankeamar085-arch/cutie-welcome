@@ -1,0 +1,275 @@
+"""CUTIE YouTube upload notifications with a private /yt setup control panel."""
+import asyncio
+import logging
+import re
+import xml.etree.ElementTree as ET
+
+import aiohttp
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from config import DB_PATH
+
+log = logging.getLogger("cutie.youtube")
+PINK = 0xF4B8D7
+MAX_CREATORS = 50
+POLL_SECONDS = 300
+YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com"}
+
+
+def connect():
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    import sqlite3
+    con = sqlite3.connect(DB_PATH)
+    con.row_factory = sqlite3.Row
+    return con
+
+
+async def setup(bot: commands.Bot):
+    with connect() as con:
+        con.execute("""CREATE TABLE IF NOT EXISTS cutie_yt_config (
+            guild_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1,
+            channel_id INTEGER, template TEXT NOT NULL DEFAULT '🎬 **{creator} uploaded a new video!**\\n{title}\\n{url}'
+        )""")
+        con.execute("""CREATE TABLE IF NOT EXISTS cutie_yt_creators (
+            creator_id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL,
+            source_url TEXT NOT NULL, handle TEXT NOT NULL, channel_id TEXT,
+            last_video_id TEXT, enabled INTEGER NOT NULL DEFAULT 1,
+            UNIQUE(guild_id,source_url)
+        )""")
+        con.execute("CREATE INDEX IF NOT EXISTS cutie_yt_guild_idx ON cutie_yt_creators(guild_id)")
+        con.commit()
+    group = app_commands.Group(name="yt", description="CUTIE YouTube notification tools")
+    @group.command(name="setup", description="Open YouTube notification control panel")
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(manage_guild=True)
+    async def yt_setup(interaction: discord.Interaction):
+        await interaction.response.send_message(embed=await panel_embed(interaction.guild), view=YTPanel(interaction.guild.id), ephemeral=True)
+    bot.tree.add_command(group)
+    task = getattr(bot, "_cutie_youtube_task", None)
+    if task is None or task.done():
+        bot._cutie_youtube_task = asyncio.create_task(notification_loop(bot))
+
+
+def get_config(guild_id):
+    with connect() as con:
+        row = con.execute("SELECT * FROM cutie_yt_config WHERE guild_id=?", (guild_id,)).fetchone()
+        if row:
+            return dict(row)
+        con.execute("INSERT INTO cutie_yt_config(guild_id) VALUES(?)", (guild_id,))
+        con.commit()
+        return dict(con.execute("SELECT * FROM cutie_yt_config WHERE guild_id=?", (guild_id,)).fetchone())
+
+
+def update_config(guild_id, **values):
+    allowed = {"enabled", "channel_id", "template"}
+    values = {k: v for k, v in values.items() if k in allowed}
+    if not values:
+        return
+    with connect() as con:
+        con.execute("UPDATE cutie_yt_config SET " + ", ".join(f"{k}=?" for k in values) + " WHERE guild_id=?",
+                    (*values.values(), guild_id))
+        con.commit()
+
+
+async def panel_embed(guild):
+    config = get_config(guild.id)
+    with connect() as con:
+        rows = con.execute("SELECT handle,enabled FROM cutie_yt_creators WHERE guild_id=? ORDER BY creator_id DESC", (guild.id,)).fetchall()
+    destination = guild.get_channel(config["channel_id"]) if config["channel_id"] else None
+    embed = discord.Embed(
+        title="🎀 CUTIE • YouTube Notification Studio",
+        description="Add creators, choose where alerts go, and customize upload notifications. Settings are saved per server. 💗",
+        color=PINK,
+    )
+    embed.add_field(name="🔔 Notifications", value="🟢 ON" if config["enabled"] else "⚪ OFF", inline=True)
+    embed.add_field(name="📨 Destination", value=destination.mention if destination else "Not selected", inline=True)
+    embed.add_field(name="📺 Creators", value=f"{len(rows)}/{MAX_CREATORS}", inline=True)
+    if rows:
+        names = [f"{'🟢' if row['enabled'] else '⚪'} {discord.utils.escape_markdown(row['handle'])}" for row in rows[:15]]
+        if len(rows) > 15:
+            names.append(f"… and {len(rows)-15} more")
+        embed.add_field(name="Your channel list", value="\\n".join(names), inline=False)
+    embed.add_field(name="✨ Alerts", value="New YouTube uploads via channel RSS feed • checks every 5 minutes • first scan saves a baseline without old alerts.", inline=False)
+    embed.set_footer(text="Manage Server required • CUTIE ♡")
+    return embed
+
+
+class AddCreatorModal(discord.ui.Modal, title="📺 Add YouTube Creator"):
+    source = discord.ui.TextInput(label="Channel URL or @handle", placeholder="https://youtube.com/@creator or @creator", max_length=200)
+    def __init__(self, guild_id):
+        super().__init__()
+        self.guild_id = guild_id
+    async def on_submit(self, interaction):
+        raw = str(self.source.value).strip()
+        if raw.startswith("@"):
+            raw = "https://www.youtube.com/" + raw
+        try:
+            parsed = __import__("urllib.parse", fromlist=["urlparse"]).urlparse(raw)
+        except Exception:
+            parsed = None
+        if not parsed or parsed.scheme not in {"https", "http"} or parsed.hostname.lower() not in YOUTUBE_HOSTS:
+            return await interaction.response.send_message("Please enter an official YouTube channel URL or @handle.", ephemeral=True)
+        path = parsed.path.strip("/")
+        if not (path.startswith("@") or path.startswith("channel/UC") or path.startswith("user/") or path.startswith("c/")):
+            return await interaction.response.send_message("Use a channel profile URL (not a video, playlist or search link).", ephemeral=True)
+        normalized = "https://www.youtube.com/" + path
+        handle = path.split("/")[-1]
+        with connect() as con:
+            existing = con.execute("SELECT 1 FROM cutie_yt_creators WHERE guild_id=? AND source_url=?", (self.guild_id, normalized)).fetchone()
+            if existing:
+                return await interaction.response.send_message("That YouTube creator is already added here.", ephemeral=True)
+            count = con.execute("SELECT COUNT(*) FROM cutie_yt_creators WHERE guild_id=?", (self.guild_id,)).fetchone()[0]
+            if count >= MAX_CREATORS:
+                return await interaction.response.send_message("This server reached the 50 creator limit. Remove one first.", ephemeral=True)
+            con.execute("INSERT INTO cutie_yt_creators(guild_id,source_url,handle) VALUES(?,?,?)", (self.guild_id, normalized, handle))
+            con.commit()
+        await interaction.response.send_message(embed=await panel_embed(interaction.guild), view=YTPanel(self.guild_id), ephemeral=True)
+
+
+class TemplateModal(discord.ui.Modal, title="💌 Customize YouTube Alert"):
+    template = discord.ui.TextInput(label="Message template", style=discord.TextStyle.paragraph, max_length=1500,
+        default="🎬 **{creator} uploaded a new video!**\\n{title}\\n{url}")
+    def __init__(self, guild_id, current):
+        super().__init__()
+        self.guild_id = guild_id
+        self.template.default = current
+    async def on_submit(self, interaction):
+        update_config(self.guild_id, template=str(self.template.value))
+        await interaction.response.send_message("✨ YouTube alert template saved!", ephemeral=True)
+
+
+class YTPanel(discord.ui.View):
+    def __init__(self, guild_id):
+        super().__init__(timeout=300)
+        self.guild_id = guild_id
+        self.add_item(YTChannelSelect(guild_id))
+    async def interaction_check(self, interaction):
+        if not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
+            return False
+        if interaction.guild_id != self.guild_id:
+            await interaction.response.send_message("This panel belongs to another server.", ephemeral=True)
+            return False
+        return True
+    @discord.ui.button(label="Add Creator", emoji="➕", style=discord.ButtonStyle.success, row=1)
+    async def add(self, interaction, button):
+        await interaction.response.send_modal(AddCreatorModal(self.guild_id))
+    @discord.ui.button(label="Toggle Notifications", emoji="🔔", style=discord.ButtonStyle.primary, row=1)
+    async def toggle(self, interaction, button):
+        config = get_config(self.guild_id)
+        update_config(self.guild_id, enabled=0 if config["enabled"] else 1)
+        await interaction.response.edit_message(embed=await panel_embed(interaction.guild), view=self)
+    @discord.ui.button(label="Edit Message", emoji="💌", style=discord.ButtonStyle.secondary, row=1)
+    async def edit_template(self, interaction, button):
+        await interaction.response.send_modal(TemplateModal(self.guild_id, get_config(self.guild_id)["template"]))
+    @discord.ui.button(label="Test Preview", emoji="🧪", style=discord.ButtonStyle.secondary, row=2)
+    async def test(self, interaction, button):
+        config = get_config(self.guild_id)
+        channel = interaction.guild.get_channel(config["channel_id"]) if config["channel_id"] else None
+        if not isinstance(channel, discord.TextChannel):
+            return await interaction.response.send_message("Choose a notification channel first.", ephemeral=True)
+        sample = config["template"].replace("{creator}", "@samplecreator").replace("{title}", "A sample YouTube upload").replace("{url}", "https://youtu.be/VIDEO_ID")
+        await channel.send(embed=discord.Embed(title="🧪 YouTube Test Preview", description=sample[:4000], color=discord.Color.red()).set_footer(text="Test only • Not a real upload"))
+        await interaction.response.send_message(f"Test preview sent to {channel.mention}.", ephemeral=True)
+    @discord.ui.button(label="Refresh Panel", emoji="🔄", style=discord.ButtonStyle.secondary, row=2)
+    async def refresh(self, interaction, button):
+        await interaction.response.edit_message(embed=await panel_embed(interaction.guild), view=self)
+
+
+class YTChannelSelect(discord.ui.ChannelSelect):
+    def __init__(self, guild_id):
+        super().__init__(placeholder="📨 Choose notification channel", channel_types=[discord.ChannelType.text, discord.ChannelType.news], min_values=1, max_values=1, row=0)
+        self.guild_id = guild_id
+    async def callback(self, interaction):
+        if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
+        update_config(self.guild_id, channel_id=self.values[0].id)
+        await interaction.response.edit_message(embed=await panel_embed(interaction.guild), view=self.view)
+
+
+async def resolve_channel_id(session, source_url):
+    match = re.search(r"/channel/(UC[\\w-]+)", source_url)
+    if match:
+        return match.group(1)
+    async with session.get(source_url, timeout=aiohttp.ClientTimeout(total=20), headers={"User-Agent": "Mozilla/5.0 CUTIE-YouTube-Alerts"}) as response:
+        if response.status != 200:
+            raise RuntimeError(f"Profile fetch HTTP {response.status}")
+        html = await response.text()
+    match = re.search(r'"channelId"\\s*:\\s*"(UC[\\w-]+)"', html) or re.search(r'<meta itemprop="channelId" content="(UC[\\w-]+)"', html)
+    return match.group(1) if match else None
+
+
+async def fetch_latest(session, channel_id):
+    url = "https://www.youtube.com/feeds/videos.xml?channel_id=" + channel_id
+    async with session.get(url, timeout=aiohttp.ClientTimeout(total=20)) as response:
+        if response.status != 200:
+            raise RuntimeError(f"YouTube feed HTTP {response.status}")
+        data = await response.text()
+    root = ET.fromstring(data)
+    entry = root.find("{http://www.w3.org/2005/Atom}entry")
+    if entry is None:
+        return None
+    ns = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
+    video_id = entry.findtext("yt:videoId", namespaces=ns)
+    title = entry.findtext("a:title", namespaces=ns) or "New YouTube Video"
+    link = entry.find("a:link", ns)
+    return {"id": video_id, "title": title, "url": link.attrib.get("href") if link is not None else "https://www.youtube.com/watch?v=" + str(video_id)}
+
+
+async def notification_loop(bot):
+    await bot.wait_until_ready()
+    while not bot.is_closed():
+        try:
+            with connect() as con:
+                creators = [dict(row) for row in con.execute("SELECT * FROM cutie_yt_creators WHERE enabled=1").fetchall()]
+            async with aiohttp.ClientSession() as session:
+                for creator in creators:
+                    try:
+                        if not creator["channel_id"]:
+                            resolved = await resolve_channel_id(session, creator["source_url"])
+                            if not resolved:
+                                log.warning("Could not resolve YouTube channel ID for creator %s", creator["creator_id"])
+                                continue
+                            with connect() as con:
+                                con.execute("UPDATE cutie_yt_creators SET channel_id=? WHERE creator_id=?", (resolved, creator["creator_id"]))
+                                con.commit()
+                            creator["channel_id"] = resolved
+                        latest = await fetch_latest(session, creator["channel_id"])
+                        if not latest or not latest["id"]:
+                            continue
+                        if not creator["last_video_id"]:
+                            with connect() as con:
+                                con.execute("UPDATE cutie_yt_creators SET last_video_id=? WHERE creator_id=?", (latest["id"], creator["creator_id"]))
+                                con.commit()
+                            continue
+                        if latest["id"] == creator["last_video_id"]:
+                            continue
+                        # Advance feed state only after inserting a new event marker; send errors remain retryable next cycle.
+                        config = get_config(creator["guild_id"])
+                        if not config["enabled"]:
+                            with connect() as con:
+                                con.execute("UPDATE cutie_yt_creators SET last_video_id=? WHERE creator_id=?", (latest["id"], creator["creator_id"]))
+                                con.commit()
+                            continue
+                        channel = bot.get_channel(config["channel_id"]) if config["channel_id"] else None
+                        if not isinstance(channel, discord.TextChannel):
+                            log.warning("YouTube destination missing for guild %s", creator["guild_id"])
+                            continue
+                        message = config["template"].replace("{creator}", str(creator["handle"])).replace("{title}", latest["title"]).replace("{url}", latest["url"])
+                        embed = discord.Embed(title="🎬 New YouTube Video", description=message[:4000], color=discord.Color.red())
+                        embed.set_footer(text="CUTIE • YouTube Notifications")
+                        try:
+                            await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+                        except Exception:
+                            log.exception("YouTube notification delivery failed for creator %s", creator["creator_id"])
+                            continue
+                        with connect() as con:
+                            con.execute("UPDATE cutie_yt_creators SET last_video_id=? WHERE creator_id=?", (latest["id"], creator["creator_id"]))
+                            con.commit()
+                    except Exception:
+                        log.exception("YouTube poll failed for creator %s", creator["creator_id"])
+        except Exception:
+            log.exception("CUTIE YouTube notification polling loop failed")
+        await asyncio.sleep(POLL_SECONDS)

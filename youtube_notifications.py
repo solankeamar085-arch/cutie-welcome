@@ -31,7 +31,7 @@ async def setup(bot: commands.Bot):
     with connect() as con:
         con.execute("""CREATE TABLE IF NOT EXISTS cutie_yt_config (
             guild_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1,
-            channel_id INTEGER, template TEXT NOT NULL DEFAULT '🎬 **{creator} uploaded a new video!**\n{title}\n{url}'
+            channel_id INTEGER, notification_types TEXT NOT NULL DEFAULT 'video,shorts,live', template TEXT NOT NULL DEFAULT '🎬 **{creator} uploaded a new video!**\n{title}\n{url}'
         )""")
         con.execute("""CREATE TABLE IF NOT EXISTS cutie_yt_creators (
             creator_id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL,
@@ -39,6 +39,10 @@ async def setup(bot: commands.Bot):
             last_video_id TEXT, enabled INTEGER NOT NULL DEFAULT 1,
             UNIQUE(guild_id,source_url)
         )""")
+        config_columns = {row[1] for row in con.execute("PRAGMA table_info(cutie_yt_config)")}
+        if "notification_types" not in config_columns:
+            con.execute("ALTER TABLE cutie_yt_config ADD COLUMN notification_types TEXT NOT NULL DEFAULT 'video,shorts,live'")
+        con.execute("CREATE TABLE IF NOT EXISTS cutie_yt_seen (creator_id INTEGER NOT NULL, feed_type TEXT NOT NULL, last_video_id TEXT NOT NULL, PRIMARY KEY(creator_id,feed_type))")
         con.execute("CREATE INDEX IF NOT EXISTS cutie_yt_guild_idx ON cutie_yt_creators(guild_id)")
         con.commit()
     group = app_commands.Group(name="yt", description="CUTIE YouTube notification tools")
@@ -64,7 +68,7 @@ def get_config(guild_id):
 
 
 def update_config(guild_id, **values):
-    allowed = {"enabled", "channel_id", "template"}
+    allowed = {"enabled", "channel_id", "notification_types", "template"}
     values = {k: v for k, v in values.items() if k in allowed}
     if not values:
         return
@@ -87,12 +91,15 @@ async def panel_embed(guild):
     embed.add_field(name="🔔 Notifications", value="🟢 ON" if config["enabled"] else "⚪ OFF", inline=True)
     embed.add_field(name="📨 Destination", value=destination.mention if destination else "Not selected", inline=True)
     embed.add_field(name="📺 Creators", value=f"{len(rows)}/{MAX_CREATORS}", inline=True)
+    selected_types = set((config.get("notification_types") or "video,shorts,live").split(","))
+    type_labels = {"video": "Videos", "shorts": "Shorts", "live": "Live uploads"}
+    embed.add_field(name="🎞️ Notify for", value=", ".join(type_labels[t] for t in ("video", "shorts", "live") if t in selected_types) or "None", inline=False)
     if rows:
         names = [f"{'🟢' if row['enabled'] else '⚪'} {discord.utils.escape_markdown(row['handle'])}" for row in rows[:15]]
         if len(rows) > 15:
             names.append(f"… and {len(rows)-15} more")
         embed.add_field(name="Your channel list", value="\n".join(names), inline=False)
-    embed.add_field(name="✨ Alerts", value="New YouTube uploads via channel RSS feed • checks every 5 minutes • first scan saves a baseline without old alerts.", inline=False)
+    embed.add_field(name="✨ Alerts", value="Selected feed types • checks every 5 minutes • each feed starts with a quiet baseline. Live feed alerts are upload/listing notices, not guaranteed exact live-start pings.", inline=False)
     embed.set_footer(text="Manage Server required • CUTIE ♡")
     return embed
 
@@ -191,6 +198,7 @@ class YTPanel(discord.ui.View):
         super().__init__(timeout=300)
         self.guild_id = guild_id
         self.add_item(YTChannelSelect(guild_id))
+        self.add_item(YTTypeSelect(guild_id))
     async def interaction_check(self, interaction):
         if not interaction.user.guild_permissions.manage_guild:
             await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
@@ -248,6 +256,28 @@ class YTChannelSelect(discord.ui.ChannelSelect):
         await interaction.response.edit_message(embed=await panel_embed(interaction.guild), view=self.view)
 
 
+class YTTypeSelect(discord.ui.Select):
+    def __init__(self, guild_id):
+        config = get_config(guild_id)
+        selected = set((config.get("notification_types") or "video,shorts,live").split(","))
+        options = [
+            discord.SelectOption(label="Regular videos", value="video", emoji="🎬", default="video" in selected),
+            discord.SelectOption(label="Shorts", value="shorts", emoji="📱", default="shorts" in selected),
+            discord.SelectOption(label="Live uploads", value="live", emoji="🔴", default="live" in selected),
+        ]
+        super().__init__(placeholder="🎞️ Choose alert types (multi-select)", min_values=1, max_values=3, options=options, row=3)
+        self.guild_id = guild_id
+    async def callback(self, interaction):
+        if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
+        selected = sorted(set(self.values))
+        update_config(self.guild_id, notification_types=",".join(selected))
+        with connect() as con:
+            con.execute("DELETE FROM cutie_yt_seen WHERE feed_type NOT IN (" + ",".join("?" for _ in selected) + ")", selected)
+            con.commit()
+        await interaction.response.edit_message(embed=await panel_embed(interaction.guild), view=self.view)
+
+
 async def resolve_channel_id(session, source_url):
     match = re.search(r"/channel/(UC[\w-]+)", source_url)
     if match:
@@ -260,8 +290,12 @@ async def resolve_channel_id(session, source_url):
     return match.group(1) if match else None
 
 
-async def fetch_latest(session, channel_id):
-    url = "https://www.youtube.com/feeds/videos.xml?channel_id=" + channel_id
+async def fetch_latest(session, channel_id, feed_type="video"):
+    # YouTube category feeds: UULF=regular videos, UUSH=Shorts, UULV=live uploads.
+    playlist_prefix = {"video": "UULF", "shorts": "UUSH", "live": "UULV"}.get(feed_type)
+    if not playlist_prefix:
+        raise ValueError(f"Unsupported YouTube feed type: {feed_type}")
+    url = "https://www.youtube.com/feeds/videos.xml?playlist_id=" + playlist_prefix + channel_id[2:]
     async with session.get(url, timeout=aiohttp.ClientTimeout(total=20)) as response:
         if response.status != 200:
             raise RuntimeError(f"YouTube feed HTTP {response.status}")
@@ -295,18 +329,27 @@ async def notification_loop(bot):
                                 con.execute("UPDATE cutie_yt_creators SET channel_id=? WHERE creator_id=?", (resolved, creator["creator_id"]))
                                 con.commit()
                             creator["channel_id"] = resolved
-                        latest = await fetch_latest(session, creator["channel_id"])
-                        if not latest or not latest["id"]:
-                            continue
-                        if not creator["last_video_id"]:
-                            with connect() as con:
-                                con.execute("UPDATE cutie_yt_creators SET last_video_id=? WHERE creator_id=?", (latest["id"], creator["creator_id"]))
-                                con.commit()
-                            continue
-                        if latest["id"] == creator["last_video_id"]:
-                            continue
-                        # Advance feed state only after inserting a new event marker; send errors remain retryable next cycle.
                         config = get_config(creator["guild_id"])
+                        selected_types = set((config.get("notification_types") or "video,shorts,live").split(","))
+                        for feed_type in ("video", "shorts", "live"):
+                            if feed_type not in selected_types:
+                                continue
+                            latest = await fetch_latest(session, creator["channel_id"], feed_type)
+                            if not latest or not latest["id"]:
+                                continue
+                            with connect() as con:
+                                seen = con.execute("SELECT last_video_id FROM cutie_yt_seen WHERE creator_id=? AND feed_type=?", (creator["creator_id"], feed_type)).fetchone()
+                                if not seen:
+                                    con.execute("INSERT INTO cutie_yt_seen(creator_id,feed_type,last_video_id) VALUES(?,?,?)", (creator["creator_id"], feed_type, latest["id"]))
+                                    con.commit()
+                                    continue
+                            if latest["id"] == seen["last_video_id"]:
+                                continue
+                            if not config["enabled"]:
+                                with connect() as con:
+                                    con.execute("UPDATE cutie_yt_seen SET last_video_id=? WHERE creator_id=? AND feed_type=?", (latest["id"], creator["creator_id"], feed_type))
+                                    con.commit()
+                                continue
                         if not config["enabled"]:
                             with connect() as con:
                                 con.execute("UPDATE cutie_yt_creators SET last_video_id=? WHERE creator_id=?", (latest["id"], creator["creator_id"]))
@@ -328,8 +371,9 @@ async def notification_loop(bot):
                         if not permissions.view_channel or not permissions.send_messages or not permissions.embed_links:
                             log.warning("CUTIE lacks View Channel, Send Messages or Embed Links in YouTube destination %s", channel.id)
                             continue
+                        type_label = {"video": "New YouTube Video", "shorts": "New YouTube Short", "live": "YouTube Live Upload"}[feed_type]
                         message = config["template"].replace("{creator}", str(creator["handle"])).replace("{title}", latest["title"]).replace("{url}", latest["url"])
-                        embed = discord.Embed(title="🎬 New YouTube Video", description=message[:4000], color=PINK)
+                        embed = discord.Embed(title="🎬 " + type_label, description=message[:4000], color=PINK)
                         embed.set_footer(text="CUTIE • YouTube Notifications")
                         try:
                             await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
@@ -337,7 +381,7 @@ async def notification_loop(bot):
                             log.exception("YouTube notification delivery failed for creator %s", creator["creator_id"])
                             continue
                         with connect() as con:
-                            con.execute("UPDATE cutie_yt_creators SET last_video_id=? WHERE creator_id=?", (latest["id"], creator["creator_id"]))
+                            con.execute("UPDATE cutie_yt_seen SET last_video_id=? WHERE creator_id=? AND feed_type=?", (latest["id"], creator["creator_id"], feed_type))
                             con.commit()
                     except Exception:
                         log.exception("YouTube poll failed for creator %s", creator["creator_id"])

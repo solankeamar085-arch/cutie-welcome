@@ -78,9 +78,9 @@ class YouTubeFeedTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([item["id"] for item in entries], ["new2", "new1", "old"])
         self.assertEqual([item["id"] for item in entries_after_baseline(entries, "old")], ["new1", "new2"])
 
-    def test_baseline_missing_from_feed_returns_entries_oldest_first(self):
+    def test_baseline_missing_from_feed_requests_safe_rebaseline(self):
         entries = [{"id": "newest"}, {"id": "older"}]
-        self.assertEqual(entries_after_baseline(entries, "expired"), [{"id": "older"}, {"id": "newest"}])
+        self.assertIsNone(entries_after_baseline(entries, "expired"))
 
     def test_baseline_at_latest_returns_no_new_entries(self):
         entries = [{"id": "latest"}, {"id": "older"}]

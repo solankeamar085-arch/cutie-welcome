@@ -28,6 +28,7 @@ import trigger_system
 import threat_questions
 import music
 import poll_system
+import youtube_notifications
 
 from welcome import build_welcome, format_message
 
@@ -51,6 +52,7 @@ class CutieBot(commands.Bot):
         await threat_questions.setup(self)
         await music.setup(self)
         await poll_system.setup(self)
+        await youtube_notifications.setup(self)
         await role_react.setup(self)
         imp_roles.register_command(self)
         await cutie_audit_logs.setup(self)

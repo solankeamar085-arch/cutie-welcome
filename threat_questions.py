@@ -71,7 +71,7 @@ def panel_embed(guild_id):
     cfg = get_config(guild_id)
     description = "\n".join([
         "Configure question submissions, public question posts, discussion threads, roles and reaction emojis.",
-        "Settings save automatically per server. Question Channel messages containing **?** are forwarded as plain text to Question Post Channel and get a ❓ reaction—no threads there. Thread Post Channel keeps automatic discussion threads. **/threat ask** remains available for modal submissions.",
+        "Settings save automatically per server. Question Channel messages containing **?** are forwarded as plain text to Question Post Channel and get a ❓ reaction—no threads there. Messages without **?** are deleted and the author gets a 5-second reminder. Thread Post Channel keeps automatic discussion threads. **/threat ask** remains available for modal submissions.",
         "",
         _channel_line("Question Channel", cfg["question_channel_id"]),
         _channel_line("Question Post Channel", cfg["question_post_channel_id"]),

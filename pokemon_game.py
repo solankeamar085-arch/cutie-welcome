@@ -461,7 +461,7 @@ class WildCatchView(discord.ui.View):
         posted_species_id = None
         if interaction.message.embeds:
             image_url = interaction.message.embeds[0].image.url or ""
-            match = re.search(r"/official-artwork/(\d+)\.png$, image_url)
+            match = re.search(r"/official-artwork/(\d+)\.png$", image_url)
             if not match:
                 match = re.search(r"/(\d+)\.(?:gif|png)$", image_url)
             if match:

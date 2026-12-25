@@ -248,15 +248,16 @@ class QuestionModal(discord.ui.Modal, title="୨୧ CUTIE • Submit a Question"
 
 
 async def handle_message(message: discord.Message):
-    """Automatically start a discussion thread for each member post in the configured Question Channel."""
+    """Automatically start a discussion thread for member posts in either configured intake channel (Question or Thread Post)."""
     if message.guild is None or message.author.bot or message.webhook_id:
         return
     if not isinstance(message.channel, discord.TextChannel):
         return
     cfg = get_config(message.guild.id)
-    if not cfg["enabled"] or not cfg["question_channel_id"]:
+    if not cfg["enabled"]:
         return
-    if message.channel.id != cfg["question_channel_id"]:
+    watched_channel_ids = {channel_id for channel_id in (cfg.get("question_channel_id"), cfg.get("thread_post_channel_id")) if channel_id}
+    if message.channel.id not in watched_channel_ids:
         return
     if message.type is not discord.MessageType.default:
         return
@@ -267,9 +268,9 @@ async def handle_message(message: discord.Message):
     thread_name = f"Question • {title_source}"[:100]
     try:
         await message.create_thread(name=thread_name, auto_archive_duration=1440)
-        log.info("Created automatic question thread for message %s in guild %s", message.id, message.guild.id)
+        log.info("Created automatic Threat/Question thread for message %s in channel %s (guild %s)", message.id, message.channel.id, message.guild.id)
     except (discord.Forbidden, discord.HTTPException):
-        log.exception("Automatic question thread creation failed for message %s in guild %s", message.id, message.guild.id)
+        log.exception("Automatic Threat/Question thread creation failed for message %s in channel %s (guild %s)", message.id, message.channel.id, message.guild.id)
 
 def register_commands(bot: commands.Bot):
     group = app_commands.Group(name="threat", description="CUTIE question and discussion thread tools")

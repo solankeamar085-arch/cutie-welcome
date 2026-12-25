@@ -253,7 +253,8 @@ def register_commands(bot: commands.Bot):
     @app_commands.checks.has_permissions(manage_guild=True)
     async def threat_setup(i: discord.Interaction):
         get_config(i.guild_id)
-        await i.response.send_message(embed=panel_embed(i.guild_id), view=ConfigView(i.guild_id), ephemeral=True)\n        await i.followup.send("୨୧ **Threat Studio Actions** ♡\\nEdit reaction emojis, enable/disable the feature, or refresh the configuration panel.", view=ActionView(i.guild_id), ephemeral=True)
+        await i.response.send_message(embed=panel_embed(i.guild_id), view=ConfigView(i.guild_id), ephemeral=True)
+        await i.followup.send("୨୧ **Threat Studio Actions** ♡\nEdit reaction emojis, enable/disable the feature, or refresh the configuration panel.", view=ActionView(i.guild_id), ephemeral=True)
 
     @group.command(name="ask", description="Submit a community question and create its discussion thread")
     @app_commands.guild_only()

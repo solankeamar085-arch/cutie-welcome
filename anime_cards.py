@@ -119,7 +119,9 @@ async def fetch_character_art(character_name):
 
     timeout = aiohttp.ClientTimeout(total=9, connect=4, sock_connect=4, sock_read=6)
     try:
-        async with aiohttp.ClientSession(timeout=timeout) as session:
+        # Identify CUTIE clearly to public APIs and request JSON responses.
+        headers = {"User-Agent": "CUTIE Discord Bot/1.0 (anime card artwork)", "Accept": "application/json"}
+        async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
             # Jikan lookup: accept exact canonical name, nickname or kanji only.
             try:
                 async with session.get(
@@ -147,7 +149,7 @@ async def fetch_character_art(character_name):
                                         await db.commit()
                                     return image_url
                     else:
-                        log.warning("Jikan art API returned HTTP %s", response.status)
+                        log.info("Jikan artwork lookup unavailable (HTTP %s); trying AniList.", response.status)
             except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
                 log.warning("Jikan art lookup failed/timed out; trying AniList.")
 
@@ -186,7 +188,9 @@ async def fetch_character_art(character_name):
                                     await db.commit()
                                 return image_url
                     else:
-                        log.warning("AniList art API returned HTTP %s", response.status)
+                        # Keep upstream 404/429/5xx failures from looking like a
+                        # CUTIE crash; spawn_card already handles missing art safely.
+                        log.info("AniList artwork lookup unavailable (HTTP %s).", response.status)
             except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
                 log.warning("AniList art lookup failed/timed out.")
     except (aiohttp.ClientError, asyncio.TimeoutError):
@@ -275,9 +279,6 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
                     (self.guild_id, interaction.user.id, self.expected_name, self.anime_title, time.time()))
                 await db.commit()
         art_url = await fetch_character_art(self.expected_name)
-        if art_url:
-            success_embed.set_image(url=art_url)
-        success_embed.set_footer(text="CUTIE Anime Cards • Collection updated ♡")
         await animate_interaction_success(
             interaction, f"{self.expected_name} Collected! 🎴",
             f"**{self.expected_name}** — *{self.anime_title}*\n\nAdded to your collection successfully! 💗",

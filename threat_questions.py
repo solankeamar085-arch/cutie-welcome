@@ -248,52 +248,47 @@ class QuestionModal(discord.ui.Modal, title="୨୧ CUTIE • Submit a Question"
 
 
 async def handle_message(message: discord.Message):
-    """Automatically start a discussion thread for member posts in either configured intake channel (Question or Thread Post)."""
+    """Forward question-mark messages from Question Channel; auto-thread only Thread Post Channel."""
     if message.guild is None or message.author.bot or message.webhook_id:
         return
     if not isinstance(message.channel, discord.TextChannel):
         return
     cfg = get_config(message.guild.id)
-    if not cfg["enabled"]:
+    if not cfg["enabled"] or message.type is not discord.MessageType.default:
         return
-    watched_channel_ids = {channel_id for channel_id in (cfg.get("question_channel_id"), cfg.get("thread_post_channel_id")) if channel_id}
-    if message.channel.id not in watched_channel_ids:
+    content = message.content.strip()
+    if not content and not message.attachments:
         return
-    if message.type is not discord.MessageType.default:
+
+    # Question intake is intentionally plain-text/no-thread: only explicit '?' questions qualify.
+    if message.channel.id == cfg.get("question_channel_id") and "?" in content:
+        post_channel = message.guild.get_channel(cfg.get("question_post_channel_id")) if cfg.get("question_post_channel_id") else None
+        if not isinstance(post_channel, discord.TextChannel):
+            log.warning("Question Post Channel is not configured/available in guild %s", message.guild.id)
+            return
+        try:
+            await message.add_reaction("❓")
+            question_text = content
+            if message.attachments:
+                question_text += "\n" + "\n".join(attachment.url for attachment in message.attachments)
+            await post_channel.send(
+                f"❓ **Question**\n**Asked by:** {message.author.mention}\n{question_text}",
+                allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False),
+            )
+            log.info("Forwarded question message %s to channel %s (guild %s)", message.id, post_channel.id, message.guild.id)
+        except (discord.Forbidden, discord.HTTPException):
+            log.exception("Question forwarding failed for message %s in guild %s", message.id, message.guild.id)
         return
-    if not message.content.strip() and not message.attachments:
+
+    # Keep automatic discussion threads exclusively in the configured Thread Post Channel.
+    if message.channel.id != cfg.get("thread_post_channel_id"):
         return
-    title_source = message.content.strip() or "Shared attachment"
-    title_source = re.sub(r"\s+", " ", title_source)
+    title_source = content or "Shared attachment"
+    title_source = re.sub(r"\\s+", " ", title_source)
     thread_name = f"Question • {title_source}"[:100]
     try:
         await message.create_thread(name=thread_name, auto_archive_duration=1440)
-        log.info("Created automatic Threat/Question thread for message %s in channel %s (guild %s)", message.id, message.channel.id, message.guild.id)
+        log.info("Created automatic Threat thread for message %s in channel %s (guild %s)", message.id, message.channel.id, message.guild.id)
     except (discord.Forbidden, discord.HTTPException):
-        log.exception("Automatic Threat/Question thread creation failed for message %s in channel %s (guild %s)", message.id, message.channel.id, message.guild.id)
+        log.exception("Automatic Threat thread creation failed for message %s in channel %s (guild %s)", message.id, message.channel.id, message.guild.id)
 
-def register_commands(bot: commands.Bot):
-    group = app_commands.Group(name="threat", description="CUTIE question and discussion thread tools")
-
-    @group.command(name="setup", description="Open CUTIE Threat / Question configuration")
-    @app_commands.guild_only()
-    @app_commands.checks.has_permissions(manage_guild=True)
-    async def threat_setup(i: discord.Interaction):
-        get_config(i.guild_id)
-        await i.response.send_message(embed=panel_embed(i.guild_id), view=ConfigView(i.guild_id), ephemeral=True)
-        await i.followup.send("୨୧ **Threat Studio Actions** ♡\nEdit reaction emojis, enable/disable the feature, or refresh the configuration panel.", view=ActionView(i.guild_id), ephemeral=True)
-
-    @group.command(name="ask", description="Submit a community question and create its discussion thread")
-    @app_commands.guild_only()
-    async def threat_ask(i: discord.Interaction):
-        cfg = get_config(i.guild_id)
-        if not cfg["enabled"]:
-            return await i.response.send_message("Threat / Questions is disabled. ♡", ephemeral=True)
-        if cfg["question_channel_id"] and i.channel_id != cfg["question_channel_id"]:
-            return await i.response.send_message(f"Please use <#{cfg['question_channel_id']}> to submit questions. ♡", ephemeral=True)
-        if cfg["submit_role_id"] and isinstance(i.user, discord.Member):
-            if not any(role.id == cfg["submit_role_id"] for role in i.user.roles) and not i.user.guild_permissions.manage_guild:
-                return await i.response.send_message(f"You need <@&{cfg['submit_role_id']}> to submit questions. ♡", ephemeral=True)
-        await i.response.send_modal(QuestionModal(i.guild_id))
-
-    bot.tree.add_command(group)

@@ -245,6 +245,32 @@ class QuestionModal(discord.ui.Modal, title="୨୧ CUTIE • Submit a Question"
             await i.followup.send("I couldn't publish this question. Check CUTIE's Send Messages, Embed Links, Create Public Threads and Send Messages in Threads permissions in both channels. ♡", ephemeral=True)
 
 
+
+
+async def handle_message(message: discord.Message):
+    """Automatically start a discussion thread for each member post in the configured Question Channel."""
+    if message.guild is None or message.author.bot or message.webhook_id:
+        return
+    if not isinstance(message.channel, discord.TextChannel):
+        return
+    cfg = get_config(message.guild.id)
+    if not cfg["enabled"] or not cfg["question_channel_id"]:
+        return
+    if message.channel.id != cfg["question_channel_id"]:
+        return
+    if message.type is not discord.MessageType.default:
+        return
+    if not message.content.strip() and not message.attachments:
+        return
+    title_source = message.content.strip() or "Shared attachment"
+    title_source = re.sub(r"\s+", " ", title_source)
+    thread_name = f"Question • {title_source}"[:100]
+    try:
+        await message.create_thread(name=thread_name, auto_archive_duration=1440)
+        log.info("Created automatic question thread for message %s in guild %s", message.id, message.guild.id)
+    except (discord.Forbidden, discord.HTTPException):
+        log.exception("Automatic question thread creation failed for message %s in guild %s", message.id, message.guild.id)
+
 def register_commands(bot: commands.Bot):
     group = app_commands.Group(name="threat", description="CUTIE question and discussion thread tools")
 

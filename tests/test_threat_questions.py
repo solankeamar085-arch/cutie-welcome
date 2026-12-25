@@ -3,7 +3,7 @@ import asyncio
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import discord
 from discord.ext import commands
@@ -69,6 +69,40 @@ class ThreatQuestionsTests(unittest.TestCase):
         self.assertEqual(len(action_view.children), 3)
         self.assertTrue(all(isinstance(item, (discord.ui.ChannelSelect, discord.ui.RoleSelect)) for item in config_view.children))
         self.assertTrue(all(isinstance(item, discord.ui.Button) for item in action_view.children))
+
+
+    def test_auto_thread_only_for_enabled_question_channel(self):
+        message = MagicMock(spec=discord.Message)
+        message.guild.id = 123
+        message.author.bot = False
+        message.webhook_id = None
+        message.channel = MagicMock(spec=discord.TextChannel)
+        message.channel.id = 10
+        message.type = discord.MessageType.default
+        message.content = "Why is CUTIE so cute?"
+        message.attachments = []
+        message.create_thread = AsyncMock()
+        cfg = {"enabled": 1, "question_channel_id": 10}
+        with patch.object(threat_questions, "get_config", return_value=cfg):
+            asyncio.run(threat_questions.handle_message(message))
+        message.create_thread.assert_awaited_once_with(
+            name="Question • Why is CUTIE so cute?", auto_archive_duration=1440
+        )
+
+    def test_auto_thread_ignores_messages_outside_question_channel(self):
+        message = MagicMock(spec=discord.Message)
+        message.guild.id = 123
+        message.author.bot = False
+        message.webhook_id = None
+        message.channel = MagicMock(spec=discord.TextChannel)
+        message.channel.id = 99
+        message.type = discord.MessageType.default
+        message.content = "This should not become a thread"
+        message.attachments = []
+        message.create_thread = AsyncMock()
+        with patch.object(threat_questions, "get_config", return_value={"enabled": 1, "question_channel_id": 10}):
+            asyncio.run(threat_questions.handle_message(message))
+        message.create_thread.assert_not_awaited()
 
     def test_setup_registers_threat_command_group(self):
         bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())

@@ -55,8 +55,6 @@ async def setup(bot: commands.Bot):
         bot._cutie_poll_expiry_task = asyncio.create_task(poll_expiry_loop(bot))
     # Restore select/button callbacks for active polls after a process restart.
     with connect() as con:
-        con.execute("UPDATE cutie_polls SET closed=1 WHERE closed=0 AND closes_at IS NOT NULL AND closes_at<=?", (time.time(),))
-        con.commit()
         rows = con.execute("SELECT poll_id, options FROM cutie_polls WHERE closed=0").fetchall()
     for row in rows:
         try:

@@ -24,6 +24,12 @@ class MusicExtractionErrorClassificationTests(unittest.TestCase):
         error = RuntimeError("unexpected extractor failure")
         self.assertEqual(music._classify_extraction_error(error), "extract_failed")
 
+    def test_soundcloud_backup_keeps_exact_title_match(self):
+        self.assertTrue(music._query_match("Ranjha", "Ranjha - Official Audio"))
+
+    def test_soundcloud_backup_rejects_unrelated_title(self):
+        self.assertFalse(music._query_match("Ranjha", "Random Trending Song"))
+
 
 if __name__ == "__main__":
     unittest.main()

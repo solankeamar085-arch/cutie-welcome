@@ -187,12 +187,16 @@ class AddCreatorModal(discord.ui.Modal, title="📺 Add YouTube Creator"):
                 )
                 con.commit()
             log.info("YouTube creator saved for guild %s: %s (channel ID %s)", self.guild_id, normalized, channel_id)
-            await interaction.followup.send(
-                content="✅ YouTube creator saved! Updated creator list:",
-                embed=await panel_embed(interaction.guild),
-                view=YTPanel(self.guild_id),
-                ephemeral=True,
+            # Discord component interactions support ephemeral followups, but an
+            # animated success is more reliable as a short-lived standalone embed.
+            success = discord.Embed(
+                title="୨୧  Creator Saved!  ✨",
+                description=f"૮ ˶ᵔ ᵕ ᵔ˶ ა **{discord.utils.escape_markdown(handle)}** is now on your YouTube alert list!\n\n🎀 Notifications are ready to configure.",
+                color=PINK,
             )
+            success.set_footer(text="CUTIE • YouTube Studio")
+            await interaction.followup.send(embed=success, ephemeral=True)
+            await interaction.followup.send(embed=await panel_embed(interaction.guild), view=YTPanel(self.guild_id), ephemeral=True)
         except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError) as exc:
             log.warning("Could not resolve YouTube creator profile %s for guild %s: %s", normalized, self.guild_id, exc)
             await interaction.followup.send(

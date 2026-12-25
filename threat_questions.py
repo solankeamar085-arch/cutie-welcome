@@ -101,18 +101,18 @@ class ConfigView(discord.ui.View):
             return False
         return True
 
-    @discord.ui.button(label="Add / Edit Reaction Emojis", emoji="🌸", style=discord.ButtonStyle.primary, row=4)
+    @discord.ui.button(label="Add / Edit Reaction Emojis", emoji="🌸", style=discord.ButtonStyle.primary, row=0)
     async def emoji_settings(self, i, button):
         await i.response.send_modal(EmojiModal(self.guild_id))
 
-    @discord.ui.button(label="Enable / Disable", emoji="🔁", style=discord.ButtonStyle.secondary, row=4)
+    @discord.ui.button(label="Enable / Disable", emoji="🔁", style=discord.ButtonStyle.secondary, row=1)
     async def toggle(self, i, button):
         cfg = get_config(self.guild_id)
         state = 0 if cfg["enabled"] else 1
         update_config(self.guild_id, enabled=state)
         await i.response.edit_message(embed=panel_embed(self.guild_id), view=self)
 
-    @discord.ui.button(label="Refresh", emoji="🔄", style=discord.ButtonStyle.secondary, row=4)
+    @discord.ui.button(label="Refresh", emoji="🔄", style=discord.ButtonStyle.secondary, row=2)
     async def refresh(self, i, button):
         await i.response.edit_message(embed=panel_embed(self.guild_id), view=self)
 

@@ -70,7 +70,7 @@ def panel_embed(guild_id):
     cfg = get_config(guild_id)
     description = "\n".join([
         "Configure question submissions, public question posts, discussion threads, roles and reaction emojis.",
-        "Settings save automatically per server. Use **/threat ask** in the configured Question Channel to submit.",
+        "Settings save automatically per server. Every regular member message in the Question Channel starts a thread automatically; **/threat ask** remains available for modal submissions.",
         "",
         _channel_line("Question Channel", cfg["question_channel_id"]),
         _channel_line("Question Post Channel", cfg["question_post_channel_id"]),
@@ -244,6 +244,33 @@ class QuestionModal(discord.ui.Modal, title="୨୧ CUTIE • Submit a Question"
             log.exception("Threat question publishing failed for guild %s", i.guild_id)
             await i.followup.send("I couldn't publish this question. Check CUTIE's Send Messages, Embed Links, Create Public Threads and Send Messages in Threads permissions in both channels. ♡", ephemeral=True)
 
+
+
+
+async def handle_message(message: discord.Message):
+    """Automatically start a discussion thread for member posts in either configured intake channel (Question or Thread Post)."""
+    if message.guild is None or message.author.bot or message.webhook_id:
+        return
+    if not isinstance(message.channel, discord.TextChannel):
+        return
+    cfg = get_config(message.guild.id)
+    if not cfg["enabled"]:
+        return
+    watched_channel_ids = {channel_id for channel_id in (cfg.get("question_channel_id"), cfg.get("thread_post_channel_id")) if channel_id}
+    if message.channel.id not in watched_channel_ids:
+        return
+    if message.type is not discord.MessageType.default:
+        return
+    if not message.content.strip() and not message.attachments:
+        return
+    title_source = message.content.strip() or "Shared attachment"
+    title_source = re.sub(r"\s+", " ", title_source)
+    thread_name = f"Question • {title_source}"[:100]
+    try:
+        await message.create_thread(name=thread_name, auto_archive_duration=1440)
+        log.info("Created automatic Threat/Question thread for message %s in channel %s (guild %s)", message.id, message.channel.id, message.guild.id)
+    except (discord.Forbidden, discord.HTTPException):
+        log.exception("Automatic Threat/Question thread creation failed for message %s in channel %s (guild %s)", message.id, message.channel.id, message.guild.id)
 
 def register_commands(bot: commands.Bot):
     group = app_commands.Group(name="threat", description="CUTIE question and discussion thread tools")

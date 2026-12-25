@@ -1,17 +1,15 @@
 """One-time welcome card when CUTIE is added to a Discord server."""
 
 import logging
-from pathlib import Path
 
 import discord
 
 log = logging.getLogger(__name__)
 SUPPORT_INVITE = "https://discord.gg/YbWXXzNQvB"
-BANNER_PATH = Path(__file__).parent / "assets" / "cutie_banner.png"
 
 
 def build_bot_added_message(bot_avatar_url: str | None = None) -> tuple[discord.Embed, discord.ui.View]:
-    """Build a compact, polished welcome embed with CUTIE's avatar and banner slot."""
+    """Build a compact, polished welcome embed with CUTIE's avatar."""
     embed = discord.Embed(
         title="୨୧  CUTIE IS HERE!",
         description=(
@@ -54,26 +52,18 @@ async def send_bot_added_welcome(guild: discord.Guild) -> bool:
         permissions = channel.permissions_for(bot_member)
         if not (permissions.view_channel and permissions.send_messages and permissions.embed_links):
             continue
-        avatar_url = guild.me.display_avatar.url if guild.me else None
+        avatar_url = bot_member.display_avatar.url
         embed, view = build_bot_added_message(avatar_url)
-        banner_file = None
         try:
-            if BANNER_PATH.is_file():
-                banner_file = discord.File(BANNER_PATH, filename="cutie_banner.png")
-                embed.set_image(url="attachment://cutie_banner.png")
             await channel.send(
                 embed=embed,
                 view=view,
-                file=banner_file,
                 allowed_mentions=discord.AllowedMentions.none(),
             )
             log.info("Sent bot-added welcome in guild %s, channel %s", guild.id, channel.id)
             return True
         except discord.HTTPException:
             log.exception("Could not send bot-added welcome in guild %s, channel %s", guild.id, channel.id)
-        finally:
-            if banner_file:
-                banner_file.close()
 
     log.warning("No writable text channel found for bot-added welcome in guild %s", guild.id)
     return False

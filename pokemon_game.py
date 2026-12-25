@@ -442,7 +442,8 @@ class PokemonTestPanel(discord.ui.View):
         add_check(bool(config.get("spawn_channel_id")), "Spawn channel selected")
         channel = interaction.guild.get_channel(config.get("spawn_channel_id")) if config.get("spawn_channel_id") else None
         add_check(isinstance(channel, discord.TextChannel), "Spawn channel exists and is text")
-        perms = channel.permissions_for(interaction.guild.me) if isinstance(channel, discord.TextChannel) else None
+        bot_member = interaction.guild.me
+        perms = channel.permissions_for(bot_member) if isinstance(channel, discord.TextChannel) and bot_member else None
         add_check(bool(perms and perms.view_channel), "Bot can view spawn channel")
         add_check(bool(perms and perms.send_messages), "Bot can send messages")
         add_check(bool(perms and perms.embed_links), "Bot can embed Pokémon cards")
@@ -455,10 +456,11 @@ class PokemonTestPanel(discord.ui.View):
             log.exception("Pokémon test panel database check failed")
             add_check(False, "Pokémon database reachable")
         wild = await get_wild(self.guild_id)
-        add_check(not wild or wild.get("expires_at", 0) <= time.time(), "No active wild Pokémon blocking next spawn", "A wild Pokémon is currently active" if wild and wild.get("expires_at", 0) > time.time() else "Clear")
+        active_wild = bool(wild and wild.get("expires_at", 0) > time.time())
+        add_check(not wild or "expires_at" in wild, "Wild spawn state readable", "A live wild Pokémon is active" if active_wild else "No active spawn")
         embed = discord.Embed(
             title="🧪 CUTIE Pokémon • Setup Test Results",
-            description="\\n".join(lines) + f"\\n\\n**Checks passed:** {passed}/{total}",
+            description="\n".join(lines) + f"\n\n**Checks passed:** {passed}/{total}",
             color=discord.Color(0xB9E6D3 if passed == total else 0xF4B8D7),
         )
         embed.set_footer(text="Diagnostic only • No game data changed ♡")
@@ -470,13 +472,14 @@ class PokemonTestPanel(discord.ui.View):
         channel = interaction.guild.get_channel(config.get("spawn_channel_id")) if config.get("spawn_channel_id") else None
         if not isinstance(channel, discord.TextChannel):
             return await interaction.response.send_message("Choose a valid text spawn channel first. 🌱", ephemeral=True)
-        perms = channel.permissions_for(interaction.guild.me)
-        if not (perms.view_channel and perms.send_messages and perms.embed_links):
+        bot_member = interaction.guild.me
+        perms = channel.permissions_for(bot_member) if bot_member else None
+        if not (perms and perms.view_channel and perms.send_messages and perms.embed_links):
             return await interaction.response.send_message("CUTIE needs View Channel, Send Messages and Embed Links permissions in the spawn channel. 🔧", ephemeral=True)
         preview = pokemon_embed(
             "Pikachu",
             STATIC_SPRITE.format(pokemon_id=25),
-            "💞 **Catch:** `C.catch`\\n*Test preview only — this is not a live wild spawn and cannot be caught.*",
+            "💞 **Catch:** `C.catch`\n*Test preview only — this is not a live wild spawn and cannot be caught.*",
             title="୨୧ A wild Pokémon appeared! 🌿",
             type_label="⚡ Electric",
             stage="Stage 1 • Basic",
@@ -533,8 +536,8 @@ class PokemonPanel(discord.ui.View):
         embed = discord.Embed(
             title="🧪 CUTIE Pokémon • Test Center",
             description=(
-                "Run setup/permission/database checks, or send a safe card preview to your configured spawn channel.\\n\\n"
-                "**Setup Checks** will not change game data.\\n"
+                "Run setup/permission/database checks, or send a safe card preview to your configured spawn channel.\n\n"
+                "**Setup Checks** will not change game data.\n"
                 "**Test Preview** sends a non-catchable sample card and does not save a wild Pokémon."
             ),
             color=discord.Color(0xA7D8F4),

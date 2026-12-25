@@ -112,6 +112,10 @@ async def on_ready():
 @bot.event
 async def on_message(message: discord.Message):
     try:
+        await threat_questions.handle_message(message)
+    except Exception:
+        log.exception("CUTIE Threat question auto-thread handler failed")
+    try:
         await trigger_system.handle_message(message)
     except Exception:
         log.exception('CUTIE trigger handler failed')

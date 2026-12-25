@@ -305,13 +305,13 @@ async def resolve_channel_id(session, source_url):
     # YouTube changes its profile-page markup frequently. Check several
     # stable channel-ID markers instead of relying on only one JSON field.
     patterns = (
-        r'"channelId"\s*:\s*"(UC[\w-]+)"',
-        r'"browseId"\s*:\s*"(UC[\w-]+)"',
-        r'"externalId"\s*:\s*"(UC[\w-]+)"',
-        r'<meta[^>]+itemprop=["\\']channelId["\\'][^>]+content=["\\'](UC[\w-]+)',
-        r'<meta[^>]+content=["\\'](UC[\w-]+)["\\'][^>]+itemprop=["\\']channelId["\\']',
-        r'<link[^>]+rel=["\\']canonical["\\'][^>]+href=["\\']https?://(?:www\\.)?youtube\\.com/channel/(UC[\w-]+)',
-        r'https?://(?:www\\.)?youtube\\.com/channel/(UC[\w-]+)',
+        r'"channelId"\\s*:\\s*"(UC[\\w-]+)"',
+        r'"browseId"\\s*:\\s*"(UC[\\w-]+)"',
+        r'"externalId"\\s*:\\s*"(UC[\\w-]+)"',
+        r'<meta[^>]+itemprop="channelId"[^>]+content="(UC[\\w-]+)',
+        r'<meta[^>]+content="(UC[\\w-]+)"[^>]+itemprop="channelId"',
+        r'<link[^>]+rel="canonical"[^>]+href="https?://(?:www\\.)?youtube\\.com/channel/(UC[\\w-]+)',
+        r'https?://(?:www\\.)?youtube\\.com/channel/(UC[\\w-]+)',
     )
     for pattern in patterns:
         match = re.search(pattern, html, re.IGNORECASE)

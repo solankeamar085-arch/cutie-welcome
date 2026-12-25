@@ -104,6 +104,38 @@ def poll_counts(poll_id: int, option_count: int):
     return counts, len(rows)
 
 
+def poll_voter_summary(poll: dict, limit_per_option: int = 5):
+    """Return voter mentions for public polls; never expose identities for anonymous polls."""
+    if bool(poll.get("anonymous", 0)):
+        return None
+    options = json.loads(poll["options"])
+    voters_by_option = [[] for _ in options]
+    with connect() as con:
+        rows = con.execute(
+            "SELECT user_id,option_indexes FROM cutie_poll_votes WHERE poll_id=? ORDER BY updated_at",
+            (poll["poll_id"],),
+        ).fetchall()
+    for row in rows:
+        try:
+            indexes = json.loads(row["option_indexes"])
+        except (TypeError, ValueError):
+            log.warning("Ignoring malformed voter row for poll %s", poll["poll_id"])
+            continue
+        for index in indexes:
+            if isinstance(index, int) and 0 <= index < len(options):
+                voters_by_option[index].append(int(row["user_id"]))
+    lines = []
+    for option, voters in zip(options, voters_by_option):
+        if not voters:
+            continue
+        shown = ", ".join(f"<@{user_id}>" for user_id in voters[:limit_per_option])
+        if len(voters) > limit_per_option:
+            shown += f" and {len(voters) - limit_per_option} more"
+        lines.append(f"**{discord.utils.escape_markdown(option)}**: {shown}")
+    summary = "\\n".join(lines) or "No votes yet."
+    return summary[:1021] + "…" if len(summary) > 1024 else summary
+
+
 def poll_embed(poll: dict, closed: bool | None = None):
     options = json.loads(poll["options"])
     emojis = json.loads(poll["emojis"])
@@ -125,6 +157,9 @@ def poll_embed(poll: dict, closed: bool | None = None):
     )
     embed.add_field(name="Votes", value=f"**{total_votes}** total vote(s) · **{voter_count}** voter(s)", inline=True)
     embed.add_field(name="Voting", value="Multiple choices" if poll["multi_vote"] else "One choice", inline=True)
+    embed.add_field(name="Privacy", value="Anonymous" if poll.get("anonymous") else "Public", inline=True)
+    if not poll.get("anonymous"):
+        embed.add_field(name="Public voters", value=poll_voter_summary(poll), inline=False)
     if poll.get("closes_at"):
         remaining = max(0, int(poll["closes_at"] - time.time()))
         embed.add_field(name="Closes", value="Closed" if is_closed or remaining <= 0 else f"<t:{int(poll['closes_at'])}:R>", inline=True)

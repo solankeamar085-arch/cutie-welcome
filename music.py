@@ -19,6 +19,29 @@ from config import DB_PATH
 
 log = logging.getLogger("cutie.music")
 COLOR = discord.Color(0xF4B8D7)
+
+
+class MusicExtractionError(RuntimeError):
+    """A clean, user-safe explanation for a failed YouTube metadata lookup."""
+
+    def __init__(self, reason: str):
+        self.reason = reason
+        super().__init__(reason)
+
+
+def _classify_extraction_error(error: Exception) -> str:
+    """Classify common yt-dlp failures without exposing its huge traceback to users."""
+    message = str(error).casefold()
+    if any(phrase in message for phrase in (
+        "sign in to confirm", "confirm you're not a bot", "confirm you’re not a bot",
+        "login_required", "bot verification", "not a bot",
+    )):
+        return "youtube_verification"
+    if "private video" in message or "video is private" in message:
+        return "unavailable"
+    if "age-restricted" in message or "age restricted" in message:
+        return "restricted"
+    return "extract_failed"
 YTDL_OPTIONS = {
     "format": "bestaudio/best",
     "noplaylist": True,
@@ -115,7 +138,12 @@ async def _extract(query: str, requester_id: int) -> Track | None:
                 "thumbnail": entry.get("thumbnail"),
                 "duration": entry.get("duration"),
             }
-    data = await asyncio.to_thread(work)
+    try:
+        data = await asyncio.to_thread(work)
+    except yt_dlp.utils.DownloadError as exc:
+        reason = _classify_extraction_error(exc)
+        log.warning("YouTube extraction failed (%s) for query %r: %s", reason, query, str(exc)[:500])
+        raise MusicExtractionError(reason) from exc
     if not data or not data["stream_url"]:
         return None
     return Track(query, data["title"], data["webpage_url"], data["stream_url"], data["thumbnail"], data["duration"], requester_id)
@@ -217,7 +245,26 @@ async def _play_next(guild_id: int):
         return
     player.resolving = True
     try:
-        track = await _extract(query, requester_id)
+        try:
+            track = await _extract(query, requester_id)
+        except MusicExtractionError as extraction_error:
+            if extraction_error.reason == "youtube_verification":
+                message = (f"୨୧ YouTube is asking CUTIE’s hosting connection to verify it is not a bot. "
+                           f"This is a YouTube/host-network restriction, not a Discord or FFmpeg error. "
+                           f"**{discord.utils.escape_markdown(query)}** was skipped; try again later or choose another track. 💗")
+            elif extraction_error.reason == "restricted":
+                message = f"୨୧ YouTube marked **{discord.utils.escape_markdown(query)}** as restricted, so CUTIE skipped it. 💗"
+            elif extraction_error.reason == "unavailable":
+                message = f"୨୧ **{discord.utils.escape_markdown(query)}** is private or unavailable on YouTube. CUTIE skipped it. 💗"
+            else:
+                message = f"୨୧ CUTIE couldn't read **{discord.utils.escape_markdown(query)}** from YouTube. The track was skipped; check the console for details. 💗"
+            try:
+                await player.text_channel.send(message)
+            except discord.HTTPException:
+                pass
+            player.resolving = False
+            await _play_next(guild_id)
+            return
         if not track:
             await player.text_channel.send(f"୨୧ Exact matching song not found for **{discord.utils.escape_markdown(query)}**. I skipped it instead of playing a random song. 💗")
             player.resolving = False

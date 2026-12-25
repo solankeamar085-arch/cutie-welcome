@@ -111,6 +111,22 @@ class PokemonGamePersistenceTests(unittest.TestCase):
         self.assertIn("**Evolution**  🌱 Stage 2 • Evolution", embed.description)
         self.assertNotIn("\\n", embed.description)
 
+    def test_clear_wild_rolls_back_failed_spawn_post(self):
+        async def run():
+            await pokemon_game.spawn_wild(1, "Pikachu", 25, "https://example.test/pika.gif", 900)
+            await pokemon_game.clear_wild(1, "Pikachu")
+            self.assertIsNone(await pokemon_game.get_wild(1))
+        asyncio.run(run())
+
+    def test_pokemon_admin_panel_contains_test_center_button(self):
+        view = pokemon_game.PokemonPanel(123)
+        labels = [item.label for item in view.children if isinstance(item, __import__("discord").ui.Button)]
+        self.assertIn("Pokémon Test Panel", labels)
+        test_view = pokemon_game.PokemonTestPanel(123)
+        test_labels = [item.label for item in test_view.children if isinstance(item, __import__("discord").ui.Button)]
+        self.assertIn("Run Setup Checks", test_labels)
+        self.assertIn("Send Test Preview", test_labels)
+
     def test_power_uses_level_and_species_id(self):
         self.assertGreater(
             pokemon_game.pokemon_power({"level": 5, "pokemon_id": 25}),

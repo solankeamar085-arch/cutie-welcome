@@ -159,6 +159,20 @@ async def spawn_wild(guild_id: int, pokemon_name: str, pokemon_id: int, sprite_u
         await db.commit()
 
 
+async def clear_wild(guild_id: int, pokemon_name: Optional[str] = None) -> bool:
+    """Remove the guild's current wild spawn, optionally only if its species matches."""
+    async with aiosqlite.connect(DB_PATH) as db:
+        if pokemon_name is None:
+            cur = await db.execute("DELETE FROM pokemon_wild WHERE guild_id=?", (guild_id,))
+        else:
+            cur = await db.execute(
+                "DELETE FROM pokemon_wild WHERE guild_id=? AND pokemon_name=?",
+                (guild_id, pokemon_name),
+            )
+        await db.commit()
+        return cur.rowcount > 0
+
+
 async def catch_wild(guild_id: int, user_id: int, pokemon_name: str) -> Optional[dict]:
     now = time.time()
     async with aiosqlite.connect(DB_PATH) as db:
@@ -750,9 +764,7 @@ class PokemonGame:
                         await channel.send(embed=embed, view=WildCatchView(guild.id, pokemon["name"]))
                     except discord.HTTPException:
                         log.exception("Pokémon spawn message failed for guild %s; rolling back pending wild spawn", guild.id)
-                        async with aiosqlite.connect(DB_PATH) as db:
-                            await db.execute("DELETE FROM pokemon_wild WHERE guild_id=? AND pokemon_name=?", (guild.id, pokemon["name"]))
-                            await db.commit()
+                        await clear_wild(guild.id, pokemon["name"])
                         continue
                     async with aiosqlite.connect(DB_PATH) as db:
                         await db.execute("""

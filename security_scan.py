@@ -79,9 +79,9 @@ class ConfirmDangerousFixView(discord.ui.View):
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
             changed, skipped = await remove_dangerous_role_permissions(guild)
-            summary = f"🛡️ **Repair finished**\\nRoles updated: **{changed}**\\nOnly dangerous permissions from the scan list were removed."
+            summary = f"🛡️ **Repair finished**\nRoles updated: **{changed}**\nOnly dangerous permissions from the scan list were removed."
             if skipped:
-                summary += "\\n\\n**Skipped / errors:**\\n" + "\\n".join(f"• {item}" for item in skipped[:10])
+                summary += "\n\n**Skipped / errors:**\n" + "\n".join(f"• {item}" for item in skipped[:10])
             await interaction.followup.send(summary, ephemeral=True)
         except PermissionError as exc:
             await interaction.followup.send(str(exc), ephemeral=True)
@@ -107,7 +107,7 @@ class DangerousFixPromptView(discord.ui.View):
         if guild.me is None or not guild.me.guild_permissions.manage_roles:
             return await interaction.response.send_message("CUTIE needs Manage Roles to repair role permissions.", ephemeral=True)
         await interaction.response.send_message(
-            "This will remove **only** these high-impact permissions from editable, non-managed roles: **Administrator, Manage Server, Manage Roles, Manage Channels, Ban Members, Kick Members, Manage Webhooks**.\\n\\nLow/medium findings and all other role permissions will remain untouched. Roles at/above CUTIE's top role will be skipped. This may affect legitimate staff workflows. Confirm only if you approve.",
+            "This will remove **only** these high-impact permissions from editable, non-managed roles: **Administrator, Manage Server, Manage Roles, Manage Channels, Ban Members, Kick Members, Manage Webhooks**.\n\nLow/medium findings and all other role permissions will remain untouched. Roles at/above CUTIE's top role will be skipped. This may affect legitimate staff workflows. Confirm only if you approve.",
             view=ConfirmDangerousFixView(guild.id), ephemeral=True,
         )
 

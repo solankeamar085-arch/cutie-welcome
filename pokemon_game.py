@@ -385,25 +385,38 @@ class SpawnTimerModal(discord.ui.Modal, title="⏱️ Pokémon spawn timer"):
 
 
 class WildCatchView(discord.ui.View):
-    def __init__(self, guild_id: int, pokemon_name: str):
-        super().__init__(timeout=7200)
+    """Persistent catch button; resolve the active spawn from the database after restarts."""
+    def __init__(self, guild_id: int = 0, pokemon_name: str = ""):
+        super().__init__(timeout=None)
         self.guild_id = guild_id
         self.pokemon_name = pokemon_name
 
         button = discord.ui.Button(
-            label=f"Catch {pokemon_name}",
+            label=f"Catch {pokemon_name}" if pokemon_name else "Catch Pokémon",
             emoji="🎯",
             style=discord.ButtonStyle.success,
-            custom_id=f"pokemon_catch_{guild_id}",
+            custom_id="pokemon_catch_active_spawn",
         )
         button.callback = self.catch_button
         self.add_item(button)
 
     async def catch_button(self, interaction: discord.Interaction):
-        if not interaction.guild or interaction.guild_id != self.guild_id:
-            return await interaction.response.send_message("This wild Pokémon belongs to another server. 🌿", ephemeral=True)
+        if not interaction.guild:
+            return await interaction.response.send_message("This wild Pokémon belongs to a server. 🌿", ephemeral=True)
+        guild_id = interaction.guild_id
+        # The message's view may have been restored after a restart, so don't rely
+        # on the species name captured in the old in-memory View instance.
+        active_wild = await get_wild(guild_id)
+        if not active_wild:
+            for item in self.children:
+                item.disabled = True
+            try:
+                await interaction.message.edit(view=self)
+            except discord.HTTPException:
+                pass
+            return await interaction.response.send_message("No wild Pokémon is available now. It may have escaped. 🌱", ephemeral=True)
         try:
-            wild = await catch_wild(self.guild_id, interaction.user.id, self.pokemon_name)
+            wild = await catch_wild(guild_id, interaction.user.id, active_wild["pokemon_name"])
         except PermissionError as exc:
             return await interaction.response.send_message(str(exc), ephemeral=True)
         if not wild:

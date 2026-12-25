@@ -2,6 +2,7 @@
 import asyncio
 import logging
 import re
+from urllib.parse import urlparse
 import xml.etree.ElementTree as ET
 
 import aiohttp
@@ -106,8 +107,8 @@ class AddCreatorModal(discord.ui.Modal, title="📺 Add YouTube Creator"):
         if raw.startswith("@"):
             raw = "https://www.youtube.com/" + raw
         try:
-            parsed = __import__("urllib.parse", fromlist=["urlparse"]).urlparse(raw)
-        except Exception:
+            parsed = urlparse(raw)
+        except ValueError:
             parsed = None
         if not parsed or parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.hostname.lower() not in YOUTUBE_HOSTS:
             return await interaction.response.send_message("Please enter an official YouTube channel URL or @handle.", ephemeral=True)
@@ -116,6 +117,14 @@ class AddCreatorModal(discord.ui.Modal, title="📺 Add YouTube Creator"):
         path = parsed.path.strip("/")
         if not (path.startswith("@") or path.startswith("channel/UC") or path.startswith("user/") or path.startswith("c/")):
             return await interaction.response.send_message("Use a channel profile URL (not a video, playlist or search link).", ephemeral=True)
+        if path.startswith("channel/") and not re.fullmatch(r"channel/UC[\\w-]+", path):
+            return await interaction.response.send_message("Invalid YouTube channel ID format.", ephemeral=True)
+        if path.startswith("user/") and not re.fullmatch(r"user/[A-Za-z0-9._-]+", path):
+            return await interaction.response.send_message("Invalid legacy YouTube username format.", ephemeral=True)
+        if path.startswith("c/") and not re.fullmatch(r"c/[A-Za-z0-9._-]+", path):
+            return await interaction.response.send_message("Invalid custom YouTube channel URL format.", ephemeral=True)
+        if path.startswith("@") and not re.fullmatch(r"@[A-Za-z0-9._-]+", path):
+            return await interaction.response.send_message("Invalid YouTube handle format.", ephemeral=True)
         normalized = "https://www.youtube.com/" + path
         handle = path.split("/")[-1]
         with connect() as con:
@@ -195,6 +204,8 @@ class YTPanel(discord.ui.View):
         permissions = channel.permissions_for(interaction.guild.me)
         if not permissions.send_messages or not permissions.embed_links:
             return await interaction.response.send_message("CUTIE needs Send Messages and Embed Links permissions in the selected channel.", ephemeral=True)
+        if not permissions.view_channel:
+            return await interaction.response.send_message("CUTIE also needs View Channel permission in the selected channel.", ephemeral=True)
         sample = config["template"].replace("{creator}", "@samplecreator").replace("{title}", "A sample YouTube upload").replace("{url}", "https://youtu.be/VIDEO_ID")
         await interaction.response.defer(ephemeral=True)
         await channel.send(embed=discord.Embed(title="🧪 YouTube Test Preview", description=sample[:4000], color=PINK).set_footer(text="Test only • Not a real upload"), allowed_mentions=discord.AllowedMentions.none())
@@ -214,7 +225,11 @@ class YTChannelSelect(discord.ui.ChannelSelect):
     async def callback(self, interaction):
         if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
             return await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
-        update_config(self.guild_id, channel_id=self.values[0].id)
+        channel = self.values[0]
+        permissions = channel.permissions_for(interaction.guild.me)
+        if not permissions.view_channel or not permissions.send_messages or not permissions.embed_links:
+            return await interaction.response.send_message("Please choose a channel where CUTIE has View Channel, Send Messages and Embed Links permissions.", ephemeral=True)
+        update_config(self.guild_id, channel_id=channel.id)
         await interaction.response.edit_message(embed=await panel_embed(interaction.guild), view=self.view)
 
 

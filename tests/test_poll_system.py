@@ -46,6 +46,7 @@ class PollSystemTests(unittest.TestCase):
         parsed = poll_system.parse_emojis("🌸, <:cutie:123456789012345678>", 2, ["📊"])
         self.assertEqual(parsed, ["🌸", "<:cutie:123456789012345678>"])
         self.assertEqual(poll_system.parse_emojis("", 2, ["🌸"]), ["🌸", "🌸"])
+        self.assertEqual(poll_system.parse_emojis("", 6, ["📊", "🌸"]), ["📊", "🌸", "📊", "🌸", "📊", "🌸"])
         with self.assertRaises(ValueError):
             poll_system.parse_emojis("bad emoji", 2, ["📊"])
 

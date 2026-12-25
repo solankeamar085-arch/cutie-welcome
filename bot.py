@@ -223,7 +223,87 @@ async def on_raw_reaction_remove(payload: discord.RawReactionActionEvent):
 
 cute_group = app_commands.Group(name="cute", description="CUTIE bot utilities")
 
-NaN@cute_group.command(name="ping", description="Check CUTIE health, gateway, response, uptime and server stats")
+@cute_group.command(name="help", description="Open CUTIE's compact, paginated command guide")
+@app_commands.guild_only()
+async def cute_help(interaction: discord.Interaction):
+    """Show every registered slash command in a compact, button-paged guide."""
+    command_rows = []
+    for command in sorted(interaction.client.tree.walk_commands(), key=lambda item: item.qualified_name):
+        path = command.qualified_name
+        if path.startswith(("security", "moderate", "case-", "channelguard", "automod")):
+            category = "🛡️ Security & moderation"
+        elif path.startswith(("levelranked", "ticket", "apply", "report", "role", "anime", "pokemon", "poll")):
+            category = "🎀 Community, games & leveling"
+        elif path.startswith(("setup", "welcome", "goodbye", "hex", "embedmessage", "thumbnail")):
+            category = "🌸 Welcome & server setup"
+        elif path.startswith(("cute", "trigger", "music", "threat", "clear", "overview")):
+            category = "✨ CUTIE & utilities"
+        else:
+            category = "♡ Other commands"
+        description = (getattr(command, "description", "") or "CUTIE command").strip()
+        if len(description) > 48:
+            description = description[:45].rstrip() + "…"
+        command_rows.append((category, "/" + path, description))
+
+    for action in sorted(cute_interactions.GIF_ACTIONS):
+        command_rows.append(("💞 Prefix GIF interactions", "C." + action[1:] + " @member", "Cute GIF interaction"))
+
+    page_size = 7
+    pages = [command_rows[index:index + page_size] for index in range(0, len(command_rows), page_size)] or [[]]
+
+    class CuteHelpView(discord.ui.View):
+        def __init__(self):
+            super().__init__(timeout=180)
+            self.page = 0
+            self.update_buttons()
+
+        def update_buttons(self):
+            self.previous.disabled = self.page == 0
+            self.next.disabled = self.page >= len(pages) - 1
+
+        def build_embed(self):
+            embed = discord.Embed(
+                title="୨୧ CUTIE • COMMAND GUIDE ♡",
+                description=(
+                    "૮ ˶ᵔ ᵕ ᵔ˶ ა **Your compact command directory**\n"
+                    "Use / to find slash commands, or type the prefix command shown.\n"
+                    "Setup panels are private; permission checks still apply."
+                ),
+                color=discord.Color(0xF4B8D7),
+            )
+            embed.set_thumbnail(url=interaction.client.user.display_avatar.url if interaction.client.user else discord.Embed.Empty)
+            lines = []
+            current_category = None
+            for category, name, description in pages[self.page]:
+                if category != current_category:
+                    lines.append("**" + category + "**")
+                    current_category = category
+                lines.append("• " + name + " — " + description)
+            embed.add_field(
+                name="Commands • Page " + str(self.page + 1) + "/" + str(len(pages)),
+                value="\n".join(lines) if lines else "No commands are currently registered.",
+                inline=False,
+            )
+            embed.set_footer(text="♡ CUTIE • " + str(len(command_rows)) + " commands • Browse with buttons")
+            return embed
+
+        @discord.ui.button(label="Previous", style=discord.ButtonStyle.secondary, emoji="◀", row=0)
+        async def previous(self, button: discord.ui.Button, button_interaction: discord.Interaction):
+            self.page = max(0, self.page - 1)
+            self.update_buttons()
+            await button_interaction.response.edit_message(embed=self.build_embed(), view=self)
+
+        @discord.ui.button(label="Next", style=discord.ButtonStyle.primary, emoji="▶", row=0)
+        async def next(self, button: discord.ui.Button, button_interaction: discord.Interaction):
+            self.page = min(len(pages) - 1, self.page + 1)
+            self.update_buttons()
+            await button_interaction.response.edit_message(embed=self.build_embed(), view=self)
+
+    view = CuteHelpView()
+    await interaction.response.send_message(embed=view.build_embed(), view=view, ephemeral=True)
+
+
+@cute_group.command(name="ping", description="Check CUTIE health, gateway, response, uptime and server stats")
 @app_commands.guild_only()
 async def cute_ping(interaction: discord.Interaction):
     started = time.monotonic()

@@ -298,15 +298,23 @@ async def notification_loop(bot):
                                 con.commit()
                             continue
                         channel = bot.get_channel(config["channel_id"]) if config["channel_id"] else None
+                        if channel is None and config["channel_id"]:
+                            try:
+                                channel = await bot.fetch_channel(config["channel_id"])
+                            except discord.NotFound:
+                                channel = None
+                            except discord.Forbidden:
+                                log.warning("CUTIE cannot access YouTube destination %s", config["channel_id"])
+                                continue
                         if not isinstance(channel, discord.TextChannel):
                             log.warning("YouTube destination missing for guild %s", creator["guild_id"])
                             continue
                         permissions = channel.permissions_for(channel.guild.me)
-                        if not permissions.send_messages or not permissions.embed_links:
-                            log.warning("CUTIE lacks Send Messages or Embed Links in YouTube destination %s", channel.id)
+                        if not permissions.view_channel or not permissions.send_messages or not permissions.embed_links:
+                            log.warning("CUTIE lacks View Channel, Send Messages or Embed Links in YouTube destination %s", channel.id)
                             continue
                         message = config["template"].replace("{creator}", str(creator["handle"])).replace("{title}", latest["title"]).replace("{url}", latest["url"])
-                        embed = discord.Embed(title="🎬 New YouTube Video", description=message[:4000], color=discord.Color.red())
+                        embed = discord.Embed(title="🎬 New YouTube Video", description=message[:4000], color=PINK)
                         embed.set_footer(text="CUTIE • YouTube Notifications")
                         try:
                             await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())

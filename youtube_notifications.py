@@ -111,6 +111,8 @@ class AddCreatorModal(discord.ui.Modal, title="📺 Add YouTube Creator"):
             parsed = None
         if not parsed or parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.hostname.lower() not in YOUTUBE_HOSTS:
             return await interaction.response.send_message("Please enter an official YouTube channel URL or @handle.", ephemeral=True)
+        if parsed.query or parsed.fragment:
+            return await interaction.response.send_message("Please use a clean channel profile URL without extra query or fragment text.", ephemeral=True)
         path = parsed.path.strip("/")
         if not (path.startswith("@") or path.startswith("channel/UC") or path.startswith("user/") or path.startswith("c/")):
             return await interaction.response.send_message("Use a channel profile URL (not a video, playlist or search link).", ephemeral=True)
@@ -190,9 +192,13 @@ class YTPanel(discord.ui.View):
         channel = interaction.guild.get_channel(config["channel_id"]) if config["channel_id"] else None
         if not isinstance(channel, discord.TextChannel):
             return await interaction.response.send_message("Choose a notification channel first.", ephemeral=True)
+        permissions = channel.permissions_for(interaction.guild.me)
+        if not permissions.send_messages or not permissions.embed_links:
+            return await interaction.response.send_message("CUTIE needs Send Messages and Embed Links permissions in the selected channel.", ephemeral=True)
         sample = config["template"].replace("{creator}", "@samplecreator").replace("{title}", "A sample YouTube upload").replace("{url}", "https://youtu.be/VIDEO_ID")
-        await channel.send(embed=discord.Embed(title="🧪 YouTube Test Preview", description=sample[:4000], color=discord.Color.red()).set_footer(text="Test only • Not a real upload"))
-        await interaction.response.send_message(f"Test preview sent to {channel.mention}.", ephemeral=True)
+        await interaction.response.defer(ephemeral=True)
+        await channel.send(embed=discord.Embed(title="🧪 YouTube Test Preview", description=sample[:4000], color=PINK).set_footer(text="Test only • Not a real upload"), allowed_mentions=discord.AllowedMentions.none())
+        await interaction.followup.send(f"Test preview sent to {channel.mention}.", ephemeral=True)
     @discord.ui.button(label="Remove Creator", emoji="🧹", style=discord.ButtonStyle.danger, row=2)
     async def remove_creator(self, interaction, button):
         await interaction.response.send_modal(RemoveCreatorModal(self.guild_id))
@@ -279,6 +285,10 @@ async def notification_loop(bot):
                         channel = bot.get_channel(config["channel_id"]) if config["channel_id"] else None
                         if not isinstance(channel, discord.TextChannel):
                             log.warning("YouTube destination missing for guild %s", creator["guild_id"])
+                            continue
+                        permissions = channel.permissions_for(channel.guild.me)
+                        if not permissions.send_messages or not permissions.embed_links:
+                            log.warning("CUTIE lacks Send Messages or Embed Links in YouTube destination %s", channel.id)
                             continue
                         message = config["template"].replace("{creator}", str(creator["handle"])).replace("{title}", latest["title"]).replace("{url}", latest["url"])
                         embed = discord.Embed(title="🎬 New YouTube Video", description=message[:4000], color=discord.Color.red())

@@ -632,7 +632,7 @@ class PokemonGame:
                         continue
                     message = (
                         f"୨୧ **A wild {discord.utils.escape_markdown(pokemon['name'])} appeared!** 🌿\n\n"
-                        f"💞 **Catch:** {discord.utils.escape_markdown(pokemon['name'])}\n"
+                        f"💞 **Catch:** **POKEMON**\n"
                         "*Quick, before it escapes! ⏳*"
                     )
                     embed = pokemon_embed(

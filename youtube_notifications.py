@@ -109,7 +109,7 @@ class AddCreatorModal(discord.ui.Modal, title="📺 Add YouTube Creator"):
             parsed = __import__("urllib.parse", fromlist=["urlparse"]).urlparse(raw)
         except Exception:
             parsed = None
-        if not parsed or parsed.scheme not in {"https", "http"} or parsed.hostname.lower() not in YOUTUBE_HOSTS:
+        if not parsed or parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.hostname.lower() not in YOUTUBE_HOSTS:
             return await interaction.response.send_message("Please enter an official YouTube channel URL or @handle.", ephemeral=True)
         path = parsed.path.strip("/")
         if not (path.startswith("@") or path.startswith("channel/UC") or path.startswith("user/") or path.startswith("c/")):
@@ -117,14 +117,34 @@ class AddCreatorModal(discord.ui.Modal, title="📺 Add YouTube Creator"):
         normalized = "https://www.youtube.com/" + path
         handle = path.split("/")[-1]
         with connect() as con:
+            con.execute("BEGIN IMMEDIATE")
             existing = con.execute("SELECT 1 FROM cutie_yt_creators WHERE guild_id=? AND source_url=?", (self.guild_id, normalized)).fetchone()
             if existing:
+                con.rollback()
                 return await interaction.response.send_message("That YouTube creator is already added here.", ephemeral=True)
             count = con.execute("SELECT COUNT(*) FROM cutie_yt_creators WHERE guild_id=?", (self.guild_id,)).fetchone()[0]
             if count >= MAX_CREATORS:
+                con.rollback()
                 return await interaction.response.send_message("This server reached the 50 creator limit. Remove one first.", ephemeral=True)
             con.execute("INSERT INTO cutie_yt_creators(guild_id,source_url,handle) VALUES(?,?,?)", (self.guild_id, normalized, handle))
             con.commit()
+        await interaction.response.send_message(embed=await panel_embed(interaction.guild), view=YTPanel(self.guild_id), ephemeral=True)
+
+
+class RemoveCreatorModal(discord.ui.Modal, title="🧹 Remove YouTube Creator"):
+    handle = discord.ui.TextInput(label="Exact creator handle", placeholder="@creator", max_length=100)
+    def __init__(self, guild_id):
+        super().__init__()
+        self.guild_id = guild_id
+    async def on_submit(self, interaction):
+        value = str(self.handle.value).strip().lstrip("@")
+        with connect() as con:
+            cur = con.execute("DELETE FROM cutie_yt_creators WHERE guild_id=? AND handle IN (?,?)",
+                              (self.guild_id, value, "@" + value))
+            con.commit()
+            removed = cur.rowcount
+        if not removed:
+            return await interaction.response.send_message("Creator not found. Use the exact handle shown in the panel.", ephemeral=True)
         await interaction.response.send_message(embed=await panel_embed(interaction.guild), view=YTPanel(self.guild_id), ephemeral=True)
 
 
@@ -173,6 +193,9 @@ class YTPanel(discord.ui.View):
         sample = config["template"].replace("{creator}", "@samplecreator").replace("{title}", "A sample YouTube upload").replace("{url}", "https://youtu.be/VIDEO_ID")
         await channel.send(embed=discord.Embed(title="🧪 YouTube Test Preview", description=sample[:4000], color=discord.Color.red()).set_footer(text="Test only • Not a real upload"))
         await interaction.response.send_message(f"Test preview sent to {channel.mention}.", ephemeral=True)
+    @discord.ui.button(label="Remove Creator", emoji="🧹", style=discord.ButtonStyle.danger, row=2)
+    async def remove_creator(self, interaction, button):
+        await interaction.response.send_modal(RemoveCreatorModal(self.guild_id))
     @discord.ui.button(label="Refresh Panel", emoji="🔄", style=discord.ButtonStyle.secondary, row=2)
     async def refresh(self, interaction, button):
         await interaction.response.edit_message(embed=await panel_embed(interaction.guild), view=self)

@@ -224,7 +224,7 @@ def parse_options(raw: str):
 def parse_emojis(raw: str, count: int, defaults: list[str]):
     values = [item.strip() for item in raw.split(",") if item.strip()]
     if not values:
-        values = defaults[:]
+        values = [defaults[index % len(defaults)] for index in range(count)] if defaults else ["📊"] * count
     if len(values) == 1:
         values *= count
     if len(values) != count:
@@ -273,7 +273,7 @@ class NewPollModal(discord.ui.Modal, title="୨୧ CUTIE • Create a Poll"):
             with connect() as con:
                 con.execute("UPDATE cutie_polls SET message_id=? WHERE poll_id=?", (message.id, poll_id))
                 con.commit()
-            interaction.client.add_view(PollVoteView(poll_id, options, emojis, cfg["multi_vote"]), message_id=message.id)
+
         except (discord.Forbidden, discord.HTTPException):
             close_poll(poll_id)
             log.exception("Failed to publish poll %s in guild %s", poll_id, self.guild_id)

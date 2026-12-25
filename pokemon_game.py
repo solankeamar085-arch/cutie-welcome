@@ -415,6 +415,81 @@ class WildCatchView(discord.ui.View):
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
+class PokemonTestPanel(discord.ui.View):
+    def __init__(self, guild_id: int):
+        super().__init__(timeout=300)
+        self.guild_id = guild_id
+
+    async def interaction_check(self, interaction: discord.Interaction):
+        if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message("Manage Server permission is required for Pokémon tests. 🎀", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Run Setup Checks", emoji="🔍", style=discord.ButtonStyle.primary, row=0)
+    async def run_checks(self, interaction: discord.Interaction, button: discord.ui.Button):
+        config = await get_config(self.guild_id)
+        lines = []
+        passed = 0
+        total = 0
+
+        def add_check(ok: bool, label: str, detail: str = ""):
+            nonlocal passed, total
+            total += 1
+            passed += int(ok)
+            lines.append(f"{'✅' if ok else '❌'} **{label}**{f' — {detail}' if detail else ''}")
+
+        add_check(bool(config.get("spawn_channel_id")), "Spawn channel selected")
+        channel = interaction.guild.get_channel(config.get("spawn_channel_id")) if config.get("spawn_channel_id") else None
+        add_check(isinstance(channel, discord.TextChannel), "Spawn channel exists and is text")
+        perms = channel.permissions_for(interaction.guild.me) if isinstance(channel, discord.TextChannel) else None
+        add_check(bool(perms and perms.view_channel), "Bot can view spawn channel")
+        add_check(bool(perms and perms.send_messages), "Bot can send messages")
+        add_check(bool(perms and perms.embed_links), "Bot can embed Pokémon cards")
+        add_check(bool(config.get("enabled")), "Automatic spawning enabled", "Turn it on in the control panel" if not config.get("enabled") else "Ready")
+        try:
+            async with aiosqlite.connect(DB_PATH) as db:
+                await db.execute("SELECT 1")
+            add_check(True, "Pokémon database reachable")
+        except (aiosqlite.Error, OSError):
+            log.exception("Pokémon test panel database check failed")
+            add_check(False, "Pokémon database reachable")
+        wild = await get_wild(self.guild_id)
+        add_check(not wild or wild.get("expires_at", 0) <= time.time(), "No active wild Pokémon blocking next spawn", "A wild Pokémon is currently active" if wild and wild.get("expires_at", 0) > time.time() else "Clear")
+        embed = discord.Embed(
+            title="🧪 CUTIE Pokémon • Setup Test Results",
+            description="\\n".join(lines) + f"\\n\\n**Checks passed:** {passed}/{total}",
+            color=discord.Color(0xB9E6D3 if passed == total else 0xF4B8D7),
+        )
+        embed.set_footer(text="Diagnostic only • No game data changed ♡")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    @discord.ui.button(label="Send Test Preview", emoji="🪄", style=discord.ButtonStyle.success, row=0)
+    async def send_preview(self, interaction: discord.Interaction, button: discord.ui.Button):
+        config = await get_config(self.guild_id)
+        channel = interaction.guild.get_channel(config.get("spawn_channel_id")) if config.get("spawn_channel_id") else None
+        if not isinstance(channel, discord.TextChannel):
+            return await interaction.response.send_message("Choose a valid text spawn channel first. 🌱", ephemeral=True)
+        perms = channel.permissions_for(interaction.guild.me)
+        if not (perms.view_channel and perms.send_messages and perms.embed_links):
+            return await interaction.response.send_message("CUTIE needs View Channel, Send Messages and Embed Links permissions in the spawn channel. 🔧", ephemeral=True)
+        preview = pokemon_embed(
+            "Pikachu",
+            STATIC_SPRITE.format(pokemon_id=25),
+            "💞 **Catch:** `C.catch`\\n*Test preview only — this is not a live wild spawn and cannot be caught.*",
+            title="୨୧ A wild Pokémon appeared! 🌿",
+            type_label="⚡ Electric",
+            stage="Stage 1 • Basic",
+        )
+        preview.set_footer(text="🧪 TEST PREVIEW • No Pokémon saved to the game database ♡")
+        try:
+            await channel.send(embed=preview)
+        except discord.HTTPException:
+            log.exception("Pokémon test preview failed in guild %s", self.guild_id)
+            return await interaction.response.send_message("Could not send the preview. Check CUTIE's channel permissions and host logs. ⚠️", ephemeral=True)
+        await interaction.response.send_message(f"✅ Test preview sent to {channel.mention}. It did not create a catchable spawn or change game data. 💗", ephemeral=True)
+
+
 class PokemonPanel(discord.ui.View):
     def __init__(self, guild_id: int):
         super().__init__(timeout=600)
@@ -452,6 +527,20 @@ class PokemonPanel(discord.ui.View):
     @discord.ui.button(label="Leaderboard", emoji="🏆", style=discord.ButtonStyle.primary, row=3)
     async def ranks(self, interaction: discord.Interaction, button: discord.ui.Button):
         await send_leaderboard(interaction)
+
+    @discord.ui.button(label="Pokémon Test Panel", emoji="🧪", style=discord.ButtonStyle.secondary, row=4)
+    async def test_panel(self, interaction: discord.Interaction, button: discord.ui.Button):
+        embed = discord.Embed(
+            title="🧪 CUTIE Pokémon • Test Center",
+            description=(
+                "Run setup/permission/database checks, or send a safe card preview to your configured spawn channel.\\n\\n"
+                "**Setup Checks** will not change game data.\\n"
+                "**Test Preview** sends a non-catchable sample card and does not save a wild Pokémon."
+            ),
+            color=discord.Color(0xA7D8F4),
+        )
+        embed.set_footer(text="Admin diagnostics • CUTIE Pokémon ♡")
+        await interaction.response.send_message(embed=embed, view=PokemonTestPanel(self.guild_id), ephemeral=True)
 
 
 async def send_leaderboard(interaction: discord.Interaction):
@@ -555,7 +644,7 @@ class PokemonGame:
             return await ctx.send("Your Pokémon journey already started! Use C.pokemon to see your collection. 🎀")
         embed = discord.Embed(
             title="🌿 CUTIE Pokémon • Trainer Rules",
-            description="Welcome, Trainer!\n\n• Choose one starter Pokémon below.\n• Wild Pokémon spawn in the configured server channel.\n• Catch them with C.catch pokemon-name before they disappear.\n• Battle other trainers with C.battle @member.\n• Pokémon gain levels and strength from battles.\n• Be kind, play fair, and have fun! 💗\n\n**Choose your first Pokémon:**",
+            description="Welcome, Trainer!\n\n• Choose one starter Pokémon below.\n• Wild Pokémon spawn in the configured server channel.\n• Catch them with C.catch or the Catch button before they disappear.\n• Battle other trainers with C.battle @member.\n• Pokémon gain levels and strength from battles.\n• Be kind, play fair, and have fun! 💗\n\n**Choose your first Pokémon:**",
             color=discord.Color(0xA7D8F4),
         )
         await ctx.send(embed=embed, view=StarterView(ctx.guild.id, ctx.author.id))
@@ -651,13 +740,17 @@ class PokemonGame:
                         stage=pokemon.get("stage", "Stage 1 • Basic"),
                         title="୨୧ A wild Pokémon appeared! 🌿",
                     )
+                    # Save the wild spawn BEFORE publishing its catch button so an
+                    # instant click can never race the database write.
+                    await spawn_wild(guild.id, pokemon["name"], pokemon["id"], pokemon["sprite"], config["despawn_seconds"])
                     try:
                         await channel.send(embed=embed, view=WildCatchView(guild.id, pokemon["name"]))
                     except discord.HTTPException:
-                        log.exception("Pokémon spawn message failed for guild %s; wild spawn not saved", guild.id)
+                        log.exception("Pokémon spawn message failed for guild %s; rolling back pending wild spawn", guild.id)
+                        async with aiosqlite.connect(DB_PATH) as db:
+                            await db.execute("DELETE FROM pokemon_wild WHERE guild_id=? AND pokemon_name=?", (guild.id, pokemon["name"]))
+                            await db.commit()
                         continue
-                    # Save the wild spawn and advance timer only after Discord confirms the post.
-                    await spawn_wild(guild.id, pokemon["name"], pokemon["id"], pokemon["sprite"], config["despawn_seconds"])
                     async with aiosqlite.connect(DB_PATH) as db:
                         await db.execute("""
                             INSERT INTO pokemon_spawn_state(guild_id,next_spawn_at) VALUES(?,?)

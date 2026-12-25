@@ -70,7 +70,7 @@ def panel_embed(guild_id):
     cfg = get_config(guild_id)
     description = "\n".join([
         "Configure question submissions, public question posts, discussion threads, roles and reaction emojis.",
-        "Settings save automatically per server. Use **/threat ask** in the configured Question Channel to submit.",
+        "Settings save automatically per server. Every regular member message in the Question Channel starts a thread automatically; **/threat ask** remains available for modal submissions.",
         "",
         _channel_line("Question Channel", cfg["question_channel_id"]),
         _channel_line("Question Post Channel", cfg["question_post_channel_id"]),

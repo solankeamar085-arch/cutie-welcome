@@ -1,6 +1,46 @@
 import unittest
+from unittest import mock
 
 import music
+
+
+class SoundCloudFallbackTests(unittest.IsolatedAsyncioTestCase):
+    async def test_skips_drm_exact_match_and_uses_next_playable_result(self):
+        class FakeYDL:
+            def __init__(self, options):
+                self.options = options
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def extract_info(self, url, download=False):
+                if url.startswith("ytsearch5:"):
+                    raise music.yt_dlp.utils.DownloadError("Sign in to confirm you're not a bot")
+                if url.startswith("scsearch10:"):
+                    return {"entries": [
+                        {"title": "Ranjha Official Audio", "webpage_url": "https://soundcloud.com/demo/ranjha-drm"},
+                        {"title": "Ranjha Acoustic", "webpage_url": "https://soundcloud.com/demo/ranjha-playable"},
+                    ]}
+                if url.endswith("ranjha-drm"):
+                    raise music.yt_dlp.utils.DownloadError("This video is DRM protected")
+                return {
+                    "title": "Ranjha Acoustic",
+                    "webpage_url": url,
+                    "url": "https://stream.example/audio",
+                    "thumbnail": None,
+                    "duration": 180,
+                }
+
+        with mock.patch.object(music.yt_dlp, "YoutubeDL", FakeYDL):
+            track = await music._extract("Ranjha", 1234)
+
+        self.assertIsNotNone(track)
+        self.assertEqual(track.title, "Ranjha Acoustic")
+        self.assertEqual(track.source_name, "SoundCloud")
+        self.assertEqual(track.stream_url, "https://stream.example/audio")
 
 
 class MusicExtractionErrorClassificationTests(unittest.TestCase):

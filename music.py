@@ -149,6 +149,51 @@ async def _extract(query: str, requester_id: int) -> Track | None:
                 "source_name": source_name,
             }
 
+    def soundcloud_work():
+        """Search SoundCloud flat first, then resolve exact-title candidates one by one.
+
+        A DRM-protected result must not abort the whole search: skip it and try
+        the next exact-title candidate. Never decode, bypass, or play DRM media.
+        """
+        options = {
+            **YTDL_OPTIONS,
+            "default_search": "scsearch10",
+            "extract_flat": "in_playlist",
+            "noplaylist": False,
+        }
+        with yt_dlp.YoutubeDL(options) as ydl:
+            result = ydl.extract_info(f"scsearch10:{query}", download=False)
+            entries = [item for item in (result or {}).get("entries", []) if item]
+            matched = [item for item in entries if _query_match(query, item.get("title", ""))]
+            if not matched:
+                log.info("SoundCloud returned no exact title match for %r", query)
+                return None
+            for candidate in matched:
+                track_url = candidate.get("webpage_url") or candidate.get("url")
+                if not track_url:
+                    continue
+                try:
+                    entry = ydl.extract_info(track_url, download=False)
+                except yt_dlp.utils.DownloadError as candidate_error:
+                    log.warning(
+                        "Skipping unplayable SoundCloud exact-match result %r: %s",
+                        candidate.get("title", query), str(candidate_error)[:300],
+                    )
+                    continue
+                if not entry or not entry.get("url"):
+                    log.warning("Skipping SoundCloud result without a stream URL: %r", candidate.get("title", query))
+                    continue
+                return {
+                    "title": entry.get("title") or candidate.get("title") or "Unknown track",
+                    "webpage_url": entry.get("webpage_url") or track_url,
+                    "stream_url": entry.get("url") or "",
+                    "thumbnail": entry.get("thumbnail") or candidate.get("thumbnail"),
+                    "duration": entry.get("duration") or candidate.get("duration"),
+                    "source_name": "SoundCloud",
+                }
+            log.warning("All exact-match SoundCloud results were unavailable or DRM-protected for %r", query)
+            return None
+
     try:
         data = await asyncio.to_thread(work, "ytsearch5", "YouTube")
     except yt_dlp.utils.DownloadError as exc:
@@ -158,7 +203,7 @@ async def _extract(query: str, requester_id: int) -> Track | None:
             raise MusicExtractionError(reason) from exc
         log.info("Trying SoundCloud search fallback for exact-match query %r", query)
         try:
-            data = await asyncio.to_thread(work, "scsearch5", "SoundCloud")
+            data = await asyncio.to_thread(soundcloud_work)
         except yt_dlp.utils.DownloadError as fallback_exc:
             log.warning("SoundCloud fallback failed for query %r: %s", query, str(fallback_exc)[:400])
             raise MusicExtractionError("extract_failed") from fallback_exc

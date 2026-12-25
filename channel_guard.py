@@ -161,15 +161,15 @@ class ChannelGuardPanel(discord.ui.View):
         super().__init__(timeout=600)
         self.guild_id = guild_id
         self.link_select = discord.ui.ChannelSelect(
-            placeholder="Choose Discord invite-link channel",
+            placeholder="🔎 Search invite-link channel",
             channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=0,
         )
         self.media_select = discord.ui.ChannelSelect(
-            placeholder="Choose image/video-only channel",
+            placeholder="🔎 Search image/video channel",
             channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=1,
         )
         self.count_select = discord.ui.ChannelSelect(
-            placeholder="Choose counting channel",
+            placeholder="🔎 Search counting channel",
             channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=2,
         )
         self.link_select.callback = self.link_channel

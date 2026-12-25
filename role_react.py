@@ -169,7 +169,7 @@ class RolePermissionStudio(discord.ui.View):
 
 class RolePermissionSelect(discord.ui.RoleSelect):
     def __init__(self):
-        super().__init__(placeholder="🔐 Select a role to set as Role React Manager", min_values=1, max_values=1, row=0)
+        super().__init__(placeholder="🔎 Search Role React Manager role", min_values=1, max_values=1, row=0)
 
     async def callback(self, i):
         if i.guild_id is None or not admin_check(i):
@@ -434,7 +434,7 @@ class RolePanelBuilder(discord.ui.View):
 class RoleMultiSelect(discord.ui.RoleSelect):
     def __init__(self, panel_type):
         limit = 20 if panel_type == "reaction" else 25
-        super().__init__(placeholder=f"🎭 Select roles (up to {limit})", min_values=1, max_values=limit, row=0)
+        super().__init__(placeholder=f"🔎 Search roles (up to {limit})", min_values=1, max_values=limit, row=0)
     async def callback(self, i):
         self.view.roles = list(self.values)
         await animate_role_success(i, "Roles Selected", f"**{len(self.values)} role(s)** are ready for this panel 🌷")
@@ -442,7 +442,7 @@ class RoleMultiSelect(discord.ui.RoleSelect):
 
 class PublishChannelSelect(discord.ui.ChannelSelect):
     def __init__(self):
-        super().__init__(channel_types=[discord.ChannelType.text], placeholder="📍 Select publish channel", min_values=1, max_values=1, row=1)
+        super().__init__(channel_types=[discord.ChannelType.text], placeholder="🔎 Search publish channel", min_values=1, max_values=1, row=1)
     async def callback(self, i):
         self.view.channel = self.values[0]
         await animate_role_success(i, "Publish Channel Set", f"Your role panel will be published in {self.values[0].mention} 🌸")

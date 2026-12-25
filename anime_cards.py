@@ -314,14 +314,14 @@ class ChannelConfigView(discord.ui.View):
         self.guild_id = guild_id
 
     @discord.ui.select(cls=discord.ui.ChannelSelect, channel_types=[discord.ChannelType.text],
-                       placeholder="Choose Anime Spawn Channel", min_values=1, max_values=1, row=0)
+                       placeholder="🔎 Search Anime Spawn Channel", min_values=1, max_values=1, row=0)
     async def spawn_channel(self, interaction, select):
         channel = select.values[0]
         await update_config(self.guild_id, spawn_channel_id=channel.id)
         await animate_interaction_success(interaction, "Anime Spawn Channel Saved!", f"Anime cards will spawn in {channel.mention} 🌸", PINK, "📍  ✧  🎴  ✧  🌸")
 
     @discord.ui.select(cls=discord.ui.ChannelSelect, channel_types=[discord.ChannelType.text],
-                       placeholder="Choose Anime Leaderboard Channel", min_values=1, max_values=1, row=1)
+                       placeholder="🔎 Search Anime Leaderboard Channel", min_values=1, max_values=1, row=1)
     async def leaderboard_channel(self, interaction, select):
         channel = select.values[0]
         await update_config(self.guild_id, leaderboard_channel_id=channel.id)

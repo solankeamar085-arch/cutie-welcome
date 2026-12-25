@@ -670,7 +670,7 @@ class TicketOpenView(discord.ui.View):
 class ReportTargetView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=180)
-        select = discord.ui.UserSelect(placeholder="Select the member to report", min_values=1, max_values=1)
+        select = discord.ui.UserSelect(placeholder="🔎 Search member to report", min_values=1, max_values=1)
         select.callback = self.target
         self.add_item(select)
 

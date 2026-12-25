@@ -46,7 +46,7 @@ def role_embed():
 
 class MemberPicker(discord.ui.UserSelect):
     def __init__(self):
-        super().__init__(placeholder="👤 Select a server member…", min_values=1, max_values=1, custom_id="cutie:imp_roles:member")
+        super().__init__(placeholder="🔎 Search server member…", min_values=1, max_values=1, custom_id="cutie:imp_roles:member")
 
     async def callback(self, interaction):
         self.view.selected_member_id = self.values[0].id
@@ -55,7 +55,7 @@ class MemberPicker(discord.ui.UserSelect):
 
 class RolePicker(discord.ui.RoleSelect):
     def __init__(self):
-        super().__init__(placeholder="🎭 Select one CUTIE preset role…", min_values=1, max_values=1, custom_id="cutie:imp_roles:role")
+        super().__init__(placeholder="🔎 Search CUTIE preset role…", min_values=1, max_values=1, custom_id="cutie:imp_roles:role")
 
     async def callback(self, interaction):
         self.view.selected_role_id = self.values[0].id

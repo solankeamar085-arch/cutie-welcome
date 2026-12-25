@@ -355,7 +355,7 @@ class PollPanelView(discord.ui.View):
             question = discord.utils.escape_markdown(row["question"][:160])
             if len(row["question"]) > 160:
                 question += "…"
-            lines.append(status + " • **" + question + "**\\n<#"+str(row["channel_id"])+"> · [Open poll]("+link+")")
+            lines.append(status + " • **" + question + "**\n<#"+str(row["channel_id"])+"> · [Open poll]("+link+")")
         embed = discord.Embed(title="୨୧ CUTIE • PUBLISHED POLLS 📬", description="\n\n".join(lines), color=discord.Color(PINK))
         embed.set_footer(text="Showing your 10 most recent polls • CUTIE ♡")
         await interaction.response.send_message(embed=embed, ephemeral=True)

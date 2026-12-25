@@ -119,8 +119,6 @@ class AddCreatorModal(discord.ui.Modal, title="📺 Add YouTube Creator"):
             parsed = None
         if not parsed or parsed.scheme not in {"https", "http"} or not parsed.hostname or parsed.hostname.lower() not in YOUTUBE_HOSTS:
             return await interaction.response.send_message("Please enter an official YouTube channel URL or @handle.", ephemeral=True)
-        if parsed.query or parsed.fragment:
-            return await interaction.response.send_message("Please use a clean channel profile URL without extra query or fragment text.", ephemeral=True)
         path = parsed.path.strip("/")
         if not (path.startswith("@") or path.startswith("channel/UC") or path.startswith("user/") or path.startswith("c/")):
             return await interaction.response.send_message("Use a channel profile URL (not a video, playlist or search link).", ephemeral=True)

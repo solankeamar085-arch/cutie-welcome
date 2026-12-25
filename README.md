@@ -29,6 +29,15 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 - SQLite settings, ticket records and application statuses persist across bot restarts
 - Safe mention defaults; token is loaded from a private environment variable or local `.env`
 
+## CUTIE Music (mention commands)
+
+- Mention CUTIE in a server text channel: `@Cutie play Ranjha` (Discord mention syntax is handled automatically).
+- `@Cutie stop`, `pause`, `resume`, `skip`, `next`, `previous`, `queue`, `volume 50`, `loop`, `shuffle`, `remove 2`, `clear`, `nowplaying`, `lyrics Ranjha`, and `24/7` / `24/7 off`.
+- Members must join a voice channel first. Music is isolated per server; the player card shows the matched track, thumbnail, duration, requester and Pause/Resume/Skip/Stop buttons.
+- Search checks up to five YouTube results and rejects titles that do not sufficiently match the requested words instead of silently playing an unrelated result. Use the exact song title or a version label such as DJ Remix / Slowed Reverb for better matching.
+- Voice playback requires `PyNaCl`, `yt-dlp`, and system FFmpeg installed on the host. Bot permissions include View Channel, Connect, Speak, Send Messages and Embed Links. Enable Message Content Intent in Discord Developer Portal.
+- `24/7` saves the selected voice channel in SQLite and attempts to reconnect after a bot restart; actual continuous uptime still depends on host uptime and Discord voice availability. Lyrics lookup and previous-track history are not included in this first version.
+
 ## Commands
 
 | Command | Purpose | Permission |
@@ -54,6 +63,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 ## Repository structure
 
 - `bot.py` — startup, slash commands, member join/leave events, logging and module registration
+- `music.py` — mention-driven music queue, strict title matching, voice playback, controls and saved 24/7 connection setting
 - `cutie_audit_logs.py` — private six-channel security log setup, SQLite config and event listeners
 - `panel.py` — existing Welcome/Goodbye/Banner and color studios
 - `role_react.py` — existing button/reaction role panels, persistent role views and role permissions
@@ -91,7 +101,7 @@ Use a direct publicly reachable HTTP(S) image URL, not a webpage link. Leave a v
 
 1. Create a Python instance and upload/connect the repository.
 2. Choose Python 3.10 or newer if available.
-3. Install dependencies from `requirements.txt`.
+3. Install dependencies from `requirements.txt` and ensure the host has FFmpeg installed and available in PATH.
 4. Add `DISCORD_TOKEN` in the host's private environment/secrets panel.
 5. Set startup file to `bot.py`.
 6. Ensure writable persistent storage. CUTIE saves data under `data/`; configure `CUTIE_DATA_DIR` if the host has a persistent-data path.

@@ -253,7 +253,7 @@ class YTChannelSelect(discord.ui.ChannelSelect):
         if not permissions.view_channel or not permissions.send_messages or not permissions.embed_links:
             return await interaction.response.send_message("Please choose a channel where CUTIE has View Channel, Send Messages and Embed Links permissions.", ephemeral=True)
         update_config(self.guild_id, channel_id=channel.id)
-        await interaction.response.edit_message(embed=await panel_embed(interaction.guild), view=self.view)
+        await interaction.response.edit_message(embed=await panel_embed(interaction.guild), view=YTPanel(self.guild_id))
 
 
 class YTTypeSelect(discord.ui.Select):
@@ -273,7 +273,7 @@ class YTTypeSelect(discord.ui.Select):
         selected = sorted(set(self.values))
         update_config(self.guild_id, notification_types=",".join(selected))
         with connect() as con:
-            con.execute("DELETE FROM cutie_yt_seen WHERE feed_type NOT IN (" + ",".join("?" for _ in selected) + ")", selected)
+            con.execute("DELETE FROM cutie_yt_seen WHERE feed_type NOT IN (" + ",".join("?" for _ in selected) + ") AND creator_id IN (SELECT creator_id FROM cutie_yt_creators WHERE guild_id=?)", (*selected, self.guild_id))
             con.commit()
         await interaction.response.edit_message(embed=await panel_embed(interaction.guild), view=self.view)
 

@@ -336,7 +336,7 @@ class StarterView(discord.ui.View):
             await interaction.response.edit_message(content="Your Pokémon journey has already started! Use C.pokemon to view your collection.", embed=None, view=None)
             return
         sprite = ANIMATED_SPRITE.format(pokemon_id=pokemon_id)
-        embed = pokemon_embed(name.title(), sprite, f"**{discord.utils.escape_markdown(interaction.user.display_name)}**, your journey begins with **{name.title()}**!\n\nUse C.catch pokemon-name when a wild Pokémon appears, and C.battle @member to challenge another trainer.", "🎉 Starter chosen!")
+        embed = pokemon_embed(name.title(), sprite, f"**{discord.utils.escape_markdown(interaction.user.display_name)}**, your journey begins with **{name.title()}**!\n\nUse C.catch when a wild Pokémon appears, and C.battle @member to challenge another trainer.", "🎉 Starter chosen!")
         await interaction.response.edit_message(embed=embed, content=None, view=None)
 
     @discord.ui.button(label="Bulbasaur", emoji="🌱", style=discord.ButtonStyle.success)
@@ -465,8 +465,8 @@ class PokemonGame:
         self.bot.tree.add_command(pokemon_leaderboard)
         # Explicit wrapper callbacks give discord.py a clean command signature.
         # Passing bound methods directly can confuse signature inspection on some versions.
-        async def catch(ctx: commands.Context, *, pokemon_name: str):
-            await self.catch_command(ctx, pokemon_name=pokemon_name)
+        async def catch(ctx: commands.Context):
+            await self.catch_command(ctx)
 
         async def cstart(ctx: commands.Context):
             await self.start_command(ctx)
@@ -484,17 +484,20 @@ class PokemonGame:
         if self.spawn_task is None or self.spawn_task.done():
             self.spawn_task = asyncio.create_task(self.spawn_loop())
 
-    async def catch_command(self, ctx: commands.Context, *, pokemon_name: str):
+    async def catch_command(self, ctx: commands.Context):
         if not ctx.guild:
             return await ctx.send("Pokémon catching works inside a server only. 🌿")
+        current = await get_wild(ctx.guild.id)
+        if not current or current["expires_at"] <= time.time():
+            return await ctx.send("No wild Pokémon is here right now. Wait for the next spawn in the spawn channel! 🌱")
         try:
-            wild = await catch_wild(ctx.guild.id, ctx.author.id, pokemon_name)
+            wild = await catch_wild(ctx.guild.id, ctx.author.id, current["pokemon_name"])
         except PermissionError as exc:
             return await ctx.send(str(exc))
         if not wild:
             current = await get_wild(ctx.guild.id)
             if current and current["expires_at"] > time.time():
-                return await ctx.send("That Pokémon name didn't match! Try again, Trainer. 🌱")
+                return await ctx.send("Someone already caught this Pokémon, or it escaped! 🌱")
             return await ctx.send("No wild Pokémon is here right now. Wait for the next spawn in the spawn channel! 🌱")
         embed = pokemon_embed(wild["pokemon_name"], wild["sprite_url"], f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}**!\n\n🎉 Added to your collection at Level 1.", f"🎉 {wild['pokemon_name']} caught!")
         await animate_prefix_success(ctx, "Pokémon Caught! 🎉", f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}** and added it to their collection! 💗", 0xA7D8F4, "🎉  ✧  🌿  ✧  🎒", final_embed=embed)
@@ -594,14 +597,14 @@ class PokemonGame:
                         log.warning("Pokémon spawn skipped for guild %s: configured channel is missing/not text", guild.id)
                         continue
                     message = (
-                        f"💞 **Catch:** `C.catch {pokemon['name']}`\n"
+                        f"💞 **Catch:** `C.catch`\n"
                         "*Quick, before it escapes! ⏳*"
                     )
                     embed = pokemon_embed(
                         pokemon["name"], pokemon["sprite"], message,
                         type_label=pokemon.get("type_label", "🔹 Unknown"),
                         stage=pokemon.get("stage", "Stage 1 • Basic"),
-                        title=f"୨୧ A wild {pokemon['name']} appeared! 🌿",
+                        title="୨୧ A wild Pokémon appeared! 🌿",
                     )
                     try:
                         await channel.send(embed=embed)

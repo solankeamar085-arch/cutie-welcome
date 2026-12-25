@@ -67,7 +67,7 @@ class ThreatQuestionsTests(unittest.TestCase):
         action_view = threat_questions.ActionView(555)
         self.assertEqual(len(config_view.children), 5)
         self.assertEqual(len(action_view.children), 3)
-        self.assertTrue(all(isinstance(item, discord.ui.Select) for item in config_view.children))
+        self.assertTrue(all(isinstance(item, (discord.ui.ChannelSelect, discord.ui.RoleSelect)) for item in config_view.children))
         self.assertTrue(all(isinstance(item, discord.ui.Button) for item in action_view.children))
 
     def test_setup_registers_threat_command_group(self):

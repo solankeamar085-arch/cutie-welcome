@@ -213,14 +213,14 @@ class YTChannelSelect(discord.ui.ChannelSelect):
 
 
 async def resolve_channel_id(session, source_url):
-    match = re.search(r"/channel/(UC[\\w-]+)", source_url)
+    match = re.search(r"/channel/(UC[\w-]+)", source_url)
     if match:
         return match.group(1)
     async with session.get(source_url, timeout=aiohttp.ClientTimeout(total=20), headers={"User-Agent": "Mozilla/5.0 CUTIE-YouTube-Alerts"}) as response:
         if response.status != 200:
             raise RuntimeError(f"Profile fetch HTTP {response.status}")
         html = await response.text()
-    match = re.search(r'"channelId"\\s*:\\s*"(UC[\\w-]+)"', html) or re.search(r'<meta itemprop="channelId" content="(UC[\\w-]+)"', html)
+    match = re.search(r'"channelId"\s*:\s*"(UC[\w-]+)"', html) or re.search(r'<meta itemprop="channelId" content="(UC[\w-]+)"', html)
     return match.group(1) if match else None
 
 

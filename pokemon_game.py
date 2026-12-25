@@ -594,8 +594,8 @@ class PokemonGame:
                         log.warning("Pokémon spawn skipped for guild %s: configured channel is missing/not text", guild.id)
                         continue
                     message = (
-                        f"୨୧ **A wild {discord.utils.escape_markdown(pokemon['name'])} appeared!** 🌿\\n\\n"
-                        f"💞 **Catch:** `C.catch {pokemon['name']}`\\n"
+                        f"୨୧ **A wild {discord.utils.escape_markdown(pokemon['name'])} appeared!** 🌿\n\n"
+                        f"💞 **Catch:** `C.catch {pokemon['name']}`\n"
                         "*Quick, before it escapes! ⏳*"
                     )
                     embed = pokemon_embed(

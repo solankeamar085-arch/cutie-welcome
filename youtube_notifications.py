@@ -248,7 +248,23 @@ class YTChannelSelect(discord.ui.ChannelSelect):
     async def callback(self, interaction):
         if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
             return await interaction.response.send_message("Manage Server permission is required.", ephemeral=True)
-        channel = self.values[0]
+        # ChannelSelect may return an AppCommandChannel, which exposes channel
+        # metadata but not permissions_for(). Resolve it to a guild TextChannel
+        # before checking permissions or saving the destination.
+        selected = self.values[0]
+        channel = interaction.guild.get_channel(selected.id)
+        if channel is None:
+            try:
+                channel = await interaction.guild.fetch_channel(selected.id)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                return await interaction.response.send_message(
+                    "I couldn't access that channel. Check CUTIE's channel permissions and try again.",
+                    ephemeral=True,
+                )
+        if not isinstance(channel, discord.TextChannel):
+            return await interaction.response.send_message(
+                "Please choose a server text or announcement channel.", ephemeral=True
+            )
         permissions = channel.permissions_for(interaction.guild.me)
         if not permissions.view_channel or not permissions.send_messages or not permissions.embed_links:
             return await interaction.response.send_message("Please choose a channel where CUTIE has View Channel, Send Messages and Embed Links permissions.", ephemeral=True)

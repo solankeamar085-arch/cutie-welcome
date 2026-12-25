@@ -140,6 +140,8 @@ class AddCreatorModal(discord.ui.Modal, title="📺 Add YouTube Creator"):
         super().__init__()
         self.guild_id = guild_id
     async def on_submit(self, interaction):
+        if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Manage Server permission is required in the server that opened this panel.", ephemeral=True)
         try:
             normalized, handle = normalize_creator_input(str(self.source.value))
         except ValueError as exc:
@@ -180,6 +182,8 @@ class RemoveCreatorModal(discord.ui.Modal, title="🧹 Remove YouTube Creator"):
         super().__init__()
         self.guild_id = guild_id
     async def on_submit(self, interaction):
+        if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Manage Server permission is required in the server that opened this panel.", ephemeral=True)
         value = str(self.handle.value).strip().lstrip("@")
         with connect() as con:
             matches = con.execute("SELECT creator_id FROM cutie_yt_creators WHERE guild_id=? AND handle IN (?,?)",
@@ -205,6 +209,8 @@ class TemplateModal(discord.ui.Modal, title="💌 Customize YouTube Alert"):
         self.guild_id = guild_id
         self.template.default = current
     async def on_submit(self, interaction):
+        if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
+            return await interaction.response.send_message("Manage Server permission is required in the server that opened this panel.", ephemeral=True)
         update_config(self.guild_id, template=str(self.template.value))
         await interaction.response.send_message("✨ YouTube alert template saved!", ephemeral=True)
 

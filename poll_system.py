@@ -15,7 +15,7 @@ from success_messages import animate_interaction_success
 
 log = logging.getLogger("cutie.poll")
 PINK = 0xF4B8D7
-CUSTOM_EMOJI_RE = re.compile(r"<a?:[A-Za-z0-9_]{2,32}:\\d{15,22}>")
+CUSTOM_EMOJI_RE = re.compile(r"<a?:[A-Za-z0-9_]{2,32}:\d{15,22}>")
 MAX_OPTIONS = 10
 
 

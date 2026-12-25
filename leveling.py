@@ -409,7 +409,7 @@ class LevelChannelPicker(discord.ui.View):
 
 class LevelChannelSelect(discord.ui.ChannelSelect):
     def __init__(self):
-        super().__init__(channel_types=[discord.ChannelType.text], placeholder="Select level-up channel", min_values=1, max_values=1)
+        super().__init__(channel_types=[discord.ChannelType.text], placeholder="🔎 Search level-up channel", min_values=1, max_values=1)
     async def callback(self, i):
         channel = i.guild.get_channel(self.values[0].id)
         await save_config(self.view.guild_id, level_channel_id=channel.id)
@@ -465,7 +465,7 @@ class RewardRolePicker(discord.ui.View):
 
 class RewardRoleSelect(discord.ui.RoleSelect):
     def __init__(self):
-        super().__init__(placeholder="Tap here and choose a server role", min_values=1, max_values=1)
+        super().__init__(placeholder="🔎 Search and choose a server role", min_values=1, max_values=1)
 
     async def callback(self, i):
         role = self.values[0]
@@ -547,7 +547,7 @@ class LeaderboardBannerUploadModal(discord.ui.Modal, title='🖼️ Upload Leade
 
 class LeaderboardChannelSelect(discord.ui.ChannelSelect):
     def __init__(self, guild_id):
-        super().__init__(placeholder='Choose weekly leaderboard channel…', channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=1)
+        super().__init__(placeholder='🔎 Search weekly leaderboard channel…', channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=1)
         self.guild_id = guild_id
     async def callback(self, i):
         channel = self.values[0]

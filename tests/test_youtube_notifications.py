@@ -1,6 +1,6 @@
 import unittest
 
-from youtube_notifications import entries_after_baseline, fetch_entries, fetch_latest
+from youtube_notifications import entries_after_baseline, fetch_entries, fetch_latest, normalize_creator_input
 
 
 ATOM = "http://www.w3.org/2005/Atom"
@@ -32,6 +32,35 @@ class FakeSession:
         self.url = url
         return FakeResponse(self.body)
 
+
+
+class CreatorInputTests(unittest.TestCase):
+    def test_handle_forms(self):
+        expected = ("https://www.youtube.com/@ffiesports", "@ffiesports")
+        for value in ("ffiesports", "@ffiesports"):
+            with self.subTest(value=value):
+                self.assertEqual(normalize_creator_input(value), expected)
+
+    def test_share_url_query_is_removed(self):
+        self.assertEqual(
+            normalize_creator_input("https://youtube.com/@ffiesports?si=shareToken"),
+            ("https://www.youtube.com/@ffiesports", "@ffiesports"),
+        )
+
+    def test_channel_id_url(self):
+        self.assertEqual(
+            normalize_creator_input("https://www.youtube.com/channel/UCabc_123?feature=shared"),
+            ("https://www.youtube.com/channel/UCabc_123", "UCabc_123"),
+        )
+
+    def test_rejects_video_playlist_and_wrong_host(self):
+        for value in (
+            "https://youtube.com/watch?v=abc",
+            "https://youtube.com/playlist?list=abc",
+            "https://example.com/@ffiesports",
+        ):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalize_creator_input(value)
 
 class YouTubeFeedTests(unittest.IsolatedAsyncioTestCase):
     async def test_category_playlist_ids(self):

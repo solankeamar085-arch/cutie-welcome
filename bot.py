@@ -26,6 +26,7 @@ import anime_cards
 import pokemon_game
 import trigger_system
 import threat_questions
+import music
 
 from welcome import build_welcome, format_message
 
@@ -47,6 +48,7 @@ class CutieBot(commands.Bot):
         await pokemon_game.setup(self)
         await trigger_system.setup(self)
         await threat_questions.setup(self)
+        await music.setup(self)
         await role_react.setup(self)
         imp_roles.register_command(self)
         await cutie_audit_logs.setup(self)
@@ -91,6 +93,10 @@ GUILD_COMMAND_CLEANUP_DONE = False
 @bot.event
 async def on_ready():
     log.info("CUTIE is online as %s (ID: %s)", bot.user, bot.user.id if bot.user else "?")
+    try:
+        await music.restore_247(bot)
+    except Exception:
+        log.exception("CUTIE Music 24/7 restore failed")
     global GUILD_COMMAND_CLEANUP_DONE
     if GUILD_COMMAND_CLEANUP_DONE:
         log.info("Skipping legacy guild-command cleanup on reconnect; preserving current guild overrides.")
@@ -111,6 +117,13 @@ async def on_ready():
 
 @bot.event
 async def on_message(message: discord.Message):
+    try:
+        if bot.user and bot.user in message.mentions:
+            handled = await music.handle_mention(message, bot)
+            if handled:
+                return
+    except Exception:
+        log.exception("CUTIE Music mention command failed")
     try:
         await threat_questions.handle_message(message)
     except Exception:

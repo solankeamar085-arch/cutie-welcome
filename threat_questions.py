@@ -86,14 +86,15 @@ def panel_embed(guild_id):
 
 
 class ConfigView(discord.ui.View):
+    """Five selector rows only. Discord forbids mixing selects and buttons in a row."""
     def __init__(self, guild_id):
         super().__init__(timeout=600)
         self.guild_id = guild_id
-        self.add_item(QuestionChannelSelect(guild_id))
-        self.add_item(QuestionPostChannelSelect(guild_id))
-        self.add_item(ThreadPostChannelSelect(guild_id))
-        self.add_item(SubmitRoleSelect(guild_id))
-        self.add_item(StaffRoleSelect(guild_id))
+        self.add_item(QuestionChannelSelect(guild_id, row=0))
+        self.add_item(QuestionPostChannelSelect(guild_id, row=1))
+        self.add_item(ThreadPostChannelSelect(guild_id, row=2))
+        self.add_item(SubmitRoleSelect(guild_id, row=3))
+        self.add_item(StaffRoleSelect(guild_id, row=4))
 
     async def interaction_check(self, i):
         if i.guild_id != self.guild_id or not i.user.guild_permissions.manage_guild:
@@ -101,29 +102,43 @@ class ConfigView(discord.ui.View):
             return False
         return True
 
-    @discord.ui.button(label="Add / Edit Reaction Emojis", emoji="🌸", style=discord.ButtonStyle.primary, row=4)
+
+class ActionView(discord.ui.View):
+    """Action buttons live in their own view/message, never alongside select menus."""
+    def __init__(self, guild_id):
+        super().__init__(timeout=600)
+        self.guild_id = guild_id
+
+    async def interaction_check(self, i):
+        if i.guild_id != self.guild_id or not i.user.guild_permissions.manage_guild:
+            await i.response.send_message("Manage Server permission is required for Threat setup. ♡", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="Add / Edit Reaction Emojis", emoji="🌸", style=discord.ButtonStyle.primary, row=0)
     async def emoji_settings(self, i, button):
         await i.response.send_modal(EmojiModal(self.guild_id))
 
-    @discord.ui.button(label="Enable / Disable", emoji="🔁", style=discord.ButtonStyle.secondary, row=4)
+    @discord.ui.button(label="Enable / Disable", emoji="🔁", style=discord.ButtonStyle.secondary, row=1)
     async def toggle(self, i, button):
         cfg = get_config(self.guild_id)
         state = 0 if cfg["enabled"] else 1
         update_config(self.guild_id, enabled=state)
-        await i.response.edit_message(embed=panel_embed(self.guild_id), view=self)
+        status = "Enabled" if state else "Disabled"
+        await i.response.send_message(f"Threat / Questions is now **{status}**. ♡\nOpen /threat setup again to see the refreshed settings panel.", ephemeral=True)
 
-    @discord.ui.button(label="Refresh", emoji="🔄", style=discord.ButtonStyle.secondary, row=4)
+    @discord.ui.button(label="Refresh Setup Panel", emoji="🔄", style=discord.ButtonStyle.secondary, row=2)
     async def refresh(self, i, button):
-        await i.response.edit_message(embed=panel_embed(self.guild_id), view=self)
+        await i.response.send_message(embed=panel_embed(self.guild_id), view=ConfigView(self.guild_id), ephemeral=True)
 
 
 class BaseChannelSelect(discord.ui.ChannelSelect):
     config_key = ""
     label = ""
-    def __init__(self, guild_id):
+    def __init__(self, guild_id, row):
         self.guild_id = guild_id
         super().__init__(channel_types=[discord.ChannelType.text], placeholder=f"Choose {self.label}…",
-                         min_values=1, max_values=1, row=0)
+                         min_values=1, max_values=1, row=row)
     async def callback(self, i):
         channel = self.values[0]
         update_config(self.guild_id, **{self.config_key: channel.id})
@@ -145,9 +160,9 @@ class ThreadPostChannelSelect(BaseChannelSelect):
 class BaseRoleSelect(discord.ui.RoleSelect):
     config_key = ""
     label = ""
-    def __init__(self, guild_id):
+    def __init__(self, guild_id, row):
         self.guild_id = guild_id
-        super().__init__(placeholder=f"Choose {self.label}…", min_values=0, max_values=1, row=1)
+        super().__init__(placeholder=f"Choose {self.label}…", min_values=0, max_values=1, row=row)
     async def callback(self, i):
         role = self.values[0] if self.values else None
         update_config(self.guild_id, **{self.config_key: role.id if role else None})
@@ -239,6 +254,7 @@ def register_commands(bot: commands.Bot):
     async def threat_setup(i: discord.Interaction):
         get_config(i.guild_id)
         await i.response.send_message(embed=panel_embed(i.guild_id), view=ConfigView(i.guild_id), ephemeral=True)
+        await i.followup.send("୨୧ **Threat Studio Actions** ♡\nEdit reaction emojis, enable/disable the feature, or refresh the configuration panel.", view=ActionView(i.guild_id), ephemeral=True)
 
     @group.command(name="ask", description="Submit a community question and create its discussion thread")
     @app_commands.guild_only()

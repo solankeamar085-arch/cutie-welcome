@@ -27,6 +27,7 @@ import pokemon_game
 import trigger_system
 import threat_questions
 import music
+import poll_system
 
 from welcome import build_welcome, format_message
 
@@ -49,6 +50,7 @@ class CutieBot(commands.Bot):
         await trigger_system.setup(self)
         await threat_questions.setup(self)
         await music.setup(self)
+        await poll_system.setup(self)
         await role_react.setup(self)
         imp_roles.register_command(self)
         await cutie_audit_logs.setup(self)

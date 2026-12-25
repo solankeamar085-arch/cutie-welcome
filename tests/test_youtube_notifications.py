@@ -82,6 +82,10 @@ class YouTubeFeedTests(unittest.IsolatedAsyncioTestCase):
         entries = [{"id": "newest"}, {"id": "older"}]
         self.assertIsNone(entries_after_baseline(entries, "expired"))
 
+    def test_baseline_missing_from_feed_does_not_replay_history(self):
+        entries = [{"id": "newest"}, {"id": "older"}]
+        self.assertIsNone(entries_after_baseline(entries, "expired"))
+
     def test_baseline_at_latest_returns_no_new_entries(self):
         entries = [{"id": "latest"}, {"id": "older"}]
         self.assertEqual(entries_after_baseline(entries, "latest"), [])

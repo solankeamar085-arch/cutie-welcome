@@ -307,3 +307,28 @@ async def handle_message(message: discord.Message):
     except (discord.Forbidden, discord.HTTPException):
         log.exception("Automatic Threat thread creation failed for message %s in channel %s (guild %s)", message.id, message.channel.id, message.guild.id)
 
+def register_commands(bot: commands.Bot):
+    group = app_commands.Group(name="threat", description="CUTIE question and discussion thread tools")
+
+    @group.command(name="setup", description="Open CUTIE Threat / Question configuration")
+    @app_commands.guild_only()
+    @app_commands.checks.has_permissions(manage_guild=True)
+    async def threat_setup(i: discord.Interaction):
+        get_config(i.guild_id)
+        await i.response.send_message(embed=panel_embed(i.guild_id), view=ConfigView(i.guild_id), ephemeral=True)
+        await i.followup.send("୨୧ **Threat Studio Actions** ♡\nEdit reaction emojis, enable/disable the feature, or refresh the configuration panel.", view=ActionView(i.guild_id), ephemeral=True)
+
+    @group.command(name="ask", description="Submit a community question and create its discussion thread")
+    @app_commands.guild_only()
+    async def threat_ask(i: discord.Interaction):
+        cfg = get_config(i.guild_id)
+        if not cfg["enabled"]:
+            return await i.response.send_message("Threat / Questions is disabled. ♡", ephemeral=True)
+        if cfg["question_channel_id"] and i.channel_id != cfg["question_channel_id"]:
+            return await i.response.send_message(f"Please use <#{cfg['question_channel_id']}> to submit questions. ♡", ephemeral=True)
+        if cfg["submit_role_id"] and isinstance(i.user, discord.Member):
+            if not any(role.id == cfg["submit_role_id"] for role in i.user.roles) and not i.user.guild_permissions.manage_guild:
+                return await i.response.send_message(f"You need <@&{cfg['submit_role_id']}> to submit questions. ♡", ephemeral=True)
+        await i.response.send_modal(QuestionModal(i.guild_id))
+
+    bot.tree.add_command(group)

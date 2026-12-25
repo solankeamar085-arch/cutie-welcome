@@ -127,19 +127,34 @@ class AddCreatorModal(discord.ui.Modal, title="📺 Add YouTube Creator"):
             return await interaction.response.send_message("Invalid YouTube handle format.", ephemeral=True)
         normalized = "https://www.youtube.com/" + path
         handle = path.split("/")[-1]
+        # Resolve to YouTube's canonical channel ID before saving, so @handles,
+        # legacy URLs and /channel/UC... links cannot create duplicate entries.
+        await interaction.response.defer(ephemeral=True)
+        try:
+            async with aiohttp.ClientSession() as session:
+                channel_id = await resolve_channel_id(session, normalized)
+        except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError) as exc:
+            log.warning("Could not resolve YouTube creator profile %s: %s", normalized, exc)
+            return await interaction.followup.send("Couldn't verify that YouTube channel right now. Check the URL and try again in a moment.", ephemeral=True)
+        if not channel_id:
+            return await interaction.followup.send("Couldn't find a valid YouTube channel ID for that profile. Please check the channel URL.", ephemeral=True)
         with connect() as con:
             con.execute("BEGIN IMMEDIATE")
-            existing = con.execute("SELECT 1 FROM cutie_yt_creators WHERE guild_id=? AND source_url=?", (self.guild_id, normalized)).fetchone()
+            existing = con.execute(
+                "SELECT 1 FROM cutie_yt_creators WHERE guild_id=? AND (source_url=? OR channel_id=?)",
+                (self.guild_id, normalized, channel_id),
+            ).fetchone()
             if existing:
                 con.rollback()
-                return await interaction.response.send_message("That YouTube creator is already added here.", ephemeral=True)
+                return await interaction.followup.send("That YouTube creator is already added to this server (same channel, even if the URL differs).", ephemeral=True)
             count = con.execute("SELECT COUNT(*) FROM cutie_yt_creators WHERE guild_id=?", (self.guild_id,)).fetchone()[0]
             if count >= MAX_CREATORS:
                 con.rollback()
-                return await interaction.response.send_message("This server reached the 50 creator limit. Remove one first.", ephemeral=True)
-            con.execute("INSERT INTO cutie_yt_creators(guild_id,source_url,handle) VALUES(?,?,?)", (self.guild_id, normalized, handle))
+                return await interaction.followup.send("This server reached the 50 creator limit. Remove one first.", ephemeral=True)
+            con.execute("INSERT INTO cutie_yt_creators(guild_id,source_url,handle,channel_id) VALUES(?,?,?,?)",
+                        (self.guild_id, normalized, handle, channel_id))
             con.commit()
-        await interaction.response.send_message(embed=await panel_embed(interaction.guild), view=YTPanel(self.guild_id), ephemeral=True)
+        await interaction.followup.send(embed=await panel_embed(interaction.guild), view=YTPanel(self.guild_id), ephemeral=True)
 
 
 class RemoveCreatorModal(discord.ui.Modal, title="🧹 Remove YouTube Creator"):

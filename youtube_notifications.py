@@ -182,10 +182,16 @@ class RemoveCreatorModal(discord.ui.Modal, title="🧹 Remove YouTube Creator"):
     async def on_submit(self, interaction):
         value = str(self.handle.value).strip().lstrip("@")
         with connect() as con:
-            cur = con.execute("DELETE FROM cutie_yt_creators WHERE guild_id=? AND handle IN (?,?)",
-                              (self.guild_id, value, "@" + value))
+            matches = con.execute("SELECT creator_id FROM cutie_yt_creators WHERE guild_id=? AND handle IN (?,?)",
+                                  (self.guild_id, value, "@" + value)).fetchall()
+            if matches:
+                ids = [row["creator_id"] for row in matches]
+                con.executemany("DELETE FROM cutie_yt_seen WHERE creator_id=?", ((creator_id,) for creator_id in ids))
+                cur = con.execute("DELETE FROM cutie_yt_creators WHERE creator_id IN (" + ",".join("?" for _ in ids) + ")", ids)
+                removed = cur.rowcount
+            else:
+                removed = 0
             con.commit()
-            removed = cur.rowcount
         if not removed:
             return await interaction.response.send_message("Creator not found. Use the exact handle shown in the panel.", ephemeral=True)
         await interaction.response.send_message(embed=await panel_embed(interaction.guild), view=YTPanel(self.guild_id), ephemeral=True)

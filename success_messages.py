@@ -14,7 +14,7 @@ DEFAULT_THEME = "🌸  ✧  💫  ✧  🎀"
 def success_embed(title, description, color=DEFAULT_COLOR, theme=DEFAULT_THEME):
     embed = discord.Embed(
         title=f"✨ {title}",
-        description=f"{theme}\\n\\n{description}\\n\\n╰┈➤ **Completed successfully • CUTIE** 💗",
+        description=f"{theme}\n\n{description}\n\n╰┈➤ **Completed successfully • CUTIE** 💗",
         color=discord.Color(color),
         timestamp=discord.utils.utcnow(),
     )
@@ -25,7 +25,7 @@ def success_embed(title, description, color=DEFAULT_COLOR, theme=DEFAULT_THEME):
 def loading_embed(title="CUTIE is working…", color=DEFAULT_COLOR, theme=DEFAULT_THEME):
     embed = discord.Embed(
         title=f"⏳ {title}",
-        description=f"{theme}\\n\\nA little moment… CUTIE is processing your request ♡",
+        description=f"{theme}\n\nA little moment… CUTIE is processing your request ♡",
         color=discord.Color(color),
         timestamp=discord.utils.utcnow(),
     )

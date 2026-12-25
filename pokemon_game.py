@@ -796,4 +796,7 @@ game = None
 async def setup(bot: commands.Bot):
     global game
     game = PokemonGame(bot)
+    # Register the persistent catch-button custom ID once at startup. Discord can
+    # then route clicks on already-posted wild Pokémon cards after a host restart.
+    bot.add_view(WildCatchView())
     await game.setup()

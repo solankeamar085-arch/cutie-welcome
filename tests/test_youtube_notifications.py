@@ -1,6 +1,6 @@
 import unittest
 
-from youtube_notifications import fetch_latest
+from youtube_notifications import entries_after_baseline, fetch_entries, fetch_latest
 
 
 ATOM = "http://www.w3.org/2005/Atom"
@@ -66,6 +66,25 @@ class YouTubeFeedTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             await fetch_latest(FakeSession(""), "UCabc", "music")
 
+
+
+    async def test_feed_returns_multiple_entries_newest_first(self):
+        xml = f"""<feed xmlns="{ATOM}" xmlns:yt="{YT}">
+          <entry><yt:videoId>new2</yt:videoId><title>Newest</title><link href="https://youtu.be/new2" /></entry>
+          <entry><yt:videoId>new1</yt:videoId><title>Newer</title><link href="https://youtu.be/new1" /></entry>
+          <entry><yt:videoId>old</yt:videoId><title>Baseline</title><link href="https://youtu.be/old" /></entry>
+        </feed>"""
+        entries = await fetch_entries(FakeSession(xml), "UCabc", "video")
+        self.assertEqual([item["id"] for item in entries], ["new2", "new1", "old"])
+        self.assertEqual([item["id"] for item in entries_after_baseline(entries, "old")], ["new1", "new2"])
+
+    def test_baseline_missing_from_feed_returns_entries_oldest_first(self):
+        entries = [{"id": "newest"}, {"id": "older"}]
+        self.assertEqual(entries_after_baseline(entries, "expired"), [{"id": "older"}, {"id": "newest"}])
+
+    def test_baseline_at_latest_returns_no_new_entries(self):
+        entries = [{"id": "latest"}, {"id": "older"}]
+        self.assertEqual(entries_after_baseline(entries, "latest"), [])
 
 if __name__ == "__main__":
     unittest.main()

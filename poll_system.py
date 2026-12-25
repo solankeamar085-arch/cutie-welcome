@@ -351,7 +351,7 @@ class NewPollModal(discord.ui.Modal, title="୨୧ CUTIE • Create a Poll"):
 class PollChannelSelect(discord.ui.ChannelSelect):
     def __init__(self, guild_id: int):
         self.guild_id = guild_id
-        super().__init__(channel_types=[discord.ChannelType.text], placeholder="Choose the poll posting channel…", min_values=1, max_values=1, row=0)
+        super().__init__(channel_types=[discord.ChannelType.text], placeholder="🔎 Search poll posting channel…", min_values=1, max_values=1, row=0)
 
     async def callback(self, interaction: discord.Interaction):
         channel = self.values[0]

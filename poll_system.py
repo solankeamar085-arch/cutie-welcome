@@ -354,7 +354,10 @@ class PollPanelView(discord.ui.View):
         for row in rows:
             status = "🔒 Closed" if row["closed"] or (row["closes_at"] and time.time() >= row["closes_at"]) else "🟢 Active"
             link = "https://discord.com/channels/" + str(self.guild_id) + "/" + str(row["channel_id"]) + "/" + str(row["message_id"])
-            lines.append(status + " • **" + discord.utils.escape_markdown(row["question"]) + "**\n<#"+str(row["channel_id"])+"> · [Open poll]("+link+")")
+            question = discord.utils.escape_markdown(row["question"][:160])
+            if len(row["question"]) > 160:
+                question += "…"
+            lines.append(status + " • **" + question + "**\\n<#"+str(row["channel_id"])+"> · [Open poll]("+link+")")
         embed = discord.Embed(title="୨୧ CUTIE • PUBLISHED POLLS 📬", description="\n\n".join(lines), color=discord.Color(PINK))
         embed.set_footer(text="Showing your 10 most recent polls • CUTIE ♡")
         await interaction.response.send_message(embed=embed, ephemeral=True)

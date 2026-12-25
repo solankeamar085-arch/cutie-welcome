@@ -432,7 +432,7 @@ class PokemonCatchModal(discord.ui.Modal, title="🎀 Catch Pokémon"):
 
         embed = pokemon_embed(
             wild["pokemon_name"], wild["sprite_url"],
-            f"🎉 **{discord.utils.escape_markdown(interaction.user.display_name)}** caught **{wild['pokemon_name']}**!\\n\\nAdded to your collection at Level 1. 💗",
+            f"🎉 **{discord.utils.escape_markdown(interaction.user.display_name)}** caught **{wild['pokemon_name']}**!\n\nAdded to your collection at Level 1. 💗",
             f"🎉 {wild['pokemon_name']} caught!",
         )
         await interaction.response.send_message(embed=embed, ephemeral=True)
@@ -461,9 +461,9 @@ class WildCatchView(discord.ui.View):
         posted_species_id = None
         if interaction.message.embeds:
             image_url = interaction.message.embeds[0].image.url or ""
-            match = re.search(r"/official-artwork/(\\d+)\\.png$", image_url)
+            match = re.search(r"/official-artwork/(\d+)\.png$, image_url)
             if not match:
-                match = re.search(r"/(\\d+)\\.(?:gif|png)$", image_url)
+                match = re.search(r"/(\d+)\.(?:gif|png)$", image_url)
             if match:
                 posted_species_id = int(match.group(1))
 

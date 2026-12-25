@@ -300,6 +300,43 @@ async def fetch_pokemon(pokemon_id: int) -> dict:
         return {"id": pokemon_id, "name": str(data.get("name", f"pokemon-{pokemon_id}")).title(), "sprite": sprite, "types": types, "type_label": type_label, "stage": stage}
 
 
+class WildCatchView(discord.ui.View):
+    """Catch button shown directly under each wild Pokémon spawn card."""
+
+    def __init__(self, guild_id: int, pokemon_name: str):
+        super().__init__(timeout=DEFAULT_DESPAWN_SECONDS)
+        self.guild_id = guild_id
+        self.pokemon_name = pokemon_name
+
+    @discord.ui.button(label="Catch Pokémon", emoji="🎀", style=discord.ButtonStyle.success)
+    async def catch_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not interaction.guild or interaction.guild.id != self.guild_id:
+            return await interaction.response.send_message("This wild Pokémon belongs to another server. 🌿", ephemeral=True)
+        try:
+            wild = await catch_wild(self.guild_id, interaction.user.id, self.pokemon_name)
+        except PermissionError as exc:
+            return await interaction.response.send_message(str(exc), ephemeral=True)
+        if not wild:
+            button.disabled = True
+            try:
+                await interaction.message.edit(view=self)
+            except discord.HTTPException:
+                pass
+            return await interaction.response.send_message("This wild Pokémon has already been caught or escaped! 🌱", ephemeral=True)
+
+        button.disabled = True
+        try:
+            await interaction.message.edit(view=self)
+        except discord.HTTPException:
+            pass
+        embed = pokemon_embed(
+            wild["pokemon_name"], wild["sprite_url"],
+            f"🎉 **{discord.utils.escape_markdown(interaction.user.display_name)}** caught **{discord.utils.escape_markdown(wild['pokemon_name'])}**!\n\nAdded to your collection at Level 1. 💗",
+            "🎉 Pokémon caught!",
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+
 def pokemon_embed(name: str, sprite: str, description: str, title: str = "🌿 A wild Pokémon appeared!", type_label: str = "🔹 Unknown", stage: str = "Stage 1 • Basic"):
     embed = discord.Embed(
         title=title,
@@ -595,7 +632,7 @@ class PokemonGame:
                         continue
                     message = (
                         f"୨୧ **A wild {discord.utils.escape_markdown(pokemon['name'])} appeared!** 🌿\n\n"
-                        f"💞 **Catch:** `C.catch {pokemon['name']}`\n"
+                        f"💞 **Catch:** **POKEMON**\n"
                         "*Quick, before it escapes! ⏳*"
                     )
                     embed = pokemon_embed(
@@ -604,7 +641,7 @@ class PokemonGame:
                         stage=pokemon.get("stage", "Stage 1 • Basic"),
                     )
                     try:
-                        await channel.send(embed=embed)
+                        await channel.send(embed=embed, view=WildCatchView(guild.id, pokemon["name"]))
                     except discord.HTTPException:
                         log.exception("Pokémon spawn message failed for guild %s; wild spawn not saved", guild.id)
                         continue

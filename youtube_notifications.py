@@ -30,7 +30,7 @@ async def setup(bot: commands.Bot):
     with connect() as con:
         con.execute("""CREATE TABLE IF NOT EXISTS cutie_yt_config (
             guild_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1,
-            channel_id INTEGER, template TEXT NOT NULL DEFAULT '🎬 **{creator} uploaded a new video!**\\n{title}\\n{url}'
+            channel_id INTEGER, template TEXT NOT NULL DEFAULT '🎬 **{creator} uploaded a new video!**\n{title}\n{url}'
         )""")
         con.execute("""CREATE TABLE IF NOT EXISTS cutie_yt_creators (
             creator_id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER NOT NULL,
@@ -90,7 +90,7 @@ async def panel_embed(guild):
         names = [f"{'🟢' if row['enabled'] else '⚪'} {discord.utils.escape_markdown(row['handle'])}" for row in rows[:15]]
         if len(rows) > 15:
             names.append(f"… and {len(rows)-15} more")
-        embed.add_field(name="Your channel list", value="\\n".join(names), inline=False)
+        embed.add_field(name="Your channel list", value="\n".join(names), inline=False)
     embed.add_field(name="✨ Alerts", value="New YouTube uploads via channel RSS feed • checks every 5 minutes • first scan saves a baseline without old alerts.", inline=False)
     embed.set_footer(text="Manage Server required • CUTIE ♡")
     return embed
@@ -150,7 +150,7 @@ class RemoveCreatorModal(discord.ui.Modal, title="🧹 Remove YouTube Creator"):
 
 class TemplateModal(discord.ui.Modal, title="💌 Customize YouTube Alert"):
     template = discord.ui.TextInput(label="Message template", style=discord.TextStyle.paragraph, max_length=1500,
-        default="🎬 **{creator} uploaded a new video!**\\n{title}\\n{url}")
+        default="🎬 **{creator} uploaded a new video!**\n{title}\n{url}")
     def __init__(self, guild_id, current):
         super().__init__()
         self.guild_id = guild_id

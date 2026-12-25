@@ -37,7 +37,7 @@ def normalize_creator_input(value):
     if not (path.startswith("@") or path.startswith("channel/UC") or path.startswith("user/") or path.startswith("c/")):
         raise ValueError("Use a channel profile URL (not a video, playlist or search link).")
     checks = (
-        ("channel/", r"channel/UC[\\w-]+", "Invalid YouTube channel ID format."),
+        ("channel/", r"channel/UC[\w-]+", "Invalid YouTube channel ID format."),
         ("user/", r"user/[A-Za-z0-9._-]+", "Invalid legacy YouTube username format."),
         ("c/", r"c/[A-Za-z0-9._-]+", "Invalid custom YouTube channel URL format."),
         ("@", r"@[A-Za-z0-9._-]+", "Invalid YouTube handle format."),

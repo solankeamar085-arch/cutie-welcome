@@ -11,11 +11,18 @@ DEFAULT_COLOR = 0xF4B8D7
 DEFAULT_THEME = "🌸  ✧  💫  ✧  🎀"
 
 
+def _discord_color(value):
+    """Accept a Discord Colour instance or an integer RGB value safely."""
+    if isinstance(value, discord.Colour):
+        return value
+    return discord.Color(value)
+
+
 def success_embed(title, description, color=DEFAULT_COLOR, theme=DEFAULT_THEME):
     embed = discord.Embed(
         title=f"✨ {title}",
         description=f"{theme}\n\n{description}\n\n╰┈➤ **Completed successfully • CUTIE** 💗",
-        color=discord.Color(color),
+        color=_discord_color(color),
         timestamp=discord.utils.utcnow(),
     )
     embed.set_footer(text="CUTIE • Sweet little success 🌷")

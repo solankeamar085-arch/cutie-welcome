@@ -53,6 +53,26 @@ class CreatorInputTests(unittest.TestCase):
             ("https://www.youtube.com/channel/UCabc_123", "UCabc_123"),
         )
 
+    def test_legacy_and_custom_channel_urls(self):
+        self.assertEqual(
+            normalize_creator_input("https://youtube.com/user/CreatorName"),
+            ("https://www.youtube.com/user/CreatorName", "CreatorName"),
+        )
+        self.assertEqual(
+            normalize_creator_input("https://youtube.com/c/CreatorName"),
+            ("https://www.youtube.com/c/CreatorName", "CreatorName"),
+        )
+
+    def test_rejects_malformed_profile_paths(self):
+        for value in (
+            "https://youtube.com/@",
+            "https://youtube.com/channel/UCabc/extra",
+            "https://youtube.com/@creator/video",
+            "https://youtube.com/@bad handle",
+        ):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                normalize_creator_input(value)
+
     def test_rejects_video_playlist_and_wrong_host(self):
         for value in (
             "https://youtube.com/watch?v=abc",

@@ -392,8 +392,8 @@ class WildCatchView(discord.ui.View):
         self.pokemon_name = pokemon_name
 
         button = discord.ui.Button(
-            label=f"Catch {pokemon_name}" if pokemon_name else "Catch Pokémon",
-            emoji="🎯",
+            label="Catch",
+            emoji="🎀",
             style=discord.ButtonStyle.success,
             custom_id="pokemon_catch_active_spawn",
         )

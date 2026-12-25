@@ -61,6 +61,15 @@ class ThreatQuestionsTests(unittest.TestCase):
         self.assertIn("Not set", embed.description)
         self.assertIn("💗, 🌸, ✨", embed.description)
 
+    def test_setup_views_keep_selects_and_buttons_separate(self):
+        # Constructing each View makes discord.py validate its 5-row layout.
+        config_view = threat_questions.ConfigView(555)
+        action_view = threat_questions.ActionView(555)
+        self.assertEqual(len(config_view.children), 5)
+        self.assertEqual(len(action_view.children), 3)
+        self.assertTrue(all(isinstance(item, discord.ui.Select) for item in config_view.children))
+        self.assertTrue(all(isinstance(item, discord.ui.Button) for item in action_view.children))
+
     def test_setup_registers_threat_command_group(self):
         bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
         asyncio.run(threat_questions.setup(bot))

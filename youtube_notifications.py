@@ -302,8 +302,22 @@ async def resolve_channel_id(session, source_url):
         if response.status != 200:
             raise RuntimeError(f"Profile fetch HTTP {response.status}")
         html = await response.text()
-    match = re.search(r'"channelId"\s*:\s*"(UC[\w-]+)"', html) or re.search(r'<meta itemprop="channelId" content="(UC[\w-]+)"', html)
-    return match.group(1) if match else None
+    # YouTube changes its profile-page markup frequently. Check several
+    # stable channel-ID markers instead of relying on only one JSON field.
+    patterns = (
+        r'"channelId"\s*:\s*"(UC[\w-]+)"',
+        r'"browseId"\s*:\s*"(UC[\w-]+)"',
+        r'"externalId"\s*:\s*"(UC[\w-]+)"',
+        r'<meta[^>]+itemprop=["\\']channelId["\\'][^>]+content=["\\'](UC[\w-]+)',
+        r'<meta[^>]+content=["\\'](UC[\w-]+)["\\'][^>]+itemprop=["\\']channelId["\\']',
+        r'<link[^>]+rel=["\\']canonical["\\'][^>]+href=["\\']https?://(?:www\\.)?youtube\\.com/channel/(UC[\w-]+)',
+        r'https?://(?:www\\.)?youtube\\.com/channel/(UC[\w-]+)',
+    )
+    for pattern in patterns:
+        match = re.search(pattern, html, re.IGNORECASE)
+        if match:
+            return match.group(1)
+    return None
 
 
 async def fetch_entries(session, channel_id, feed_type="video"):

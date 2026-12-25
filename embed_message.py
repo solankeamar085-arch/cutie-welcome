@@ -294,7 +294,7 @@ class EmbedResponseView(discord.ui.View):
 
 class EmbedPublishChannelSelect(discord.ui.ChannelSelect):
     def __init__(self, guild_id):
-        super().__init__(placeholder="📣 Select channel to publish", channel_types=[discord.ChannelType.text], min_values=1, max_values=1)
+        super().__init__(placeholder="🔎 Search publish channel", channel_types=[discord.ChannelType.text], min_values=1, max_values=1)
         self.guild_id = guild_id
 
     async def callback(self, i):
@@ -321,7 +321,7 @@ class EmbedRoleSelectView(discord.ui.View):
 
 class EmbedRoleSelect(discord.ui.RoleSelect):
     def __init__(self, guild_id, choice):
-        super().__init__(placeholder=f"🎭 Select the role for {choice.upper()} response", min_values=0, max_values=1)
+        super().__init__(placeholder=f"🔎 Search role for {choice.upper()} response", min_values=0, max_values=1)
         self.guild_id = guild_id
         self.choice = choice
 

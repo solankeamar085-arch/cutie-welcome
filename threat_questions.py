@@ -1,4 +1,5 @@
 """CUTIE Threat/Question system: per-guild channel, role and reaction setup."""
+import asyncio
 import logging
 import re
 import sqlite3
@@ -261,6 +262,20 @@ async def handle_message(message: discord.Message):
         return
 
     # Question intake is intentionally plain-text/no-thread: only explicit '?' questions qualify.
+    if message.channel.id == cfg.get("question_channel_id") and "?" not in content:
+        try:
+            await message.delete()
+            reminder = await message.channel.send(
+                f"୨୧ **CUTIE • Question Reminder** ♡\n{message.author.mention} Please add a question mark **(?)** at the end of your question so it can be accepted. 💗",
+                allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False),
+            )
+            await asyncio.sleep(5)
+            await reminder.delete()
+            log.info("Removed non-question message %s and sent 5-second reminder (guild %s)", message.id, message.guild.id)
+        except (discord.Forbidden, discord.HTTPException):
+            log.exception("Question Channel validation/reminder failed for message %s in guild %s", message.id, message.guild.id)
+        return
+
     if message.channel.id == cfg.get("question_channel_id") and "?" in content:
         post_channel = message.guild.get_channel(cfg.get("question_post_channel_id")) if cfg.get("question_post_channel_id") else None
         if not isinstance(post_channel, discord.TextChannel):

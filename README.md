@@ -12,7 +12,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 - `C.clear` — confirmation-protected cleanup of the current channel's messages; `C.clear @member` removes only messages from the selected member in the current channel. Requires Manage Messages for the moderator and CUTIE. Newer messages are bulk-deleted in batches of up to 100; messages 14 days old or older are deleted individually because Discord disallows bulk deletion for them. Reports deleted/failed counts privately after confirmation.
 
 - `/setup` — private main panel for Welcome, Goodbye, Banner and Refresh
-- `/yt setup` — private YouTube notification studio; add up to 50 channel URLs or `@handles` per server, select a destination channel, toggle alerts, customize the message and send a test preview
+- `/yt setup` — private YouTube notification studio; add up to 50 channel URLs or `@handles` per server, select a destination channel, choose regular video / Shorts / Live upload feed types, toggle alerts, customize the message and send a test preview
 - `/hex set` — private Welcome/Goodbye Color Studio with pastel presets and custom HEX
 - `/channelguard setup` — private three-channel purpose-only control panel: Discord invite links, image/video attachments, and sequential counting; per-server settings and automatic deletion of off-purpose messages
 - Welcome ON/OFF, channel selection, editable title/message/footer, preview and banner upload/remove
@@ -44,7 +44,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 | Command | Purpose | Permission |
 |---|---|---|
 | `/setup` | Welcome/Goodbye/Banner control panel | Manage Server |
-| `/yt setup` | YouTube creator notifications control panel (50 channels/server, RSS uploads, destination, template, toggle and test) | Manage Server |
+| `/yt setup` | YouTube creator notifications control panel (50 channels/server, RSS category feeds for videos / Shorts / Live uploads, destination, template, toggle and test) | Manage Server |
 | `/hex set` | Welcome/Goodbye Color Studio | Manage Server |
 | `/role-setup` | Button/Reaction Role studios | Role React Manager or Manage Server |
 | `/ticket setup` | Ticket & Apply Control Center | Manage Server |
@@ -66,7 +66,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 
 - `bot.py` — startup, slash commands, member join/leave events, logging and module registration
 - `music.py` — mention-driven music queue, strict title matching, voice playback, controls and saved 24/7 connection setting
-- `youtube_notifications.py` — `/yt setup` studio, per-server YouTube creator list, channel destination, custom alert template and 5-minute RSS upload monitor
+- `youtube_notifications.py` — `/yt setup` studio, per-server YouTube creator list, channel destination, selectable regular-video / Shorts / Live-upload feeds, custom alert template and 5-minute RSS monitor
 - `cutie_audit_logs.py` — private six-channel security log setup, SQLite config and event listeners
 - `panel.py` — existing Welcome/Goodbye/Banner and color studios
 - `role_react.py` — existing button/reaction role panels, persistent role views and role permissions

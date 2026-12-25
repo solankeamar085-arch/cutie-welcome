@@ -1,4 +1,5 @@
 """CUTIE customizable server poll system with persistent voting controls."""
+import asyncio
 import json
 import logging
 import re
@@ -48,8 +49,14 @@ async def setup(bot: commands.Bot):
         )""")
         con.commit()
     register_command(bot)
+    # Close timed polls automatically even when nobody clicks their controls.
+    expiry_task = getattr(bot, "_cutie_poll_expiry_task", None)
+    if expiry_task is None or expiry_task.done():
+        bot._cutie_poll_expiry_task = asyncio.create_task(poll_expiry_loop(bot))
     # Restore select/button callbacks for active polls after a process restart.
     with connect() as con:
+        con.execute("UPDATE cutie_polls SET closed=1 WHERE closed=0 AND closes_at IS NOT NULL AND closes_at<=?", (time.time(),))
+        con.commit()
         rows = con.execute("SELECT poll_id, options FROM cutie_polls WHERE closed=0").fetchall()
     for row in rows:
         try:
@@ -131,6 +138,27 @@ def close_poll(poll_id: int):
     with connect() as con:
         con.execute("UPDATE cutie_polls SET closed=1 WHERE poll_id=?", (poll_id,))
         con.commit()
+
+
+async def poll_expiry_loop(bot: commands.Bot):
+    """Persistently close timed polls and refresh their messages every 30 seconds."""
+    await bot.wait_until_ready()
+    while not bot.is_closed():
+        now = time.time()
+        with connect() as con:
+            rows = con.execute(
+                "SELECT poll_id,channel_id,message_id FROM cutie_polls "
+                "WHERE closed=0 AND closes_at IS NOT NULL AND closes_at<=?",
+                (now,),
+            ).fetchall()
+            if rows:
+                con.executemany("UPDATE cutie_polls SET closed=1 WHERE poll_id=?", ((row["poll_id"],) for row in rows))
+                con.commit()
+        for row in rows:
+            poll = get_poll(row["poll_id"])
+            if poll and poll.get("message_id"):
+                await refresh_poll_message(bot, poll)
+        await asyncio.sleep(30)
 
 
 class PollOptionSelect(discord.ui.Select):
@@ -319,7 +347,7 @@ class PollPanelView(discord.ui.View):
     @discord.ui.button(label="Published Polls", emoji="📬", style=discord.ButtonStyle.secondary, row=2)
     async def published(self, interaction: discord.Interaction, button: discord.ui.Button):
         with connect() as con:
-            rows = con.execute("SELECT poll_id,channel_id,message_id,question,closed,closes_at FROM cutie_polls WHERE guild_id=? ORDER BY created_at DESC LIMIT 10", (self.guild_id,)).fetchall()
+            rows = con.execute("SELECT poll_id,channel_id,message_id,question,closed,closes_at FROM cutie_polls WHERE guild_id=? AND message_id IS NOT NULL ORDER BY created_at DESC LIMIT 10", (self.guild_id,)).fetchall()
         if not rows:
             return await interaction.response.send_message("No polls have been published yet. Create your first one with **New Poll**. 🌸", ephemeral=True)
         lines = []

@@ -89,11 +89,11 @@ class ConfigView(discord.ui.View):
     def __init__(self, guild_id):
         super().__init__(timeout=600)
         self.guild_id = guild_id
-        self.add_item(QuestionChannelSelect(guild_id))
-        self.add_item(QuestionPostChannelSelect(guild_id))
-        self.add_item(ThreadPostChannelSelect(guild_id))
-        self.add_item(SubmitRoleSelect(guild_id))
-        self.add_item(StaffRoleSelect(guild_id))
+        self.add_item(QuestionChannelSelect(guild_id, row=0))
+        self.add_item(QuestionPostChannelSelect(guild_id, row=1))
+        self.add_item(ThreadPostChannelSelect(guild_id, row=2))
+        self.add_item(SubmitRoleSelect(guild_id, row=3))
+        self.add_item(StaffRoleSelect(guild_id, row=4))
 
     async def interaction_check(self, i):
         if i.guild_id != self.guild_id or not i.user.guild_permissions.manage_guild:
@@ -120,10 +120,10 @@ class ConfigView(discord.ui.View):
 class BaseChannelSelect(discord.ui.ChannelSelect):
     config_key = ""
     label = ""
-    def __init__(self, guild_id):
+    def __init__(self, guild_id, row):
         self.guild_id = guild_id
         super().__init__(channel_types=[discord.ChannelType.text], placeholder=f"Choose {self.label}…",
-                         min_values=1, max_values=1, row=0)
+                         min_values=1, max_values=1, row=row)
     async def callback(self, i):
         channel = self.values[0]
         update_config(self.guild_id, **{self.config_key: channel.id})
@@ -145,9 +145,9 @@ class ThreadPostChannelSelect(BaseChannelSelect):
 class BaseRoleSelect(discord.ui.RoleSelect):
     config_key = ""
     label = ""
-    def __init__(self, guild_id):
+    def __init__(self, guild_id, row):
         self.guild_id = guild_id
-        super().__init__(placeholder=f"Choose {self.label}…", min_values=0, max_values=1, row=1)
+        super().__init__(placeholder=f"Choose {self.label}…", min_values=0, max_values=1, row=row)
     async def callback(self, i):
         role = self.values[0] if self.values else None
         update_config(self.guild_id, **{self.config_key: role.id if role else None})

@@ -33,7 +33,7 @@ def loading_embed(title="CUTIE is working…", color=DEFAULT_COLOR, theme=DEFAUL
     embed = discord.Embed(
         title=f"⏳ {title}",
         description=f"{theme}\n\nA little moment… CUTIE is processing your request ♡",
-        color=discord.Color(color),
+        color=_discord_color(color),
         timestamp=discord.utils.utcnow(),
     )
     embed.set_footer(text="CUTIE • Please wait a little 🌷")

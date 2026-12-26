@@ -21,6 +21,7 @@ import security_protection
 import channel_guard
 import embed_message
 import security_scan
+import security_scheduler
 import cute_interactions
 import anime_cards
 import pokemon_game
@@ -64,6 +65,7 @@ class CutieBot(commands.Bot):
         await embed_message.setup(self)
         cute_interactions.register_commands(self)
         self.weekly_leaderboard_task = asyncio.create_task(leveling.weekly_leaderboard_scheduler(self))
+        self.security_scan_task = asyncio.create_task(security_scheduler.scheduled_security_scan(self))
         self.add_view(overview.OverviewView())
         embed_message.register_command(self)
         # discord.py sync() bulk-overwrites the registered global command set

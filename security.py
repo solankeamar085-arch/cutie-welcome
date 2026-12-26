@@ -927,8 +927,9 @@ async def moderate_member(interaction: discord.Interaction, target: discord.Memb
         if not isinstance(channel, discord.TextChannel):
             return await interaction.response.send_message("CUTIE Security approval log isn't configured. Use Security Auto Setup first; no request was created. 💗", ephemeral=True)
         await interaction.response.defer(ephemeral=True, thinking=True)
+        approval_id = None
         try:
-            from security_moderation_approvals import create_approval, ModerationApprovalView
+            from security_moderation_approvals import create_approval, ModerationApprovalView, mark_failed_to_publish
             approval_id = await create_approval(interaction.guild.id,target.id,interaction.user.id,action,clean_reason)
             embed = discord.Embed(title=f"୨୧ CUTIE • {action.title()} Approval Request",
                 description=("**No punishment has been applied yet.**\n\n"
@@ -942,6 +943,11 @@ async def moderate_member(interaction: discord.Interaction, target: discord.Memb
             await channel.send(embed=embed,view=approval_view,allowed_mentions=discord.AllowedMentions.none())
         except Exception:
             log.exception("Failed to publish approval request in guild %s",interaction.guild.id)
+            if approval_id is not None:
+                try:
+                    await mark_failed_to_publish(interaction.guild.id, approval_id)
+                except Exception:
+                    log.exception("Could not close unpublished approval record (guild=%s request=%s)",interaction.guild.id,approval_id)
             return await interaction.followup.send("Couldn't publish the approval request. No Kick/Ban was executed; check host logs. 💗",ephemeral=True)
         return await interaction.followup.send(f"Approval request #{approval_id} sent to Security logs. No action has been applied yet. 💗",ephemeral=True)
     await interaction.response.defer(ephemeral=True,thinking=True)

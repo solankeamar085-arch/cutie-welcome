@@ -648,7 +648,9 @@ async def setup(bot: commands.Bot):
     from security_antinuke_events import register_antinuke_listeners
     register_antinuke_listeners(bot)
     from security_moderation_approvals import register_pending_views
-    await register_pending_views(bot)
+    async def restore_moderation_approval_views():
+        await register_pending_views(bot)
+    bot.add_listener(restore_moderation_approval_views, "on_ready")
 
 
 @commands.guild_only()
@@ -914,7 +916,9 @@ async def moderate_member(interaction: discord.Interaction, target: discord.Memb
                     "Only staff with matching CUTIE moderation permission can approve or deny."),
                 color=discord.Color(0xECA9D2))
             embed.set_footer(text="CUTIE Security • Approval required • Server-scoped request")
-            await channel.send(embed=embed,view=ModerationApprovalView(approval_id),allowed_mentions=discord.AllowedMentions.none())
+            approval_view = ModerationApprovalView(approval_id)
+            interaction.client.add_view(approval_view)
+            await channel.send(embed=embed,view=approval_view,allowed_mentions=discord.AllowedMentions.none())
         except Exception:
             log.exception("Failed to publish approval request in guild %s",interaction.guild.id)
             return await interaction.followup.send("Couldn't publish the approval request. No Kick/Ban was executed; check host logs. 💗",ephemeral=True)

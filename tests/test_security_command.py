@@ -448,7 +448,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
                 await security.moderate_member.callback(interaction, target, "timeout", "Test reason")
 
             action_permission.assert_awaited_once_with(
-                123, 55, 1, set(), "moderation.ban"
+                123, 55, 1, set(), "moderation.timeout"
             )
             execute.assert_not_awaited()
             interaction.response.send_message.assert_awaited_once()

@@ -665,6 +665,62 @@ async def security_command(interaction: discord.Interaction):
 
 
 
+@app_commands.guild_only()
+@app_commands.command(name="security-audit", description="View recent CUTIE staff security permission changes")
+@app_commands.describe(limit="Number of recent audit entries to show (1–25)")
+async def security_audit(interaction: discord.Interaction, limit: int = 15):
+    guild = interaction.guild
+    if guild is None:
+        return await interaction.response.send_message("Use this command inside a server 💗", ephemeral=True)
+    from security_staff import staff_permission_allowed, list_security_audit
+    allowed = await staff_permission_allowed(
+        guild.id, interaction.user.id, guild.owner_id,
+        {role.id for role in getattr(interaction.user, "roles", [])},
+        "security.monitor",
+    )
+    if not allowed:
+        return await interaction.response.send_message(
+            "Your CUTIE staff profile doesn't allow viewing the Security Audit History 💗",
+            ephemeral=True,
+        )
+    if type(limit) is not int or not 1 <= limit <= 25:
+        return await interaction.response.send_message("Choose a limit between 1 and 25.", ephemeral=True)
+    try:
+        rows = await list_security_audit(guild.id, limit)
+    except Exception:
+        log.exception("Unable to load security audit history for guild %s", guild.id)
+        return await interaction.response.send_message(
+            "CUTIE couldn't load the audit history. Check host/database logs; no records were changed. 💗",
+            ephemeral=True,
+        )
+    embed = discord.Embed(
+        title="୨୧ CUTIE • Security Audit History",
+        description="Recent changes to CUTIE staff permission profiles. This is not a full Discord server audit-log mirror.",
+        color=discord.Color(0xECA9D2),
+    )
+    if not rows:
+        embed.add_field(name="No entries yet", value="Staff profile changes will appear here after the owner saves or removes an assignment.", inline=False)
+    for row in rows:
+        action = discord.utils.escape_markdown(str(row["action"])[:80])
+        target_type = discord.utils.escape_markdown(str(row.get("target_type") or "—"))
+        target_id = row.get("target_id")
+        details = row.get("details") or {}
+        profile = discord.utils.escape_markdown(str(details.get("profile", "—"))[:30])
+        changes = []
+        if details.get("allow"):
+            changes.append("Allow: " + ", ".join(discord.utils.escape_markdown(str(v)[:40]) for v in details["allow"][:8]))
+        if details.get("deny"):
+            changes.append("Deny: " + ", ".join(discord.utils.escape_markdown(str(v)[:40]) for v in details["deny"][:8]))
+        detail_text = " • ".join(changes) or "Profile: " + profile
+        embed.add_field(
+            name=f"#{row['id']} · {action}"[:256],
+            value=f"Actor: <@{row['actor_id']}> · Target: {target_type} {target_id or '—'}\n{detail_text[:700]}\nTime: {discord.utils.escape_markdown(str(row['created_at'])[:40])}",
+            inline=False,
+        )
+    embed.set_footer(text=f"CUTIE • Showing {len(rows)} security audit entries")
+    await interaction.response.send_message(embed=embed, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
+
 async def _case_permission(interaction: discord.Interaction) -> bool:
     guild = interaction.guild
     if guild is None:
@@ -886,4 +942,5 @@ def register_command(bot: commands.Bot):
     bot.tree.add_command(case_list)
     bot.tree.add_command(case_resolve)
     bot.tree.add_command(case_view)
+    bot.tree.add_command(security_audit)
     bot.tree.add_command(moderate_member)

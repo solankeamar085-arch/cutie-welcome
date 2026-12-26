@@ -901,6 +901,18 @@ async def moderate_member(interaction: discord.Interaction, target: discord.Memb
     except ValueError as exc:
         return await interaction.response.send_message(str(exc), ephemeral=True)
     if action in {"kick","ban"}:
+        guild = interaction.guild
+        me = guild.me
+        if target.id in {interaction.user.id, guild.owner_id} or (me and target.id == me.id):
+            return await interaction.response.send_message("CUTIE won't create an approval request against yourself, the server owner, or the bot. 💗", ephemeral=True)
+        if target.top_role >= interaction.user.top_role and interaction.user.id != guild.owner_id:
+            return await interaction.response.send_message("Your highest role must be above the target before requesting Kick/Ban. 💗", ephemeral=True)
+        if me is None or target.top_role >= me.top_role:
+            return await interaction.response.send_message("CUTIE's highest role must be above the target before an approval request can be created. 💗", ephemeral=True)
+        if action == "kick" and not me.guild_permissions.kick_members:
+            return await interaction.response.send_message("CUTIE needs Kick Members permission before creating this request. 💗", ephemeral=True)
+        if action == "ban" and not me.guild_permissions.ban_members:
+            return await interaction.response.send_message("CUTIE needs Ban Members permission before creating this request. 💗", ephemeral=True)
         settings = await get_security_settings(interaction.guild.id)
         channel = interaction.guild.get_channel(int(settings.get("log_channel_id") or 0))
         if not isinstance(channel, discord.TextChannel):

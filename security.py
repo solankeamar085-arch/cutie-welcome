@@ -59,6 +59,8 @@ async def init_db():
     await init_whitelist_db()
     from security_moderation import init_moderation_db
     await init_moderation_db()
+    from security_moderation_approvals import init_approval_db
+    await init_approval_db()
     from security_automod import init_automod_db
     await init_automod_db()
 
@@ -645,6 +647,8 @@ async def setup(bot: commands.Bot):
     await init_db()
     from security_antinuke_events import register_antinuke_listeners
     register_antinuke_listeners(bot)
+    from security_moderation_approvals import register_pending_views
+    await register_pending_views(bot)
 
 
 @commands.guild_only()

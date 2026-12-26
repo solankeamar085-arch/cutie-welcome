@@ -648,7 +648,12 @@ async def setup(bot: commands.Bot):
     from security_antinuke_events import register_antinuke_listeners
     register_antinuke_listeners(bot)
     from security_moderation_approvals import register_pending_views
+    approval_views_restored = False
     async def restore_moderation_approval_views():
+        nonlocal approval_views_restored
+        if approval_views_restored:
+            return
+        approval_views_restored = True
         await register_pending_views(bot)
     bot.add_listener(restore_moderation_approval_views, "on_ready")
 

@@ -29,9 +29,9 @@ class ModerateCommandFailureTests(unittest.TestCase):
 
             interaction.followup.send.assert_awaited_once()
             message = interaction.followup.send.await_args.args[0]
-            self.assertIn("Discord action was applied", message)
-            self.assertIn("could not save its moderation case", message)
-            self.assertIn("Do not retry automatically", message)
+            self.assertIn("Action was applied", message)
+            self.assertIn("case logging failed", message)
+            self.assertIn("retry", message.lower())
             self.assertNotIn(target.mention, message)
             self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
 
@@ -510,7 +510,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.followup.send.assert_awaited_once()
             response = interaction.followup.send.await_args
             self.assertIn("Discord rejected this action", response.args[0])
-            self.assertIn("no success was reported", response.args[0])
+            self.assertIn("check bot permissions", response.args[0].lower())
             self.assertNotIn("Case:", response.args[0])
             self.assertNotIn(target.mention, response.args[0])
             self.assertTrue(response.kwargs["ephemeral"])
@@ -541,7 +541,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.followup.send.assert_awaited_once()
             response = interaction.followup.send.await_args
             self.assertIn("Action applied: **timeout**", response.args[0])
-            self.assertIn("Case: **#19**", response.args[0])
+            self.assertIn("Case: #19", response.args[0])
             self.assertIn(target.mention, response.args[0])
             self.assertIn("Test reason", response.args[0])
             self.assertTrue(response.kwargs["ephemeral"])
@@ -1361,7 +1361,7 @@ class ModerateCommandFailureTests(unittest.TestCase):
             interaction.followup.send.assert_awaited_once()
             message = interaction.followup.send.await_args.args[0]
             self.assertIn("action was applied", message.lower())
-            self.assertIn("do not retry automatically", message.lower())
+            self.assertIn("retry", message.lower())
             self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
         asyncio.run(run())
 

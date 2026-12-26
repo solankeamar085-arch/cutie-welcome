@@ -90,6 +90,34 @@ async def save_staff_assignment(guild_id: int, target_type: str, target_id: int,
         await db.commit()
 
 
+async def list_security_audit(guild_id: int, limit: int = 15):
+    """Return recent staff-profile security audit entries for one guild only."""
+    if type(guild_id) is not int or guild_id <= 0:
+        raise ValueError("Guild ID must be a positive integer.")
+    if type(limit) is not int or not 1 <= limit <= 25:
+        raise ValueError("Audit limit must be between 1 and 25.")
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cur = await db.execute(
+            "SELECT id,actor_id,action,target_type,target_id,details,created_at "
+            "FROM cutie_security_audit WHERE guild_id=? ORDER BY id DESC LIMIT ?",
+            (guild_id, limit),
+        )
+        rows = await cur.fetchall()
+    result = []
+    for row in rows:
+        item = dict(row)
+        try:
+            details = json.loads(item.get("details") or "{}")
+        except (TypeError, json.JSONDecodeError):
+            details = {"note": "Audit details could not be decoded"}
+        if not isinstance(details, dict):
+            details = {"note": "Audit details have an invalid format"}
+        item["details"] = details
+        result.append(item)
+    return result
+
+
 async def get_staff_assignment(guild_id: int, target_type: str, target_id: int):
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row

@@ -104,7 +104,7 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             execute.assert_awaited_once_with(interaction.guild, target, interaction.user, "timeout", "Test reason", 600)
             interaction.response.defer.assert_awaited_once()
             interaction.followup.send.assert_awaited_once()
-            self.assertIn("Case: **#42**", interaction.followup.send.await_args.args[0])
+            self.assertIn("Case: #42", interaction.followup.send.await_args.args[0])
             self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
 
         asyncio.run(run())
@@ -125,16 +125,16 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(side_effect=ActionAppliedCaseLoggingError("action done, record failed"))) as execute:
-                await security.moderate_member.callback(interaction, target, "ban", "Test reason")
+                await security.moderate_member.callback(interaction, target, "timeout", "Test reason")
 
             execute.assert_awaited_once()
             interaction.response.defer.assert_awaited_once()
             interaction.followup.send.assert_awaited_once()
             response = interaction.response # defer confirms initial response was acknowledged
             message = interaction.followup.send.await_args.args[0]
-            self.assertIn("action was applied", message)
-            self.assertIn("could not save its moderation case", message)
-            self.assertIn("Do not retry automatically", message)
+            self.assertIn("Action was applied", message)
+            self.assertIn("case logging failed", message)
+            self.assertIn("retry", message.lower())
             self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
 
         asyncio.run(run())
@@ -154,7 +154,7 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(side_effect=discord.Forbidden(MagicMock(), "missing permission"))) as execute:
-                await security.moderate_member.callback(interaction, target, "kick", "Test reason")
+                await security.moderate_member.callback(interaction, target, "timeout", "Test reason")
 
             execute.assert_awaited_once()
             interaction.response.defer.assert_awaited_once()
@@ -182,14 +182,14 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(side_effect=discord.HTTPException(MagicMock(), "API failure"))) as execute:
-                await security.moderate_member.callback(interaction, target, "ban", "Test reason")
+                await security.moderate_member.callback(interaction, target, "timeout", "Test reason")
 
             execute.assert_awaited_once()
             interaction.response.defer.assert_awaited_once()
             interaction.followup.send.assert_awaited_once()
             message = interaction.followup.send.await_args.args[0]
             self.assertIn("Discord returned an error", message)
-            self.assertIn("Check server logs", message)
+            self.assertIn("Check logs", message)
             self.assertNotIn("Action applied", message)
             self.assertTrue(interaction.followup.send.await_args.kwargs["ephemeral"])
 
@@ -210,7 +210,7 @@ class ModerateCommandPermissionTests(unittest.TestCase):
             with patch.object(security, "_case_permission", AsyncMock(return_value=True)), \
                  patch("security_staff.staff_permission_allowed", AsyncMock(return_value=True)), \
                  patch("security_moderation.execute_member_action", AsyncMock(side_effect=RuntimeError("unexpected"))) as execute:
-                await security.moderate_member.callback(interaction, target, "kick", "Test reason")
+                await security.moderate_member.callback(interaction, target, "timeout", "Test reason")
 
             execute.assert_awaited_once()
             interaction.response.defer.assert_awaited_once()

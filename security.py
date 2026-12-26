@@ -901,6 +901,10 @@ async def moderate_member(interaction: discord.Interaction, target: discord.Memb
     if not allowed:
         return await interaction.response.send_message(f"Your CUTIE staff profile does not allow **{action}**. 💗", ephemeral=True)
     from security_moderation import validate_action, execute_member_action
+    # Apply the documented safe default before validation so omitted timeout
+    # duration is treated consistently by the command and execution layer.
+    if action == "timeout" and duration_seconds is None:
+        duration_seconds = 600
     try:
         clean_reason = validate_action(action, reason, duration_seconds if action == "timeout" else None)
     except ValueError as exc:
@@ -940,8 +944,6 @@ async def moderate_member(interaction: discord.Interaction, target: discord.Memb
             log.exception("Failed to publish approval request in guild %s",interaction.guild.id)
             return await interaction.followup.send("Couldn't publish the approval request. No Kick/Ban was executed; check host logs. 💗",ephemeral=True)
         return await interaction.followup.send(f"Approval request #{approval_id} sent to Security logs. No action has been applied yet. 💗",ephemeral=True)
-    if action == "timeout" and duration_seconds is None:
-        duration_seconds = 600
     await interaction.response.defer(ephemeral=True,thinking=True)
     try:
         case_id = await execute_member_action(interaction.guild,target,interaction.user,action,clean_reason,duration_seconds)

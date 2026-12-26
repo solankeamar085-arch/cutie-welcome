@@ -140,10 +140,12 @@ class ModerationApprovalView(discord.ui.View):
         if not await claim(g.id, self.approval_id, interaction.user.id):
             return await interaction.response.send_message("Another reviewer already handled this request. 💗", ephemeral=True)
         await interaction.response.defer(ephemeral=True, thinking=True)
+        action_applied = False
         try:
             target = g.get_member(int(row["target_id"])) or await g.fetch_member(int(row["target_id"]))
             from security_moderation import execute_member_action, ActionAppliedCaseLoggingError
             case_id = await execute_member_action(g, target, interaction.user, row["action"], row["reason"])
+            action_applied = True
             await finish(g.id, self.approval_id, "approved", interaction.user.id, case_id)
         except ActionAppliedCaseLoggingError:
             await finish(g.id, self.approval_id, "applied_uncased", interaction.user.id)
@@ -153,7 +155,16 @@ class ModerationApprovalView(discord.ui.View):
                 ephemeral=True,
             )
         except Exception as exc:
-            log.exception("Approval execution failed (guild=%s request=%s)", g.id, self.approval_id)
+            log.exception("Approval processing failed (guild=%s request=%s)", g.id, self.approval_id)
+            if action_applied:
+                # Discord already applied the Kick/Ban. Never return this request to
+                # pending if only the approval-status write failed: that could
+                # allow another reviewer to repeat the moderation action.
+                log.critical("Moderation action applied but approval status could not be saved; request remains processing (guild=%s request=%s)", g.id, self.approval_id)
+                return await interaction.followup.send(
+                    "⚠️ Discord action was applied, but CUTIE couldn't save the approval status. Don't retry; notify the owner and check host/database logs. 💗",
+                    ephemeral=True,
+                )
             await release(g.id, self.approval_id)
             return await interaction.followup.send(
                 f"Action couldn't be applied; request returned to pending. Check bot permissions/hierarchy. ({type(exc).__name__}) 💗",

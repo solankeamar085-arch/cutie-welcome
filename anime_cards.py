@@ -203,8 +203,8 @@ def build_spawn_embed(name, series, art_url=None):
     embed = discord.Embed(
         title="✨ A wild Anime Character appeared! ✨",
         description=(
-            "୨୧ A mysterious anime character appeared!\\n\\n"
-            "💗 **Collect:** Tap the button and guess their name.\\n"
+            "୨୧ A mysterious anime character appeared!\n\n"
+            "💗 **Collect:** Tap the button and guess their name.\n"
             "⏳ Quick, before they disappear! ♡"
         ),
         color=PINK,
@@ -215,8 +215,8 @@ def build_spawn_embed(name, series, art_url=None):
         embed.set_image(url=art_url)
     else:
         embed.description = (
-            f"୨୧ **{name}** — *{series}* 🎴\\n\\n"
-            "💗 Character art is temporarily unavailable, but this card can still be collected!\\n"
+            f"୨୧ **{name}** — *{series}* 🎴\n\n"
+            "💗 Character art is temporarily unavailable, but this card can still be collected!\n"
             "Tap **Collect Card** and enter the character's name. ♡"
         )
         embed.add_field(name="Artwork", value="Temporarily unavailable • Spawn still active", inline=True)

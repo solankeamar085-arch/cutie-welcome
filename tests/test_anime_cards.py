@@ -21,11 +21,11 @@ class AnimeCollectionTests(unittest.TestCase):
 
     def test_card_still_builds_when_artwork_api_returns_none(self):
         embed = anime_cards.build_spawn_embed("Anya Forger", "Spy x Family", None)
-        self.assertIn("Anya Forger", embed.description)
-        self.assertIn("Spy x Family", embed.description)
-        self.assertIn("temporarily unavailable", embed.description)
+        self.assertIn("mysterious anime character appeared", embed.description)
+        self.assertIn("artwork is temporarily unavailable", embed.description)
+        self.assertNotIn("Anya Forger", embed.description)
+        self.assertNotIn("Spy x Family", embed.description)
         self.assertIsNone(embed.image.url if embed.image else None)
-
     def test_artwork_card_keeps_mystery_character_layout(self):
         embed = anime_cards.build_spawn_embed("Gojo Satoru", "Jujutsu Kaisen", "https://example.com/gojo.png")
         self.assertIn("mysterious anime character appeared", embed.description)

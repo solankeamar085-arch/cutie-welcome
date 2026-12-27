@@ -8,7 +8,6 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 
 ## Features
 
-- `/imp logs` — owner-only Security Logs Studio creates a private `CUTIE SECURITY LOGS` category with six channels: `#message-logs`, `#member-role-logs`, `#voice-logs`, `#moderation-logs`, `#server-change-logs`, and `#cutie-action-logs`. Tracks raw message edits/deletes (uncached deletes still get ID/channel logs), bulk deletes, member joins/leaves, role assignments, voice state, kick/ban/unban audit entries, role/channel changes, and CUTIE slash/prefix commands. Missing log-channel configuration or access is written to the hosting console. Logs begin after setup; no historical backfill.
 - `C.clear` — confirmation-protected cleanup of the current channel's messages; `C.clear @member` removes only messages from the selected member in the current channel. Requires Manage Messages for the moderator and CUTIE. Newer messages are bulk-deleted in batches of up to 100; messages 14 days old or older are deleted individually because Discord disallows bulk deletion for them. Reports deleted/failed counts privately after confirmation.
 
 - `/setup` — private main panel for Welcome, Goodbye, Banner and Refresh
@@ -64,7 +63,6 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 
 - `bot.py` — startup, slash commands, member join/leave events, logging and module registration
 - `music.py` — mention-driven music queue, strict title matching, voice playback, controls and saved 24/7 connection setting
-- `cutie_audit_logs.py` — private six-channel security log setup, SQLite config and event listeners
 - `panel.py` — existing Welcome/Goodbye/Banner and color studios
 - `role_react.py` — existing button/reaction role panels, persistent role views and role permissions
 - `ticket_apply.py` — isolated Ticket & Apply studios, persistent buttons, private ticket creation, transcript, application forms and review controls
@@ -92,7 +90,7 @@ Use a direct publicly reachable HTTP(S) image URL, not a webpage link. Leave a v
 2. Add a Bot user and keep its token private. Never add a real token to GitHub, chat or screenshots.
 3. Enable Server Members Intent for join/leave events.
 4. Invite CUTIE with OAuth2 scopes `bot` and `applications.commands`.
-5. Grant View Channels, Send Messages, Embed Links, Attach Files, Read Message History and Manage Channels where features require them. Grant Manage Messages to CUTIE for `C.clear` and moderation cleanup. Grant View Audit Log so CUTIE can identify moderators/reasons for kick, ban and role-change events. Grant Manage Roles only if CUTIE is expected to assign roles through its other role tools.
+5. Grant View Channels, Send Messages, Embed Links, Attach Files, Read Message History and Manage Channels where features require them. Grant Manage Messages to CUTIE for `C.clear` and moderation cleanup. Grant Manage Roles only if CUTIE is expected to assign roles through its other role tools.
 6. Set the bot role above any roles CUTIE needs to manage.
 7. Install dependencies from `requirements.txt`, set `DISCORD_TOKEN` privately, and use `bot.py` as the startup file.
 8. Run `/setup`, `/role-setup`, or `/ticket setup` in Discord to configure the desired feature.

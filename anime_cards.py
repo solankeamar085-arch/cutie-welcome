@@ -215,9 +215,9 @@ def build_spawn_embed(name, series, art_url=None):
         embed.set_image(url=art_url)
     else:
         embed.description = (
-            "୨୧ A mysterious anime character appeared!\\n\\n"
-            "💗 **Collect:** Tap the button and guess their name.\\n"
-            "🎴 Character artwork is temporarily unavailable, but the card is still active!\\n"
+            "୨୧ A mysterious anime character appeared!\n\n"
+            "💗 **Collect:** Tap the button and guess their name.\n"
+            "🎴 Character artwork is temporarily unavailable, but the card is still active!\n"
             "⏳ Quick, before they disappear! ♡"
         )
         embed.add_field(name="Artwork", value="Temporarily unavailable • Spawn still active", inline=True)

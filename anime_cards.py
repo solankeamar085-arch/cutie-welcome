@@ -198,30 +198,53 @@ async def fetch_character_art(character_name):
     return None
 
 
-async def spawn_card(bot, guild_id, test=False):
-    cfg = await get_config(guild_id)
-    channel = bot.get_channel(cfg.get("spawn_channel_id"))
-    if not isinstance(channel, discord.TextChannel):
-        return False, "Set a valid Anime Spawn Channel in /anime first."
-    name, series = random.choice(CHARACTERS)
-    art_url = await fetch_character_art(name)
-    if not art_url:
-        # Never publish a broken/missing-image card or use unrelated placeholder art.
-        return False, "I couldn't load this character's artwork from the anime image sources. Please try Test Spawn again in a moment."
+def build_spawn_embed(name, series, art_url=None):
+    """Build a usable card even when public artwork APIs are unavailable."""
     embed = discord.Embed(
         title="✨ A wild Anime Character appeared! ✨",
         description=(
-            "୨୧ A mysterious anime character appeared!\n\n"
-            "💗 **Collect:** Tap the button and guess their name.\n"
+            "୨୧ A mysterious anime character appeared!\\n\\n"
+            "💗 **Collect:** Tap the button and guess their name.\\n"
             "⏳ Quick, before they disappear! ♡"
         ),
         color=PINK,
         timestamp=discord.utils.utcnow(),
     )
-    embed.add_field(name="Card", value="Mystery Character 🎴", inline=True)
-    embed.set_footer(text="CUTIE Anime Cards • Guess & collect ♡")
-    if art_url:
+    if art_url and art_url.startswith("https://"):
+        embed.add_field(name="Card", value="Mystery Character 🎴", inline=True)
         embed.set_image(url=art_url)
+    else:
+        embed.description = (
+            f"୨୧ **{name}** — *{series}* 🎴\\n\\n"
+            "💗 Character art is temporarily unavailable, but this card can still be collected!\\n"
+            "Tap **Collect Card** and enter the character's name. ♡"
+        )
+        embed.add_field(name="Artwork", value="Temporarily unavailable • Spawn still active", inline=True)
+    embed.set_footer(text="CUTIE Anime Cards • Guess & collect ♡")
+    return embed
+
+
+def is_spawn_due(next_spawn_at, now):
+    """Treat an enabled guild with no saved schedule as due for its first spawn."""
+    return not next_spawn_at or now >= next_spawn_at
+
+
+async def spawn_card(bot, guild_id, test=False):
+    cfg = await get_config(guild_id)
+    channel_id = cfg.get("spawn_channel_id")
+    channel = bot.get_channel(channel_id) if channel_id else None
+    # Cache misses can happen after startup or reconnect; fetch the saved channel
+    # rather than incorrectly treating a configured channel as missing.
+    if channel_id and not isinstance(channel, discord.TextChannel):
+        try:
+            channel = await bot.fetch_channel(channel_id)
+        except (discord.HTTPException, discord.NotFound, discord.Forbidden):
+            channel = None
+    if not isinstance(channel, discord.TextChannel):
+        return False, "Set a valid Anime Spawn Channel in /anime and check my channel permissions."
+    name, series = random.choice(CHARACTERS)
+    art_url = await fetch_character_art(name)
+    embed = build_spawn_embed(name, series, art_url)
     view = SpawnCardView(guild_id, name, series, message_id=None)
     try:
         message = await channel.send(embed=embed, view=view)
@@ -455,7 +478,7 @@ async def spawn_scheduler():
         cur = await db.execute("SELECT guild_id,next_spawn_at FROM anime_guild_config WHERE enabled=1")
         due = await cur.fetchall()
     for guild_id, next_spawn_at in due:
-        if next_spawn_at and now >= next_spawn_at:
+        if is_spawn_due(next_spawn_at, now):
             try:
                 ok, message = await spawn_card(bot, guild_id)
                 if not ok:

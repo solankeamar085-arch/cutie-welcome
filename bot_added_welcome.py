@@ -5,7 +5,7 @@ import logging
 import discord
 
 log = logging.getLogger(__name__)
-SUPPORT_INVITE = "https://discord.gg/YbWXXzNQvB"
+SUPPORT_INVITE = "https://discord.gg/JBsSWHm4vj"
 
 
 def build_bot_added_message(bot_avatar_url: str | None = None) -> tuple[discord.Embed, discord.ui.View]:
@@ -28,7 +28,7 @@ def build_bot_added_message(bot_avatar_url: str | None = None) -> tuple[discord.
     view = discord.ui.View(timeout=None)
     view.add_item(
         discord.ui.Button(
-            label="♡ Join LOVE EMPIRE ♛",
+            label="♡ Join CHHAVA empire ♛",
             style=discord.ButtonStyle.link,
             url=SUPPORT_INVITE,
         )

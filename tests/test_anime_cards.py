@@ -8,7 +8,7 @@ import anime_cards
 
 class AnimeCollectionTests(unittest.TestCase):
     def test_six_hour_spawn_interval_is_exactly_21600_seconds(self):
-        self.assertEqual(anime_cards.SPAWN_INTERVALS[\"6 hours\"], 6 * 60 * 60)
+        self.assertEqual(anime_cards.SPAWN_INTERVALS["6 hours"], 6 * 60 * 60)
 
     def test_enabled_guild_with_no_saved_next_spawn_is_due(self):
         self.assertTrue(anime_cards.is_spawn_due(0, 1000))
@@ -20,16 +20,16 @@ class AnimeCollectionTests(unittest.TestCase):
         self.assertTrue(anime_cards.is_spawn_due(1000, 1000))
 
     def test_card_still_builds_when_artwork_api_returns_none(self):
-        embed = anime_cards.build_spawn_embed(\"Anya Forger\", \"Spy x Family\", None)
-        self.assertIn(\"Anya Forger\", embed.description)
-        self.assertIn(\"Spy x Family\", embed.description)
-        self.assertIn(\"temporarily unavailable\", embed.description)
+        embed = anime_cards.build_spawn_embed("Anya Forger", "Spy x Family", None)
+        self.assertIn("Anya Forger", embed.description)
+        self.assertIn("Spy x Family", embed.description)
+        self.assertIn("temporarily unavailable", embed.description)
         self.assertIsNone(embed.image.url if embed.image else None)
 
     def test_artwork_card_keeps_mystery_character_layout(self):
-        embed = anime_cards.build_spawn_embed(\"Gojo Satoru\", \"Jujutsu Kaisen\", \"https://example.com/gojo.png\")
-        self.assertIn(\"mysterious anime character appeared\", embed.description)
-        self.assertEqual(embed.image.url, \"https://example.com/gojo.png\")
+        embed = anime_cards.build_spawn_embed("Gojo Satoru", "Jujutsu Kaisen", "https://example.com/gojo.png")
+        self.assertIn("mysterious anime character appeared", embed.description)
+        self.assertEqual(embed.image.url, "https://example.com/gojo.png")
 
     def test_collection_description_uses_real_newlines_and_counts(self):
         rows = [

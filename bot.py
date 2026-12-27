@@ -11,16 +11,12 @@ from database import get_settings, init_db
 from panel import HomePanel, home_embed, ColorStudioPanel
 import role_react
 import imp_roles
-import cutie_audit_logs
 import clear_messages
 import ticket_apply
 import leveling
 import overview
-import security
-import security_protection
 import channel_guard
 import embed_message
-import security_scan
 import cute_interactions
 import anime_cards
 import pokemon_game
@@ -54,13 +50,10 @@ class CutieBot(commands.Bot):
         await poll_system.setup(self)
         await role_react.setup(self)
         imp_roles.register_command(self)
-        await cutie_audit_logs.setup(self)
         clear_messages.register_commands(self)
         await ticket_apply.setup(self)
         await leveling.setup(self)
-        await security.setup(self)
         await channel_guard.setup(self)
-        security_protection.register(self)
         await embed_message.setup(self)
         cute_interactions.register_commands(self)
         self.weekly_leaderboard_task = asyncio.create_task(leveling.weekly_leaderboard_scheduler(self))
@@ -143,11 +136,6 @@ async def on_message(message: discord.Message):
         await leveling.handle_message(message)
     except Exception:
         log.exception("CUTIE leveling message handler failed")
-    try:
-        from security_automod_runtime import handle_message as handle_automod_message
-        await handle_automod_message(message)
-    except Exception:
-        log.exception("CUTIE Automod message handler failed")
     await bot.process_commands(message)
 
 @bot.event
@@ -230,9 +218,7 @@ async def cute_help(interaction: discord.Interaction):
     command_rows = []
     for command in sorted(interaction.client.tree.walk_commands(), key=lambda item: item.qualified_name):
         path = command.qualified_name
-        if path.startswith(("security", "moderate", "case-", "channelguard", "automod")):
-            category = "🛡️ Security & moderation"
-        elif path.startswith(("levelranked", "ticket", "apply", "report", "role", "anime", "pokemon", "poll")):
+        if path.startswith(("channelguard", "levelranked", "ticket", "apply", "report", "role", "anime", "pokemon", "poll")):
             category = "🎀 Community, games & leveling"
         elif path.startswith(("setup", "welcome", "goodbye", "hex", "embedmessage", "thumbnail")):
             category = "🌸 Welcome & server setup"
@@ -382,8 +368,6 @@ async def hex_set(interaction: discord.Interaction):
 
 bot.tree.add_command(hex_group)
 bot.tree.add_command(app_commands.Command(name="overview", description="Show CUTIE module and system overview", callback=overview.overview_command))
-security.register_command(bot)
-security_scan.register_command(bot)
 
 @bot.tree.command(name="setup", description="Open CUTIE server setup control panel")
 @app_commands.guild_only()

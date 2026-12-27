@@ -19,12 +19,12 @@ class OverviewEmbedStudioTests(unittest.TestCase):
         select = overview.CategorySelect()
         values = {option.value for option in select.options}
         self.assertIn("embeds", values)
-        self.assertIn("security", values)
         self.assertIn("utility", values)
         self.assertIn("welcome", values)
         self.assertIn("roles", values)
         self.assertIn("level", values)
         self.assertIn("support", values)
+        self.assertNotIn("security", values)
 
     def test_overview_progress_bar_stays_ten_slots(self):
         self.assertEqual(len(overview._progress(50)), 10)

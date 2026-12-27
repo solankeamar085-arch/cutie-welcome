@@ -26,6 +26,8 @@ class AnimeCollectionTests(unittest.TestCase):
         self.assertNotIn("Anya Forger", embed.description)
         self.assertNotIn("Spy x Family", embed.description)
         self.assertIsNone(embed.image.url if embed.image else None)
+        self.assertNotIn("\\n", embed.description)
+
     def test_artwork_card_keeps_mystery_character_layout(self):
         embed = anime_cards.build_spawn_embed("Gojo Satoru", "Jujutsu Kaisen", "https://example.com/gojo.png")
         self.assertIn("mysterious anime character appeared", embed.description)

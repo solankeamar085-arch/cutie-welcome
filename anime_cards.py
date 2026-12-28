@@ -225,6 +225,11 @@ def build_spawn_embed(name, series, art_url=None):
     return embed
 
 
+def should_advance_spawn_schedule(test):
+    """Test spawns must not postpone the guild's automatic spawn timer."""
+    return not test
+
+
 def is_spawn_due(next_spawn_at, now):
     """Treat an enabled guild with no saved schedule as due for its first spawn."""
     return not next_spawn_at or now >= next_spawn_at
@@ -262,7 +267,8 @@ async def spawn_card(bot, guild_id, test=False):
             message_id=excluded.message_id,channel_id=excluded.channel_id""",
             (guild_id, name, series, art_url, now, now + cfg["interval_seconds"], message.id, channel.id))
         await db.commit()
-    await update_config(guild_id, next_spawn_at=now + cfg["interval_seconds"])
+    if should_advance_spawn_schedule(test):
+        await update_config(guild_id, next_spawn_at=now + cfg["interval_seconds"])
     if test:
         return True, f"Test card posted in {channel.mention}."
     return True, "Anime card spawned."

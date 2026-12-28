@@ -352,29 +352,40 @@ class WildCatchNameModal(discord.ui.Modal, title="Catch the Wild Pokémon"):
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
+class WildCatchButton(discord.ui.Button):
+    def __init__(self, guild_id: int):
+        super().__init__(label="Catch Pokémon", emoji="🎀", style=discord.ButtonStyle.success,
+                         custom_id=f"cutie:pokemon:catch:{guild_id}")
+        self.guild_id = guild_id
+
+    async def callback(self, interaction: discord.Interaction):
+        view = self.view
+        if not isinstance(view, WildCatchView):
+            return await interaction.response.send_message("This catch control is unavailable. 🌿", ephemeral=True)
+        if not interaction.guild or interaction.guild.id != self.guild_id:
+            return await interaction.response.send_message("This wild Pokémon belongs to another server. 🌿", ephemeral=True)
+        wild = await get_wild(self.guild_id)
+        if not wild or wild["expires_at"] <= time.time():
+            return await interaction.response.send_message("This wild Pokémon has already escaped. 🌱", ephemeral=True)
+        view.pokemon_name = wild["pokemon_name"]
+        view.spawn_message = interaction.message
+        await interaction.response.send_modal(WildCatchNameModal(self.guild_id, wild["pokemon_name"], view))
+
+
 class WildCatchView(discord.ui.View):
-    """Catch button asks the trainer to type the Pokémon name before catching."""
+    """Persistent catch control; active wild Pokémon are restored after restart."""
 
     def __init__(self, guild_id: int, pokemon_name: str):
-        super().__init__(timeout=DEFAULT_DESPAWN_SECONDS)
+        super().__init__(timeout=None)
         self.guild_id = guild_id
         self.pokemon_name = pokemon_name
         self.spawn_message = None
+        self.add_item(WildCatchButton(guild_id))
 
     def disable_catch_button(self):
         for item in self.children:
             if isinstance(item, discord.ui.Button):
                 item.disabled = True
-
-    @discord.ui.button(label="Catch Pokémon", emoji="🎀", style=discord.ButtonStyle.success)
-    async def catch_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if not interaction.guild or interaction.guild.id != self.guild_id:
-            return await interaction.response.send_message(
-                "This wild Pokémon belongs to another server. 🌿", ephemeral=True
-            )
-        await interaction.response.send_modal(
-            WildCatchNameModal(self.guild_id, self.pokemon_name, self)
-        )
 
 
 def pokemon_embed(name: str, sprite: str, description: str, title: str = "🌿 A wild Pokémon appeared!", type_label: str = "🔹 Unknown", stage: str = "Stage 1 • Basic"):
@@ -538,6 +549,12 @@ class PokemonGame:
 
     async def setup(self):
         await init_db()
+        # Re-register persistent catch controls for any unexpired wild Pokémon.
+        async with aiosqlite.connect(DB_PATH) as db:
+            cur = await db.execute("SELECT guild_id,pokemon_name FROM pokemon_wild WHERE expires_at>?", (time.time(),))
+            active_wilds = await cur.fetchall()
+        for guild_id, pokemon_name in active_wilds:
+            self.bot.add_view(WildCatchView(guild_id, pokemon_name))
         self.bot.tree.add_command(pokemon_panel)
         self.bot.tree.add_command(pokemon_leaderboard)
         # Explicit wrapper callbacks give discord.py a clean command signature.

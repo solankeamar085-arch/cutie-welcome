@@ -232,6 +232,16 @@ def is_spawn_due(next_spawn_at, now):
 
 async def spawn_card(bot, guild_id, test=False):
     cfg = await get_config(guild_id)
+    # A manual test card must not replace a currently live scheduled card.
+    if test:
+        async with aiosqlite.connect(DB_PATH) as db:
+            cur = await db.execute(
+                "SELECT expires_at FROM anime_active_spawn WHERE guild_id=?",
+                (guild_id,),
+            )
+            active = await cur.fetchone()
+        if active and active[0] > time.time():
+            return False, "A live Anime Card is already active. Wait for it to expire before testing another card. 🌸"
     channel_id = cfg.get("spawn_channel_id")
     channel = bot.get_channel(channel_id) if channel_id else None
     # Cache misses can happen after startup or reconnect; fetch the saved channel

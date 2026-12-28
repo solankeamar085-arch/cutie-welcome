@@ -346,9 +346,12 @@ class LevelStudio(discord.ui.View):
     @discord.ui.button(label="Enable / Disable", emoji="⚙️", style=discord.ButtonStyle.primary, row=0)
     async def toggle(self, i, b):
         cfg = await get_config(self.guild_id)
-        await save_config(self.guild_id, enabled=0 if cfg["enabled"] else 1)
+        new_state = 0 if cfg["enabled"] else 1
+        await save_config(self.guild_id, enabled=new_state)
         cfg = await get_config(self.guild_id)
-        await i.response.edit_message(embed=panel_embed("Level Studio", f"Level system: **{'ON' if cfg['enabled'] else 'OFF'}**\nXP range: {cfg['xp_min']}–{cfg['xp_max']}\nCooldown: {cfg['cooldown']} sec\nLevel-up channel: {i.guild.get_channel(cfg['level_channel_id']).mention if cfg['level_channel_id'] and i.guild.get_channel(cfg['level_channel_id']) else 'Same channel as member'}"), view=self)
+        await i.response.defer()
+        await i.edit_original_response(embed=panel_embed("Level Studio", f"Level system: **{'ON' if cfg['enabled'] else 'OFF'}**\nXP range: {cfg['xp_min']}–{cfg['xp_max']}\nCooldown: {cfg['cooldown']} sec\nLevel-up channel: {i.guild.get_channel(cfg['level_channel_id']).mention if cfg['level_channel_id'] and i.guild.get_channel(cfg['level_channel_id']) else 'Same channel as member'}"), view=self)
+        await animate_interaction_success(i, "Level System Updated!", f"Leveling is now **{'ON' if cfg['enabled'] else 'OFF'}**. This setting is saved for your server 🌸", 0xBFE8D0, "🌸  ✧  ⭐  ✧  💗")
     @discord.ui.button(label="Edit Level Message", emoji="💌", style=discord.ButtonStyle.secondary, row=0)
     async def edit_message(self, i, b):
         await i.response.send_modal(LevelMessageModal(self.guild_id, await get_config(self.guild_id)))
@@ -412,8 +415,10 @@ class LevelChannelSelect(discord.ui.ChannelSelect):
         super().__init__(channel_types=[discord.ChannelType.text], placeholder="🔎 Search level-up channel", min_values=1, max_values=1)
     async def callback(self, i):
         channel = i.guild.get_channel(self.values[0].id)
+        if not isinstance(channel, discord.TextChannel):
+            return await i.response.send_message("Please select a valid text channel 💗", ephemeral=True)
         await save_config(self.view.guild_id, level_channel_id=channel.id)
-        await i.response.send_message(f"Level announcements will go to {channel.mention} 💗", ephemeral=True)
+        await animate_interaction_success(i, "Level Channel Saved!", f"Level announcements will go to {channel.mention} from now on 📍", 0xBFE8D0, "📍  ✧  🌸  ✧  💗")
 
 class RewardStudio(discord.ui.View):
     def __init__(self, guild_id):

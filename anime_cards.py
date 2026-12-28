@@ -500,7 +500,10 @@ async def spawn_scheduler(bot):
     # before touching guild/channel state. Passing bot avoids importing bot.py
     # as a second module and constructing a second Discord client.
     await bot.wait_until_ready()
-    await run_spawn_scheduler(bot)
+    try:
+        await run_spawn_scheduler(bot)
+    except Exception:
+        log.exception("Anime scheduler pass failed; it will retry next tick.")
 
 
 def register_commands(bot):

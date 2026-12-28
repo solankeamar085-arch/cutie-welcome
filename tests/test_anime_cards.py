@@ -12,6 +12,12 @@ import aiosqlite
 
 
 class AnimeCollectionTests(unittest.TestCase):
+    def test_character_roster_is_broad_and_has_no_duplicate_names(self):
+        names = [name.casefold().strip() for name, _series in anime_cards.CHARACTERS]
+        self.assertGreaterEqual(len(anime_cards.CHARACTERS), 100)
+        self.assertEqual(len(names), len(set(names)))
+        self.assertTrue(all(name and series for name, series in anime_cards.CHARACTERS))
+
     def test_six_hour_spawn_interval_is_exactly_21600_seconds(self):
         self.assertEqual(anime_cards.SPAWN_INTERVALS["6 hours"], 6 * 60 * 60)
 

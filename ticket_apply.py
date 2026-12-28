@@ -515,8 +515,11 @@ class ChannelSaveSelect(discord.ui.ChannelSelect):
     def __init__(self,placeholder,types,row=0):
         super().__init__(channel_types=types,placeholder=placeholder,min_values=1,max_values=1,row=row)
     async def callback(self,i):
-        save(self.view.gid,**{self.key:self.values[0].id})
-        await i.response.send_message(f"Saved channel: {self.values[0].mention} 💗",ephemeral=True)
+        channel = self.values[0]
+        save(self.view.gid,**{self.key:channel.id})
+        if config(self.view.gid).get(self.key) != channel.id:
+            return await i.response.send_message("Channel save couldn't be verified. Please retry and check CUTIE's database/logs if it repeats 💗",ephemeral=True)
+        await animate_interaction_success(i, "Channel Saved!", f"Saved channel: {channel.mention} for this server 💗", 0xECA9D2, "📍  ✧  🎫  ✧  💗")
 
 
 class TicketPanelChannel(ChannelSaveSelect):
@@ -536,8 +539,11 @@ class ApplyReviewChannel(ChannelSaveSelect):
 class TicketCategory(discord.ui.ChannelSelect):
     def __init__(self): super().__init__(channel_types=[discord.ChannelType.category],placeholder="🗂️ Optional ticket category",min_values=1,max_values=1,row=2)
     async def callback(self,i):
-        save(self.view.gid,ticket_category=self.values[0].id)
-        await i.response.send_message("Ticket category saved 💗",ephemeral=True)
+        category = self.values[0]
+        save(self.view.gid,ticket_category=category.id)
+        if config(self.view.gid).get("ticket_category") != category.id:
+            return await i.response.send_message("Ticket category save couldn't be verified. Please retry 💗",ephemeral=True)
+        await animate_interaction_success(i, "Ticket Category Saved!", f"New tickets will use {category.name} when configured 📁", 0xECA9D2, "📁  ✧  🎫  ✧  💗")
 
 
 class QuestionModal(discord.ui.Modal,title="📝 CUTIE • Application Questions"):
@@ -551,8 +557,12 @@ class QuestionModal(discord.ui.Modal,title="📝 CUTIE • Application Questions
         for n,f in enumerate((self.q1,self.q2,self.q3,self.q4,self.q5),1):
             f.default=cfg.get(f"question_{n}") or QUESTIONS[n-1]
     async def on_submit(self,i):
-        save(self.gid,**{f"question_{n}":f.value.strip() for n,f in enumerate((self.q1,self.q2,self.q3,self.q4,self.q5),1)})
-        await i.response.send_message("All five application questions saved 💗",ephemeral=True)
+        values = {f"question_{n}":f.value.strip() for n,f in enumerate((self.q1,self.q2,self.q3,self.q4,self.q5),1)}
+        save(self.gid,**values)
+        saved = config(self.gid)
+        if any(saved.get(key) != value for key,value in values.items()):
+            return await i.response.send_message("Question save couldn't be verified. Please retry and check CUTIE's database/logs if it repeats 💗",ephemeral=True)
+        await animate_interaction_success(i, "Application Questions Saved!", "All five application questions are saved for this server 💗", 0xECA9D2, "📝  ✧  📋  ✧  💗")
 
 
 class TicketOpenView(discord.ui.View):

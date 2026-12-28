@@ -226,8 +226,8 @@ def build_spawn_embed(name, series, art_url=None):
 
 
 def format_channel_setting(channel_id):
-    \"\"\"Display configured channel or a clear setup hint instead of <#None>.\"\"\"
-    return f\"<#{channel_id}>\" if channel_id else \"Not set • choose Set Channels\"
+    """Display configured channel or a clear setup hint instead of <#None>."""
+    return f"<#{channel_id}>" if channel_id else "Not set • choose Set Channels"
 
 
 def is_spawn_due(next_spawn_at, now):

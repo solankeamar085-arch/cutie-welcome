@@ -1,4 +1,3 @@
-import asyncio
 import inspect
 import tempfile
 import unittest
@@ -72,6 +71,26 @@ class AnimeSchedulerRegressionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(list(inspect.signature(anime_cards.spawn_scheduler.coro).parameters), ["bot"])
         self.assertIn("spawn_scheduler.start(bot)", inspect.getsource(anime_cards.setup))
         self.assertNotIn("from bot import bot", inspect.getsource(anime_cards))
+
+
+    async def test_loop_callback_waits_for_ready_then_runs_with_same_bot(self):
+        class FakeBot:
+            def __init__(self):
+                self.ready = False
+
+            async def wait_until_ready(self):
+                self.ready = True
+
+        fake_bot = FakeBot()
+        called = []
+
+        async def fake_run(bot):
+            called.append((bot, fake_bot.ready))
+
+        with patch.object(anime_cards, "run_spawn_scheduler", side_effect=fake_run):
+            await anime_cards.spawn_scheduler.coro(fake_bot)
+
+        self.assertEqual(called, [(fake_bot, True)])
 
     async def test_due_scheduler_passes_existing_bot_to_spawn(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -496,7 +496,8 @@ class RewardRoleSelect(discord.ui.RoleSelect):
             saved = await (await db.execute("SELECT role_id FROM cutie_level_rewards WHERE guild_id=? AND level=?", (self.view.guild_id, self.view.level))).fetchone()
         if not saved or int(saved[0]) != role.id:
             return await i.response.send_message("Level reward save couldn't be verified. Please retry and check CUTIE's database/logs 💗", ephemeral=True)
-        await animate_interaction_success(i, "Level Role Reward Saved!", f"{role.mention} is now the reward at **Level {self.view.level}** 🎁 Use Add Another Role to configure more.", 0xBFE8D0, "🎁  ✧  ⭐  ✧  💗")
+        await animate_interaction_success(i, "Level Role Reward Saved!", f"{role.mention} is now the reward at **Level {self.view.level}** 🎁", 0xBFE8D0, "🎁  ✧  ⭐  ✧  💗")
+        await i.followup.send("Use **Add Another Role** below to configure the next level.", view=RewardStudio(self.view.guild_id), ephemeral=True)
 
 
 class RemoveRewardModal(discord.ui.Modal, title="🧹 Remove Level Reward"):
@@ -536,7 +537,10 @@ class LeaderboardModal(discord.ui.Modal, title="🏆 Customize Leaderboard"):
                           leaderboard_footer=self.footer.value.strip(),
                           leaderboard_banner_url=url or None)
         cfg = await get_config(self.guild_id)
-        if cfg.get("leaderboard_title") != self.title_text.value.strip() or cfg.get("leaderboard_banner_url") != (url or None):
+        if (cfg.get("leaderboard_title") != self.title_text.value.strip()
+                or cfg.get("leaderboard_description") != self.description.value.strip()
+                or cfg.get("leaderboard_footer") != self.footer.value.strip()
+                or cfg.get("leaderboard_banner_url") != (url or None)):
             return await i.response.send_message("Leaderboard design save couldn't be verified. Please retry 💗", ephemeral=True)
         await animate_interaction_success(i, "Leaderboard Design Saved!", "Your title, description, footer and banner setting are saved 🎨", 0xBFE8D0, "🎨  ✧  🏆  ✧  💗")
 

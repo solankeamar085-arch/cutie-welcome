@@ -462,13 +462,17 @@ async def leaderboard_embed(guild_id):
 
 
 async def post_leaderboard(bot, guild_id):
-    cfg = await get_config(guild_id)
-    channel = bot.get_channel(cfg.get("leaderboard_channel_id"))
-    if isinstance(channel, discord.TextChannel):
-        try:
+    # Collection has already been saved before this optional announcement.
+    # Keep leaderboard DB failures from surfacing as a failed collection flow.
+    try:
+        cfg = await get_config(guild_id)
+        channel = bot.get_channel(cfg.get("leaderboard_channel_id"))
+        if isinstance(channel, discord.TextChannel):
             await channel.send(embed=await leaderboard_embed(guild_id))
-        except discord.HTTPException:
-            log.warning("Could not post Anime leaderboard in guild %s", guild_id)
+    except aiosqlite.Error:
+        log.exception("Anime leaderboard database lookup failed for guild %s", guild_id)
+    except discord.HTTPException:
+        log.warning("Could not post Anime leaderboard in guild %s", guild_id)
 
 
 async def run_spawn_scheduler(bot, now=None):

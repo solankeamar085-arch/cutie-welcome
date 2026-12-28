@@ -11,6 +11,19 @@ import anime_cards
 import aiosqlite
 
 
+class AnimeArtworkFailureIsolationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_artwork_cache_or_api_error_returns_no_art_without_raising(self):
+        with patch.object(
+            anime_cards, "fetch_character_art",
+            side_effect=aiosqlite.OperationalError("simulated artwork cache failure"),
+        ):
+            art_url = await anime_cards.safe_fetch_character_art("Anya Forger")
+
+        self.assertIsNone(art_url)
+        embed = anime_cards.build_spawn_embed("Anya Forger", "Spy x Family", art_url)
+        self.assertIn("artwork is temporarily unavailable", embed.description)
+
+
 class AnimeCollectionTests(unittest.TestCase):
     def test_six_hour_spawn_interval_is_exactly_21600_seconds(self):
         self.assertEqual(anime_cards.SPAWN_INTERVALS["6 hours"], 6 * 60 * 60)

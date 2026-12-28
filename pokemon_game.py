@@ -666,9 +666,16 @@ class PokemonGame:
                     except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError):
                         log.exception("PokeAPI fetch failed for guild %s", guild.id)
                         continue
-                    channel = guild.get_channel(config["spawn_channel_id"])
+                    channel_id = config["spawn_channel_id"]
+                    channel = guild.get_channel(channel_id)
+                    # Recover the saved channel after startup/reconnect cache misses.
+                    if channel_id and not isinstance(channel, discord.TextChannel):
+                        try:
+                            channel = await self.bot.fetch_channel(channel_id)
+                        except (discord.HTTPException, discord.NotFound, discord.Forbidden):
+                            channel = None
                     if not isinstance(channel, discord.TextChannel):
-                        log.warning("Pokémon spawn skipped for guild %s: configured channel is missing/not text", guild.id)
+                        log.warning("Pokémon spawn skipped for guild %s: saved spawn channel %s is unavailable or not a text channel", guild.id, channel_id)
                         continue
                     message = (
                         f"୨୧ **A wild {discord.utils.escape_markdown(pokemon['name'])} appeared!** 🌿\n\n"

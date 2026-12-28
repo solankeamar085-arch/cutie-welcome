@@ -424,20 +424,20 @@ class AnimePanelView(discord.ui.View):
 def format_member_collection(rows, max_chars=3500):
     """Format a member collection within Discord's embed description limit."""
     total = sum(int(row[2]) for row in rows)
-    header = f"**Unique cards:** {len(rows)}\\n**Total cards owned:** {total}\\n\\n"
+    header = f"**Unique cards:** {len(rows)}\n**Total cards owned:** {total}\n\n"
     if not rows:
         return header + "This member has not collected any anime cards yet. ♡"
 
     lines = [f"🎴 **{name}** — *{series}* ×{count}" for name, series, count in rows]
     shown = []
     for line in lines[:35]:
-        candidate = "\\n".join(shown + [line])
+        candidate = "\n".join(shown + [line])
         if len(header) + len(candidate) > max_chars:
             break
         shown.append(line)
-    description = header + "\\n".join(shown)
+    description = header + "\n".join(shown)
     if len(shown) < len(rows):
-        note = f"\\n\\n… showing {len(shown)} of {len(rows)} cards."
+        note = f"\n\n… showing {len(shown)} of {len(rows)} cards."
         if len(description) + len(note) <= max_chars:
             description += note
     return description

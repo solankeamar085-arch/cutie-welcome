@@ -403,7 +403,16 @@ class AnimePanelView(discord.ui.View):
     async def test_spawn(self, interaction, button):
         await interaction.response.defer(ephemeral=True, thinking=True)
         ok, msg = await spawn_card(interaction.client, self.guild_id, test=True)
-        await interaction.followup.send(msg, ephemeral=True)
+        if ok:
+            await animate_interaction_success(
+                interaction,
+                "Anime Test Card Posted! 🎴",
+                f"{msg}\\n\\nThe test spawn completed successfully. 💗",
+                PINK,
+                "🎴  ✧  🌸  ✧  💗",
+            )
+        else:
+            await interaction.followup.send(msg, ephemeral=True)
 
     @discord.ui.button(label="My Collection", emoji="📚", row=1)
     async def collection(self, interaction, button):

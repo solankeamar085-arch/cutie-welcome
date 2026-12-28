@@ -64,6 +64,60 @@ class AnimeCollectionTests(unittest.TestCase):
         self.assertIsNone(bot.get_command("c.collection"))
 
 
+class AnimeSpawnPersistenceFailureTests(unittest.IsolatedAsyncioTestCase):
+    async def test_active_spawn_db_failure_attempts_to_remove_posted_card(self):
+        class FakeMessage:
+            id = 12345
+
+            def __init__(self):
+                self.delete = unittest.mock.AsyncMock()
+
+        class FakeTextChannel:
+            id = 67890
+            mention = "<#67890>"
+
+            def __init__(self):
+                self.send = unittest.mock.AsyncMock(return_value=FakeMessage())
+
+        class FakeBot:
+            def __init__(self, channel):
+                self.channel = channel
+
+            def get_channel(self, channel_id):
+                return self.channel
+
+        class FakeDatabase:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, traceback):
+                return False
+
+            async def execute(self, *args, **kwargs):
+                return None
+
+            async def commit(self):
+                raise aiosqlite.OperationalError("simulated write failure")
+
+        channel = FakeTextChannel()
+        posted_message = FakeMessage()
+        channel.send = unittest.mock.AsyncMock(return_value=posted_message)
+        cfg = {
+            "spawn_channel_id": channel.id,
+            "interval_seconds": 3600,
+        }
+
+        with patch.object(anime_cards.discord, "TextChannel", FakeTextChannel), \
+             patch.object(anime_cards, "get_config", return_value=cfg), \
+             patch.object(anime_cards, "fetch_character_art", return_value=None), \
+             patch.object(anime_cards.aiosqlite, "connect", return_value=FakeDatabase()):
+            ok, feedback = await anime_cards.spawn_card(FakeBot(channel), 987654)
+
+        self.assertFalse(ok)
+        self.assertIn("couldn't be saved", feedback)
+        posted_message.delete.assert_awaited_once()
+
+
 class AnimeSchedulerRegressionTests(unittest.IsolatedAsyncioTestCase):
     def test_scheduler_accepts_existing_bot_and_setup_passes_it(self):
         # Prevent a future regression to "from bot import bot", which imports

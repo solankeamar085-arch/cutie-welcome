@@ -236,6 +236,15 @@ def spawn_record_is_active(row, message_id, now=None):
     return bool(row and row[0] >= now and row[1] == message_id)
 
 
+def spawn_submission_status(row, message_id, entered, expected, now=None):
+    """Validate expiry and guess without performing Discord I/O under the DB lock."""
+    if not spawn_record_is_active(row, message_id, now):
+        return "expired"
+    if entered != expected:
+        return "wrong"
+    return "correct"
+
+
 async def spawn_card(bot, guild_id, test=False):
     cfg = await get_config(guild_id)
     channel_id = cfg.get("spawn_channel_id")
@@ -294,20 +303,22 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
                     (self.guild_id, self.expected_name),
                 )
                 row = await cur.fetchone()
-                if not spawn_record_is_active(row, self.message_id):
-                    return await interaction.response.send_message(
-                        "This anime card has expired. Wait for the next spawn! 🌸", ephemeral=True)
-                if entered != expected:
-                    return await interaction.response.send_message(
-                        "Not quite! Try another character name. 💗",
-                        ephemeral=True,
-                    )
-                await db.execute("""INSERT INTO anime_collection
-                    (guild_id,user_id,character_name,anime_title,collected_at,count)
-                    VALUES(?,?,?,?,?,1) ON CONFLICT(guild_id,user_id,character_name)
-                    DO UPDATE SET count=count+1,collected_at=excluded.collected_at""",
-                    (self.guild_id, interaction.user.id, self.expected_name, self.anime_title, time.time()))
-                await db.commit()
+                status = spawn_submission_status(row, self.message_id, entered, expected)
+                if status == "correct":
+                    await db.execute("""INSERT INTO anime_collection
+                        (guild_id,user_id,character_name,anime_title,collected_at,count)
+                        VALUES(?,?,?,?,?,1) ON CONFLICT(guild_id,user_id,character_name)
+                        DO UPDATE SET count=count+1,collected_at=excluded.collected_at""",
+                        (self.guild_id, interaction.user.id, self.expected_name, self.anime_title, time.time()))
+                    await db.commit()
+        # Discord response I/O stays outside DB_LOCK so a slow API call cannot
+        # block another member's collection validation.
+        if status == "expired":
+            return await interaction.response.send_message(
+                "This anime card has expired. Wait for the next spawn! 🌸", ephemeral=True)
+        if status == "wrong":
+            return await interaction.response.send_message(
+                "Not quite! Try another character name. 💗", ephemeral=True)
         art_url = await fetch_character_art(self.expected_name)
         await animate_interaction_success(
             interaction, f"{self.expected_name} Collected! 🎴",

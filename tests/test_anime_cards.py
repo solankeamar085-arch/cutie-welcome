@@ -64,6 +64,17 @@ class AnimeCollectionTests(unittest.TestCase):
         self.assertIsNone(bot.get_command("c.collection"))
 
 
+class AnimeLeaderboardFailureTests(unittest.IsolatedAsyncioTestCase):
+    async def test_config_database_error_does_not_escape_collection_announcement(self):
+        with patch.object(
+            anime_cards, "get_config",
+            side_effect=aiosqlite.OperationalError("simulated leaderboard config failure"),
+        ):
+            # The card collection is committed before this optional announcement;
+            # leaderboard failure must not turn the interaction into an error.
+            await anime_cards.post_leaderboard(object(), 987654)
+
+
 class AnimeSchedulerRegressionTests(unittest.IsolatedAsyncioTestCase):
     def test_scheduler_accepts_existing_bot_and_setup_passes_it(self):
         # Prevent a future regression to "from bot import bot", which imports

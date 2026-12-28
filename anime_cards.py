@@ -471,10 +471,14 @@ async def post_leaderboard(bot, guild_id):
             log.warning("Could not post Anime leaderboard in guild %s", guild_id)
 
 
-@tasks.loop(seconds=30)
-async def spawn_scheduler():
-    from bot import bot
-    now = time.time()
+async def run_spawn_scheduler(bot, now=None):
+    """Process due Anime Card spawns using the already-running bot instance.
+
+    Do not import bot.py here: when the host launches bot.py as __main__,
+    importing it by its module name executes its top-level bot.run() again
+    and attempts asyncio.run() inside Discord's active event loop.
+    """
+    now = time.time() if now is None else now
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute("SELECT guild_id,next_spawn_at FROM anime_guild_config WHERE enabled=1")
         due = await cur.fetchall()
@@ -490,14 +494,13 @@ async def spawn_scheduler():
                 await update_config(guild_id, next_spawn_at=now + 300)
 
 
-@spawn_scheduler.before_loop
-async def before_scheduler():
-    await bot_wait_ready()
-
-
-async def bot_wait_ready():
-    from bot import bot
+@tasks.loop(seconds=30)
+async def spawn_scheduler(bot):
+    # discord.py starts this task while setup_hook is running; wait for READY
+    # before touching guild/channel state. Passing bot avoids importing bot.py
+    # as a second module and constructing a second Discord client.
     await bot.wait_until_ready()
+    await run_spawn_scheduler(bot)
 
 
 def register_commands(bot):
@@ -559,4 +562,4 @@ async def setup(bot):
         if message_id and expires_at > time.time():
             bot.add_view(SpawnCardView(guild_id, name, series, message_id), message_id=message_id)
     if not spawn_scheduler.is_running():
-        spawn_scheduler.start()
+        spawn_scheduler.start(bot)

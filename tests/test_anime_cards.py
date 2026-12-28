@@ -1,9 +1,14 @@
+import inspect
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 import discord
 from discord.ext import commands
 
 import anime_cards
+import aiosqlite
 
 
 class AnimeCollectionTests(unittest.TestCase):
@@ -57,6 +62,65 @@ class AnimeCollectionTests(unittest.TestCase):
         self.assertIsNotNone(command)
         self.assertIn("animecollection", command.aliases)
         self.assertIsNone(bot.get_command("c.collection"))
+
+
+class AnimeSchedulerRegressionTests(unittest.IsolatedAsyncioTestCase):
+    def test_scheduler_accepts_existing_bot_and_setup_passes_it(self):
+        # Prevent a future regression to "from bot import bot", which imports
+        # the bot entrypoint a second time when hosting runs bot.py as __main__.
+        self.assertEqual(list(inspect.signature(anime_cards.spawn_scheduler.coro).parameters), ["bot"])
+        self.assertIn("spawn_scheduler.start(bot)", inspect.getsource(anime_cards.setup))
+        self.assertNotIn("from bot import bot", inspect.getsource(anime_cards))
+
+
+    async def test_loop_callback_waits_for_ready_then_runs_with_same_bot(self):
+        class FakeBot:
+            def __init__(self):
+                self.ready = False
+
+            async def wait_until_ready(self):
+                self.ready = True
+
+        fake_bot = FakeBot()
+        called = []
+
+        async def fake_run(bot):
+            called.append((bot, fake_bot.ready))
+
+        with patch.object(anime_cards, "run_spawn_scheduler", side_effect=fake_run):
+            await anime_cards.spawn_scheduler.coro(fake_bot)
+
+        self.assertEqual(called, [(fake_bot, True)])
+
+    async def test_due_scheduler_passes_existing_bot_to_spawn(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "anime-test.sqlite3"
+            with patch.object(anime_cards, "DB_PATH", db_path):
+                async with aiosqlite.connect(db_path) as db:
+                    await db.execute("""
+                        CREATE TABLE anime_guild_config (
+                            guild_id INTEGER PRIMARY KEY,
+                            next_spawn_at REAL NOT NULL DEFAULT 0,
+                            enabled INTEGER NOT NULL DEFAULT 0
+                        )
+                    """)
+                    await db.execute(
+                        "INSERT INTO anime_guild_config(guild_id,next_spawn_at,enabled) VALUES(?,?,?)",
+                        (987654, 0, 1),
+                    )
+                    await db.commit()
+
+                fake_bot = object()
+                calls = []
+
+                async def fake_spawn_card(bot, guild_id):
+                    calls.append((bot, guild_id))
+                    return True, "spawned"
+
+                with patch.object(anime_cards, "spawn_card", side_effect=fake_spawn_card):
+                    await anime_cards.run_spawn_scheduler(fake_bot, now=1000)
+
+                self.assertEqual(calls, [(fake_bot, 987654)])
 
 
 if __name__ == "__main__":

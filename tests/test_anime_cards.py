@@ -49,6 +49,13 @@ class AnimeCollectionTests(unittest.TestCase):
         self.assertIn("🎴 **Gojo Satoru**", description)
         self.assertNotIn("\\n", description)
 
+    def test_slash_collection_reuses_length_safe_formatter(self):
+        rows = [("Character " + "X" * 90, "Anime Series " + "Y" * 90, 1) for _ in range(20)]
+        description = anime_cards.format_member_collection(rows)
+        self.assertLessEqual(len(description), 3500)
+        self.assertIn("Unique cards:** 20", description)
+        self.assertIn("showing", description)
+
     def test_empty_collection_has_friendly_message(self):
         description = anime_cards.format_member_collection([])
         self.assertIn("**Unique cards:** 0", description)

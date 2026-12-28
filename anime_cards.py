@@ -261,8 +261,11 @@ async def spawn_card(bot, guild_id, test=False):
             gif_url=excluded.gif_url,spawned_at=excluded.spawned_at,expires_at=excluded.expires_at,
             message_id=excluded.message_id,channel_id=excluded.channel_id""",
             (guild_id, name, series, art_url, now, now + cfg["interval_seconds"], message.id, channel.id))
+        await db.execute(
+            "UPDATE anime_guild_config SET next_spawn_at=? WHERE guild_id=?",
+            (now + cfg["interval_seconds"], guild_id),
+        )
         await db.commit()
-    await update_config(guild_id, next_spawn_at=now + cfg["interval_seconds"])
     if test:
         return True, f"Test card posted in {channel.mention}."
     return True, "Anime card spawned."

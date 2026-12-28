@@ -463,12 +463,21 @@ async def leaderboard_embed(guild_id):
 
 async def post_leaderboard(bot, guild_id):
     cfg = await get_config(guild_id)
-    channel = bot.get_channel(cfg.get("leaderboard_channel_id"))
+    channel_id = cfg.get("leaderboard_channel_id")
+    channel = bot.get_channel(channel_id) if channel_id else None
+    # Recover the saved leaderboard channel if it is not in the client cache.
+    if channel_id and not isinstance(channel, discord.TextChannel):
+        try:
+            channel = await bot.fetch_channel(channel_id)
+        except (discord.HTTPException, discord.NotFound, discord.Forbidden):
+            channel = None
     if isinstance(channel, discord.TextChannel):
         try:
             await channel.send(embed=await leaderboard_embed(guild_id))
         except discord.HTTPException:
             log.warning("Could not post Anime leaderboard in guild %s", guild_id)
+    elif channel_id:
+        log.warning("Anime leaderboard channel %s is unavailable or not a text channel in guild %s", channel_id, guild_id)
 
 
 async def run_spawn_scheduler(bot, now=None):

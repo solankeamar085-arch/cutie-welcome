@@ -253,19 +253,27 @@ async def spawn_card(bot, guild_id, test=False):
         return False, "I couldn't post the anime card. Check my channel permissions."
     now = time.time()
     view.message_id = message.id
-    async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("""INSERT INTO anime_active_spawn
-            (guild_id,character_name,anime_title,gif_url,spawned_at,expires_at,message_id,channel_id)
-            VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(guild_id) DO UPDATE SET
-            character_name=excluded.character_name,anime_title=excluded.anime_title,
-            gif_url=excluded.gif_url,spawned_at=excluded.spawned_at,expires_at=excluded.expires_at,
-            message_id=excluded.message_id,channel_id=excluded.channel_id""",
-            (guild_id, name, series, art_url, now, now + cfg["interval_seconds"], message.id, channel.id))
-        await db.execute(
-            "UPDATE anime_guild_config SET next_spawn_at=? WHERE guild_id=?",
-            (now + cfg["interval_seconds"], guild_id),
-        )
-        await db.commit()
+    try:
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("""INSERT INTO anime_active_spawn
+                (guild_id,character_name,anime_title,gif_url,spawned_at,expires_at,message_id,channel_id)
+                VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(guild_id) DO UPDATE SET
+                character_name=excluded.character_name,anime_title=excluded.anime_title,
+                gif_url=excluded.gif_url,spawned_at=excluded.spawned_at,expires_at=excluded.expires_at,
+                message_id=excluded.message_id,channel_id=excluded.channel_id""",
+                (guild_id, name, series, art_url, now, now + cfg["interval_seconds"], message.id, channel.id))
+            await db.execute(
+                "UPDATE anime_guild_config SET next_spawn_at=? WHERE guild_id=?",
+                (now + cfg["interval_seconds"], guild_id),
+            )
+            await db.commit()
+    except aiosqlite.Error:
+        log.exception("Anime spawn persistence failed for guild %s; removing posted card", guild_id)
+        try:
+            await message.delete()
+        except discord.HTTPException:
+            log.exception("Could not delete Anime card after database failure (guild %s, message %s)", guild_id, message.id)
+        return False, "The anime card couldn't be saved. Please try again. 🌸"
     if test:
         return True, f"Test card posted in {channel.mention}."
     return True, "Anime card spawned."

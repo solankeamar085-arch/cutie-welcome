@@ -544,8 +544,8 @@ def register_commands(bot):
                 "Collect anime characters from all kinds of anime—boys, girls and everyone! ✨\n\n"
                 "Use the buttons to set spawn/leaderboard channels, choose the timer, test a card, "
                 "view collections and rankings, or toggle automatic spawns.\n\n"
-                f"**Spawn channel:** <#{cfg['spawn_channel_id']}>\n"
-                f"**Leaderboard:** <#{cfg['leaderboard_channel_id']}>\n"
+                f"**Spawn channel:** {format_channel_setting(cfg['spawn_channel_id'])}\n"
+                f"**Leaderboard:** {format_channel_setting(cfg['leaderboard_channel_id'])}\n"
                 f"**Timer:** {cfg['interval_seconds'] // 60} minutes\n"
                 f"**Auto spawn:** {'ON' if cfg['enabled'] else 'OFF'}"
             ),

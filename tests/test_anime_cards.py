@@ -66,7 +66,7 @@ class AnimeCollectionTests(unittest.TestCase):
 
 class AnimePanelSuccessFeedbackTests(unittest.TestCase):
     def test_test_spawn_uses_animated_success_after_successful_post(self):
-        source = inspect.getsource(anime_cards.AnimePanelView.test_spawn.callback)
+        source = inspect.getsource(anime_cards.AnimePanelView.test_spawn)
         self.assertIn('animate_interaction_success', source)
         self.assertIn('if ok:', source)
         self.assertIn('followup.send(msg, ephemeral=True)', source)

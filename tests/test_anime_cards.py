@@ -100,8 +100,8 @@ class AnimeSpawnPersistenceFailureTests(unittest.IsolatedAsyncioTestCase):
                 raise aiosqlite.OperationalError("simulated write failure")
 
         channel = FakeTextChannel()
-        posted_message = await channel.send()
-        channel.send.return_value = posted_message
+        posted_message = FakeMessage()
+        channel.send = unittest.mock.AsyncMock(return_value=posted_message)
         cfg = {
             "spawn_channel_id": channel.id,
             "interval_seconds": 3600,

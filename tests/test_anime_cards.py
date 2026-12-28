@@ -64,6 +64,14 @@ class AnimeCollectionTests(unittest.TestCase):
         self.assertIsNone(bot.get_command("c.collection"))
 
 
+class AnimeInteractionDeadlineTests(unittest.TestCase):
+    def test_valid_collect_defers_before_external_artwork_lookup(self):
+        source = inspect.getsource(anime_cards.CollectAnimeModal.on_submit)
+        self.assertLess(source.index("interaction.response.defer"), source.index("fetch_character_art"))
+        self.assertIn("interaction.followup.send(", source)
+        self.assertIn("interaction.response.send_message(", source)  # wrong guesses remain immediate
+
+
 class AnimeSchedulerRegressionTests(unittest.IsolatedAsyncioTestCase):
     def test_scheduler_accepts_existing_bot_and_setup_passes_it(self):
         # Prevent a future regression to "from bot import bot", which imports

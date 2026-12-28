@@ -286,6 +286,11 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
                 "Not quite! Try another character name. 💗",
                 ephemeral=True,
             )
+
+        # A valid answer may trigger slow external artwork lookups after saving.
+        # Acknowledge the modal now so Discord's 3-second response deadline is
+        # met; all later feedback is sent as a follow-up.
+        await interaction.response.defer(ephemeral=True, thinking=True)
         async with DB_LOCK:
             async with aiosqlite.connect(DB_PATH) as db:
                 cur = await db.execute(
@@ -294,7 +299,7 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
                 )
                 row = await cur.fetchone()
                 if not row or row[0] < time.time() or row[1] != self.message_id:
-                    return await interaction.response.send_message(
+                    return await interaction.followup.send(
                         "This anime card has expired. Wait for the next spawn! 🌸", ephemeral=True)
                 await db.execute("""INSERT INTO anime_collection
                     (guild_id,user_id,character_name,anime_title,collected_at,count)

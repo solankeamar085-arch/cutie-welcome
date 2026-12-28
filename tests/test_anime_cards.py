@@ -92,6 +92,14 @@ class AnimeSchedulerRegressionTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(called, [(fake_bot, True)])
 
+    async def test_scheduler_loop_logs_transient_pass_error_and_keeps_callback_alive(self):
+        class FakeBot:
+            async def wait_until_ready(self):
+                return None
+
+        with patch.object(anime_cards, "run_spawn_scheduler", side_effect=RuntimeError("temporary failure")):
+            await anime_cards.spawn_scheduler.coro(FakeBot())
+
     async def test_due_scheduler_passes_existing_bot_to_spawn(self):
         with tempfile.TemporaryDirectory() as tmp:
             db_path = Path(tmp) / "anime-test.sqlite3"

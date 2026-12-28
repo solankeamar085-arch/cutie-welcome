@@ -68,6 +68,14 @@ async def init_db():
             collected_at REAL NOT NULL, count INTEGER NOT NULL DEFAULT 1,
             PRIMARY KEY(guild_id, user_id, character_name)
         )""")
+        # A member may collect a given posted spawn only once, while still
+        # collecting duplicate character copies when that character appears
+        # in a later spawn with a different message ID.
+        await db.execute("""CREATE TABLE IF NOT EXISTS anime_spawn_claims (
+            guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+            message_id INTEGER NOT NULL, claimed_at REAL NOT NULL,
+            PRIMARY KEY(guild_id, user_id, message_id)
+        )""")
         await db.execute("""CREATE TABLE IF NOT EXISTS anime_character_art_cache (
             character_name TEXT PRIMARY KEY, image_url TEXT NOT NULL,
             updated_at REAL NOT NULL
@@ -296,6 +304,16 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
                 if not row or row[0] < time.time() or row[1] != self.message_id:
                     return await interaction.response.send_message(
                         "This anime card has expired. Wait for the next spawn! 🌸", ephemeral=True)
+                try:
+                    await db.execute(
+                        "INSERT INTO anime_spawn_claims(guild_id,user_id,message_id,claimed_at) VALUES(?,?,?,?)",
+                        (self.guild_id, interaction.user.id, self.message_id, time.time()),
+                    )
+                except aiosqlite.IntegrityError:
+                    return await interaction.response.send_message(
+                        "You already collected this card! 💗 Wait for the next spawn to collect another copy.",
+                        ephemeral=True,
+                    )
                 await db.execute("""INSERT INTO anime_collection
                     (guild_id,user_id,character_name,anime_title,collected_at,count)
                     VALUES(?,?,?,?,?,1) ON CONFLICT(guild_id,user_id,character_name)

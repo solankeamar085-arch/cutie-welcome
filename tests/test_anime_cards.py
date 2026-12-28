@@ -15,6 +15,36 @@ class AnimeCollectionTests(unittest.TestCase):
     def test_six_hour_spawn_interval_is_exactly_21600_seconds(self):
         self.assertEqual(anime_cards.SPAWN_INTERVALS["6 hours"], 6 * 60 * 60)
 
+    def test_spawn_claims_allow_only_one_claim_per_member_and_message(self):
+        async def check_claims():
+            with tempfile.TemporaryDirectory() as tmp:
+                db_path = Path(tmp) / "anime-claims.sqlite3"
+                async with aiosqlite.connect(db_path) as db:
+                    await db.execute("""CREATE TABLE anime_spawn_claims (
+                        guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+                        message_id INTEGER NOT NULL, claimed_at REAL NOT NULL,
+                        PRIMARY KEY(guild_id,user_id,message_id)
+                    )""")
+                    await db.execute(
+                        "INSERT INTO anime_spawn_claims VALUES(?,?,?,?)",
+                        (100, 200, 300, 1.0),
+                    )
+                    await db.commit()
+                    with self.assertRaises(aiosqlite.IntegrityError):
+                        await db.execute(
+                            "INSERT INTO anime_spawn_claims VALUES(?,?,?,?)",
+                            (100, 200, 300, 2.0),
+                        )
+                    # A new message is a new spawn, so duplicate character
+                    # collection remains possible in a future round.
+                    await db.execute(
+                        "INSERT INTO anime_spawn_claims VALUES(?,?,?,?)",
+                        (100, 200, 301, 3.0),
+                    )
+                    await db.commit()
+        import asyncio
+        asyncio.run(check_claims())
+
     def test_enabled_guild_with_no_saved_next_spawn_is_due(self):
         self.assertTrue(anime_cards.is_spawn_due(0, 1000))
 

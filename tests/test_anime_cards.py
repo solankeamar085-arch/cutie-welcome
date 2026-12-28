@@ -15,6 +15,10 @@ class AnimeCollectionTests(unittest.TestCase):
     def test_six_hour_spawn_interval_is_exactly_21600_seconds(self):
         self.assertEqual(anime_cards.SPAWN_INTERVALS["6 hours"], 6 * 60 * 60)
 
+    def test_test_spawn_does_not_advance_automatic_schedule(self):
+        self.assertFalse(anime_cards.should_advance_spawn_schedule(True))
+        self.assertTrue(anime_cards.should_advance_spawn_schedule(False))
+
     def test_enabled_guild_with_no_saved_next_spawn_is_due(self):
         self.assertTrue(anime_cards.is_spawn_due(0, 1000))
 

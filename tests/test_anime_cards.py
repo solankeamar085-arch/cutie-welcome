@@ -64,6 +64,14 @@ class AnimeCollectionTests(unittest.TestCase):
         self.assertIsNone(bot.get_command("c.collection"))
 
 
+class AnimePanelSuccessFeedbackTests(unittest.TestCase):
+    def test_test_spawn_uses_animated_success_after_successful_post(self):
+        source = inspect.getsource(anime_cards.AnimePanelView.test_spawn.callback)
+        self.assertIn('animate_interaction_success', source)
+        self.assertIn('if ok:', source)
+        self.assertIn('followup.send(msg, ephemeral=True)', source)
+
+
 class AnimeSchedulerRegressionTests(unittest.IsolatedAsyncioTestCase):
     def test_scheduler_accepts_existing_bot_and_setup_passes_it(self):
         # Prevent a future regression to "from bot import bot", which imports

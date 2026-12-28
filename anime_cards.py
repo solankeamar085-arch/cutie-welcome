@@ -76,7 +76,7 @@ CHARACTERS = [
     ("Shinra Kusakabe", "Fire Force"), ("Arthur Boyle", "Fire Force"),
     ("Maki Oze", "Fire Force"), ("Tamaki Kotatsu", "Fire Force"),
     ("Yato", "Noragami"), ("Hiyori Iki", "Noragami"),
-    ("Yukine", "Noragami"), ("Kakashi Hatake", "Naruto"),
+    ("Yukine", "Noragami"), ("Kanao Tsuyuri", "Demon Slayer"),
 ]
 DB_LOCK = asyncio.Lock()
 

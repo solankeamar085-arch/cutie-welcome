@@ -253,15 +253,23 @@ async def spawn_card(bot, guild_id, test=False):
         return False, "I couldn't post the anime card. Check my channel permissions."
     now = time.time()
     view.message_id = message.id
-    async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("""INSERT INTO anime_active_spawn
-            (guild_id,character_name,anime_title,gif_url,spawned_at,expires_at,message_id,channel_id)
-            VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(guild_id) DO UPDATE SET
-            character_name=excluded.character_name,anime_title=excluded.anime_title,
-            gif_url=excluded.gif_url,spawned_at=excluded.spawned_at,expires_at=excluded.expires_at,
-            message_id=excluded.message_id,channel_id=excluded.channel_id""",
-            (guild_id, name, series, art_url, now, now + cfg["interval_seconds"], message.id, channel.id))
-        await db.commit()
+    try:
+        async with aiosqlite.connect(DB_PATH) as db:
+            await db.execute("""INSERT INTO anime_active_spawn
+                (guild_id,character_name,anime_title,gif_url,spawned_at,expires_at,message_id,channel_id)
+                VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(guild_id) DO UPDATE SET
+                character_name=excluded.character_name,anime_title=excluded.anime_title,
+                gif_url=excluded.gif_url,spawned_at=excluded.spawned_at,expires_at=excluded.expires_at,
+                message_id=excluded.message_id,channel_id=excluded.channel_id""",
+                (guild_id, name, series, art_url, now, now + cfg["interval_seconds"], message.id, channel.id))
+            await db.commit()
+    except aiosqlite.Error:
+        log.exception("Could not persist Anime active spawn for guild %s; removing orphan card.", guild_id)
+        try:
+            await message.delete()
+        except discord.HTTPException:
+            log.warning("Could not remove orphan Anime card message %s in guild %s.", message.id, guild_id)
+        return False, "The anime card couldn't be saved. I removed the post if possible; please try again. 🌸"
     await update_config(guild_id, next_spawn_at=now + cfg["interval_seconds"])
     if test:
         return True, f"Test card posted in {channel.mention}."

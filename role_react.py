@@ -480,10 +480,23 @@ class ButtonRole(discord.ui.Button):
                 exclusive = bool(panel["exclusive_roles"]) if panel else True
                 old_roles = [i.guild.get_role(rid) for rid in self.panel_role_ids] if exclusive else []
                 old_roles = [r for r in old_roles if r and r in i.user.roles and not r.managed and r < me.top_role]
-                if old_roles:
-                    await i.user.remove_roles(*old_roles, reason="CUTIE exclusive role panel: replace previous choice")
+                # Add the requested role first so a failed add never strips the
+                # member's existing exclusive-panel role.
                 await i.user.add_roles(role, reason="CUTIE button role toggle")
-                text = f"Role added: {role.mention} 🎀\nPrevious role from this panel removed automatically." if old_roles else f"Role added: {role.mention} 🎀"
+                removed_roles = []
+                if old_roles:
+                    try:
+                        await i.user.remove_roles(*old_roles, reason="CUTIE exclusive role panel: replace previous choice")
+                        removed_roles = old_roles
+                    except discord.HTTPException:
+                        log.exception("New button role added, but previous exclusive role removal failed: guild=%s member=%s role=%s",
+                            i.guild_id, i.user.id, self.role_id)
+                if old_roles and not removed_roles:
+                    text = f"Role added: {role.mention} 🎀\\n⚠️ Your previous panel role could not be removed; please ask an admin to check permissions."
+                elif removed_roles:
+                    text = f"Role added: {role.mention} 🎀\\nPrevious role from this panel removed automatically."
+                else:
+                    text = f"Role added: {role.mention} 🎀"
             await animate_role_success(i, "Role Updated", text)
         except discord.Forbidden:
             await i.response.send_message("I don't have permission to manage that role. Check my Manage Roles permission and role position 💗", ephemeral=True)

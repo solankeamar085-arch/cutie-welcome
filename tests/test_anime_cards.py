@@ -32,6 +32,14 @@ class AnimeCollectionTests(unittest.TestCase):
         self.assertTrue(anime_cards.spawn_record_is_active((2000, 456), 456, now=1000))
         self.assertFalse(anime_cards.spawn_record_is_active((2000, 456), 789, now=1000))
 
+    def test_submission_status_checks_expiry_before_guess(self):
+        self.assertEqual(anime_cards.spawn_submission_status((999, 456), 456, "wrong", "right", now=1000), "expired")
+
+    def test_submission_status_distinguishes_wrong_and_correct_guess(self):
+        row = (2000, 456)
+        self.assertEqual(anime_cards.spawn_submission_status(row, 456, "wrong", "right", now=1000), "wrong")
+        self.assertEqual(anime_cards.spawn_submission_status(row, 456, "right", "right", now=1000), "correct")
+
     def test_card_still_builds_when_artwork_api_returns_none(self):
         embed = anime_cards.build_spawn_embed("Anya Forger", "Spy x Family", None)
         self.assertIn("mysterious anime character appeared", embed.description)

@@ -383,13 +383,16 @@ class LevelStudio(discord.ui.View):
         except discord.HTTPException:
             log.exception("Failed to send level-up test in guild %s", i.guild_id)
             return await i.response.send_message("Could not send the test. Check CUTIE channel permissions and host logs 💗", ephemeral=True)
-        await i.response.send_message("Level-up test sent in " + channel.mention + ". You should receive a real mention notification 🧪", ephemeral=True)
+        await animate_interaction_success(i, "Level-Up Test Sent!", "The test announcement was posted in " + channel.mention + ". You should receive a real mention notification 🧪", 0xBFE8D0, "🌸  ✧  ⭐  ✧  💗")
     @discord.ui.button(label="Level Announcements", emoji="📣", style=discord.ButtonStyle.secondary, row=3)
     async def announcements(self, i, b):
         cfg = await get_config(self.guild_id)
-        await save_config(self.guild_id, announce_enabled=0 if cfg["announce_enabled"] else 1)
+        state = 0 if cfg["announce_enabled"] else 1
+        await save_config(self.guild_id, announce_enabled=state)
         cfg = await get_config(self.guild_id)
-        await i.response.send_message(f"Level-up announcements: **{'ON' if cfg['announce_enabled'] else 'OFF'}** 📣", ephemeral=True)
+        if cfg["announce_enabled"] != state:
+            return await i.response.send_message("Announcement setting save couldn't be verified. Please retry 💗", ephemeral=True)
+        await animate_interaction_success(i, "Level-Up Announcements Updated!", f"Level-up announcements are now **{'ON' if state else 'OFF'}** 📣", 0xBFE8D0, "📣  ✧  ⭐  ✧  💗")
     @discord.ui.button(label="Ranked Studio", emoji="🏆", style=discord.ButtonStyle.primary, row=2)
     async def ranked(self, i, b):
         cfg = await get_config(self.guild_id)
@@ -489,11 +492,11 @@ class RewardRoleSelect(discord.ui.RoleSelect):
                 f"{role.mention} is already assigned to another level. Remove/change that reward first 💗",
                 ephemeral=True
             )
-        await i.response.send_message(
-            f"Reward saved: {role.mention} at **Level {self.view.level}** 🎁\n"
-            "Use **Add Another Role** below to configure the next level.",
-            view=RewardStudio(self.view.guild_id), ephemeral=True
-        )
+        async with aiosqlite.connect(DB_PATH) as db:
+            saved = await (await db.execute("SELECT role_id FROM cutie_level_rewards WHERE guild_id=? AND level=?", (self.view.guild_id, self.view.level))).fetchone()
+        if not saved or int(saved[0]) != role.id:
+            return await i.response.send_message("Level reward save couldn't be verified. Please retry and check CUTIE's database/logs 💗", ephemeral=True)
+        await animate_interaction_success(i, "Level Role Reward Saved!", f"{role.mention} is now the reward at **Level {self.view.level}** 🎁 Use Add Another Role to configure more.", 0xBFE8D0, "🎁  ✧  ⭐  ✧  💗")
 
 
 class RemoveRewardModal(discord.ui.Modal, title="🧹 Remove Level Reward"):
@@ -503,7 +506,11 @@ class RemoveRewardModal(discord.ui.Modal, title="🧹 Remove Level Reward"):
         try: level = int(self.level.value)
         except ValueError: return await i.response.send_message("Enter a valid level number 💗", ephemeral=True)
         await remove_reward(self.guild_id, level)
-        await i.response.send_message(f"Reward for Level {level} removed (if it existed) 🧹", ephemeral=True)
+        async with aiosqlite.connect(DB_PATH) as db:
+            saved = await (await db.execute("SELECT role_id FROM cutie_level_rewards WHERE guild_id=? AND level=?", (self.guild_id, level))).fetchone()
+        if saved:
+            return await i.response.send_message("Reward removal couldn't be verified. Please retry and check CUTIE's database/logs 💗", ephemeral=True)
+        await animate_interaction_success(i, "Level Reward Removed!", f"No reward role is configured at Level {level} now 🧹", 0xBFE8D0, "🧹  ✧  ⭐  ✧  💗")
 
 
 class LeaderboardModal(discord.ui.Modal, title="🏆 Customize Leaderboard"):
@@ -528,7 +535,10 @@ class LeaderboardModal(discord.ui.Modal, title="🏆 Customize Leaderboard"):
                           leaderboard_description=self.description.value.strip(),
                           leaderboard_footer=self.footer.value.strip(),
                           leaderboard_banner_url=url or None)
-        await i.response.send_message("Leaderboard design saved 🎨", ephemeral=True)
+        cfg = await get_config(self.guild_id)
+        if cfg.get("leaderboard_title") != self.title_text.value.strip() or cfg.get("leaderboard_banner_url") != (url or None):
+            return await i.response.send_message("Leaderboard design save couldn't be verified. Please retry 💗", ephemeral=True)
+        await animate_interaction_success(i, "Leaderboard Design Saved!", "Your title, description, footer and banner setting are saved 🎨", 0xBFE8D0, "🎨  ✧  🏆  ✧  💗")
 
 
 class LeaderboardBannerUploadModal(discord.ui.Modal, title='🖼️ Upload Leaderboard Banner'):
@@ -547,7 +557,10 @@ class LeaderboardBannerUploadModal(discord.ui.Modal, title='🖼️ Upload Leade
         except (discord.HTTPException, IndexError):
             log.exception('Leaderboard banner upload failed in guild %s', self.guild_id)
             return await i.response.send_message('Banner upload failed. Check bot permissions and try again 💗', ephemeral=True)
-        await i.response.send_message('Leaderboard banner uploaded and saved! 🎀', ephemeral=True)
+        cfg = await get_config(self.guild_id)
+        if not cfg.get("leaderboard_banner_url") or cfg.get("leaderboard_banner_url") != posted.attachments[0].url:
+            return await i.response.send_message('Banner upload could not be verified in saved settings. Please retry 💗', ephemeral=True)
+        await animate_interaction_success(i, "Leaderboard Banner Saved!", "Your uploaded banner is stored and ready for the weekly leaderboard 🎀", 0xBFE8D0, "🖼️  ✧  🏆  ✧  💗")
 
 
 class LeaderboardChannelSelect(discord.ui.ChannelSelect):

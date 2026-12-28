@@ -230,6 +230,12 @@ def is_spawn_due(next_spawn_at, now):
     return not next_spawn_at or now >= next_spawn_at
 
 
+def spawn_record_is_active(row, message_id, now=None):
+    """Return whether the saved spawn row matches this card and has not expired."""
+    now = time.time() if now is None else now
+    return bool(row and row[0] >= now and row[1] == message_id)
+
+
 async def spawn_card(bot, guild_id, test=False):
     cfg = await get_config(guild_id)
     channel_id = cfg.get("spawn_channel_id")
@@ -281,11 +287,6 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
     async def on_submit(self, interaction: discord.Interaction):
         entered = " ".join(self.character_name.value.casefold().split())
         expected = " ".join(self.expected_name.casefold().split())
-        if entered != expected:
-            return await interaction.response.send_message(
-                "Not quite! Try another character name. 💗",
-                ephemeral=True,
-            )
         async with DB_LOCK:
             async with aiosqlite.connect(DB_PATH) as db:
                 cur = await db.execute(
@@ -293,9 +294,14 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
                     (self.guild_id, self.expected_name),
                 )
                 row = await cur.fetchone()
-                if not row or row[0] < time.time() or row[1] != self.message_id:
+                if not spawn_record_is_active(row, self.message_id):
                     return await interaction.response.send_message(
                         "This anime card has expired. Wait for the next spawn! 🌸", ephemeral=True)
+                if entered != expected:
+                    return await interaction.response.send_message(
+                        "Not quite! Try another character name. 💗",
+                        ephemeral=True,
+                    )
                 await db.execute("""INSERT INTO anime_collection
                     (guild_id,user_id,character_name,anime_title,collected_at,count)
                     VALUES(?,?,?,?,?,1) ON CONFLICT(guild_id,user_id,character_name)

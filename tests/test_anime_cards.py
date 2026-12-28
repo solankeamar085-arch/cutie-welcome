@@ -1,3 +1,4 @@
+import asyncio
 import inspect
 import tempfile
 import unittest
@@ -62,6 +63,31 @@ class AnimeCollectionTests(unittest.TestCase):
         self.assertIsNotNone(command)
         self.assertIn("animecollection", command.aliases)
         self.assertIsNone(bot.get_command("c.collection"))
+
+
+class AnimeSpawnConcurrencyTests(unittest.IsolatedAsyncioTestCase):
+    async def test_spawn_calls_for_same_guild_are_serialized(self):
+        active = 0
+        maximum_active = 0
+        calls = 0
+
+        async def fake_spawn(bot, guild_id, test=False):
+            nonlocal active, maximum_active, calls
+            active += 1
+            calls += 1
+            maximum_active = max(maximum_active, active)
+            await asyncio.sleep(0.01)
+            active -= 1
+            return True, "spawned"
+
+        with patch.object(anime_cards, "_spawn_card_locked", side_effect=fake_spawn):
+            await asyncio.gather(
+                anime_cards.spawn_card(object(), 12345),
+                anime_cards.spawn_card(object(), 12345, test=True),
+            )
+
+        self.assertEqual(calls, 2)
+        self.assertEqual(maximum_active, 1)
 
 
 class AnimeSchedulerRegressionTests(unittest.IsolatedAsyncioTestCase):

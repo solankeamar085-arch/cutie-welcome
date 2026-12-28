@@ -333,8 +333,13 @@ class DeleteConfirm(discord.ui.View):
             cur = await db.execute("DELETE FROM custom_triggers WHERE id=? AND guild_id=?",
                                    (self.trigger_id, self.guild_id))
             await db.commit()
-        await i.response.edit_message(content="🗑️ Trigger deleted." if cur.rowcount else "Trigger already removed.",
-                                     view=None)
+        if not cur.rowcount:
+            return await i.response.edit_message(content="Trigger already removed. 🌸", view=None)
+        if await get_trigger(self.trigger_id, self.guild_id):
+            return await i.response.edit_message(content="Delete couldn't be verified. Please refresh the Trigger Studio and check host logs 💗", view=None)
+        await i.response.defer()
+        await i.edit_original_response(content="🗑️ Trigger deleted.", view=None)
+        await animate_interaction_success(i, "Trigger Deleted!", "The selected trigger was removed from this server's saved settings 💗", 0xECA9D2, "🗑️  ✧  💬  ✧  🌸")
 
     @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
     async def cancel(self, i, b):

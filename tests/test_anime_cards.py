@@ -154,5 +154,111 @@ class AnimeSchedulerRegressionTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(calls, [(fake_bot, 987654)])
 
 
+class AnimeSpawnAtomicScheduleTests(unittest.IsolatedAsyncioTestCase):
+    async def test_schedule_write_failure_rolls_back_and_deletes_posted_card(self):
+        class FakeMessage:
+            id = 12345
+
+            def __init__(self):
+                from unittest.mock import AsyncMock
+                self.delete = AsyncMock()
+
+        class FakeChannel:
+            id = 67890
+            mention = "<#67890>"
+
+            def __init__(self):
+                self.message = FakeMessage()
+
+            async def send(self, **kwargs):
+                return self.message
+
+        class FakeBot:
+            def __init__(self, channel):
+                self.channel = channel
+
+            def get_channel(self, channel_id):
+                return self.channel
+
+        class FakeDatabase:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, traceback):
+                return False
+
+            async def execute(self, query, *args, **kwargs):
+                if "UPDATE anime_guild_config SET next_spawn_at" in query:
+                    raise aiosqlite.OperationalError("simulated schedule write failure")
+                return None
+
+            async def commit(self):
+                self.fail("Commit should not happen after schedule write fails")
+
+        channel = FakeChannel()
+        cfg = {"spawn_channel_id": channel.id, "interval_seconds": 3600}
+
+        with patch.object(anime_cards.discord, "TextChannel", FakeChannel), \
+             patch.object(anime_cards, "get_config", return_value=cfg), \
+             patch.object(anime_cards, "fetch_character_art", return_value=None), \
+             patch.object(anime_cards.aiosqlite, "connect", return_value=FakeDatabase()):
+            ok, feedback = await anime_cards.spawn_card(FakeBot(channel), 987654)
+
+        self.assertFalse(ok)
+        self.assertIn("couldn't be saved", feedback)
+        channel.message.delete.assert_awaited_once()
+
+    async def test_active_spawn_and_next_schedule_share_one_commit(self):
+        class FakeMessage:
+            id = 12345
+
+            async def delete(self):
+                return None
+
+        class FakeChannel:
+            id = 67890
+            mention = "<#67890>"
+
+            async def send(self, **kwargs):
+                return FakeMessage()
+
+        class FakeBot:
+            def get_channel(self, channel_id):
+                return channel
+
+        class FakeDatabase:
+            def __init__(self):
+                self.statements = []
+                self.commits = 0
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc, traceback):
+                return False
+
+            async def execute(self, query, *args, **kwargs):
+                self.statements.append(query)
+                return None
+
+            async def commit(self):
+                self.commits += 1
+
+        channel = FakeChannel()
+        fake_db = FakeDatabase()
+        cfg = {"spawn_channel_id": channel.id, "interval_seconds": 3600}
+
+        with patch.object(anime_cards.discord, "TextChannel", FakeChannel), \
+             patch.object(anime_cards, "get_config", return_value=cfg), \
+             patch.object(anime_cards, "fetch_character_art", return_value=None), \
+             patch.object(anime_cards.aiosqlite, "connect", return_value=fake_db):
+            ok, feedback = await anime_cards.spawn_card(FakeBot(), 987654)
+
+        self.assertTrue(ok, feedback)
+        self.assertTrue(any("INSERT INTO anime_active_spawn" in query for query in fake_db.statements))
+        self.assertTrue(any("UPDATE anime_guild_config SET next_spawn_at" in query for query in fake_db.statements))
+        self.assertEqual(fake_db.commits, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

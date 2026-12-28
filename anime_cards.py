@@ -21,30 +21,54 @@ SPAWN_INTERVALS = {
 }
 # Broad starter roster. Add more names over time; the feature supports all anime
 # characters through the modal's exact-name validation against the current spawn.
+# Curated offline roster across popular anime; not an exhaustive catalogue.
 CHARACTERS = [
-    ("Naruto Uzumaki", "Naruto"), ("Sasuke Uchiha", "Naruto"),
-    ("Sakura Haruno", "Naruto"), ("Kakashi Hatake", "Naruto"),
-    ("Monkey D. Luffy", "One Piece"), ("Roronoa Zoro", "One Piece"),
-    ("Nami", "One Piece"), ("Sanji", "One Piece"),
-    ("Goku", "Dragon Ball"), ("Vegeta", "Dragon Ball"),
+    ("Naruto Uzumaki", "Naruto"), ("Sasuke Uchiha", "Naruto"), ("Sakura Haruno", "Naruto"),
+    ("Kakashi Hatake", "Naruto"), ("Hinata Hyuga", "Naruto"), ("Shikamaru Nara", "Naruto"),
+    ("Itachi Uchiha", "Naruto"), ("Gaara", "Naruto"),
+    ("Monkey D. Luffy", "One Piece"), ("Roronoa Zoro", "One Piece"), ("Nami", "One Piece"),
+    ("Sanji", "One Piece"), ("Usopp", "One Piece"), ("Tony Tony Chopper", "One Piece"),
+    ("Nico Robin", "One Piece"), ("Trafalgar D. Water Law", "One Piece"),
+    ("Goku", "Dragon Ball"), ("Vegeta", "Dragon Ball"), ("Gohan", "Dragon Ball"),
+    ("Piccolo", "Dragon Ball"), ("Bulma", "Dragon Ball"), ("Trunks", "Dragon Ball"),
     ("Tanjiro Kamado", "Demon Slayer"), ("Nezuko Kamado", "Demon Slayer"),
     ("Zenitsu Agatsuma", "Demon Slayer"), ("Giyu Tomioka", "Demon Slayer"),
+    ("Shinobu Kocho", "Demon Slayer"), ("Mitsuri Kanroji", "Demon Slayer"),
+    ("Kyojuro Rengoku", "Demon Slayer"), ("Inosuke Hashibira", "Demon Slayer"),
     ("Izuku Midoriya", "My Hero Academia"), ("Katsuki Bakugo", "My Hero Academia"),
     ("Shoto Todoroki", "My Hero Academia"), ("Ochaco Uraraka", "My Hero Academia"),
-    ("Sailor Moon", "Sailor Moon"), ("Usagi Tsukino", "Sailor Moon"),
-    ("Anya Forger", "Spy x Family"), ("Loid Forger", "Spy x Family"),
-    ("Yor Forger", "Spy x Family"), ("Gojo Satoru", "Jujutsu Kaisen"),
-    ("Yuji Itadori", "Jujutsu Kaisen"), ("Megumi Fushiguro", "Jujutsu Kaisen"),
-    ("Nobara Kugisaki", "Jujutsu Kaisen"), ("Mikasa Ackerman", "Attack on Titan"),
-    ("Eren Yeager", "Attack on Titan"), ("Levi Ackerman", "Attack on Titan"),
-    ("Light Yagami", "Death Note"), ("L", "Death Note"),
-    ("Edward Elric", "Fullmetal Alchemist"), ("Winry Rockbell", "Fullmetal Alchemist"),
-    ("Rem", "Re:Zero"), ("Emilia", "Re:Zero"), ("Rimuru Tempest", "That Time I Got Reincarnated as a Slime"),
-    ("Violet Evergarden", "Violet Evergarden"), ("Zero Two", "Darling in the Franxx"),
-    ("Haruhi Fujioka", "Ouran High School Host Club"), ("Tohru Honda", "Fruits Basket"),
-    ("Kyo Sohma", "Fruits Basket"), ("Shinobu Kocho", "Demon Slayer"),
-    ("Mitsuri Kanroji", "Demon Slayer"), ("Power", "Chainsaw Man"),
-    ("Denji", "Chainsaw Man"), ("Makima", "Chainsaw Man"),
+    ("All Might", "My Hero Academia"), ("Eijiro Kirishima", "My Hero Academia"),
+    ("Tomura Shigaraki", "My Hero Academia"), ("Himiko Toga", "My Hero Academia"),
+    ("Sailor Moon", "Sailor Moon"), ("Usagi Tsukino", "Sailor Moon"), ("Ami Mizuno", "Sailor Moon"),
+    ("Rei Hino", "Sailor Moon"), ("Anya Forger", "Spy x Family"), ("Loid Forger", "Spy x Family"),
+    ("Yor Forger", "Spy x Family"), ("Bond Forger", "Spy x Family"),
+    ("Gojo Satoru", "Jujutsu Kaisen"), ("Yuji Itadori", "Jujutsu Kaisen"),
+    ("Megumi Fushiguro", "Jujutsu Kaisen"), ("Nobara Kugisaki", "Jujutsu Kaisen"),
+    ("Yuta Okkotsu", "Jujutsu Kaisen"), ("Maki Zenin", "Jujutsu Kaisen"),
+    ("Kento Nanami", "Jujutsu Kaisen"), ("Suguru Geto", "Jujutsu Kaisen"),
+    ("Mikasa Ackerman", "Attack on Titan"), ("Eren Yeager", "Attack on Titan"),
+    ("Levi Ackerman", "Attack on Titan"), ("Armin Arlert", "Attack on Titan"),
+    ("Historia Reiss", "Attack on Titan"), ("Sasha Blouse", "Attack on Titan"),
+    ("Light Yagami", "Death Note"), ("L", "Death Note"), ("Misa Amane", "Death Note"),
+    ("Ryuk", "Death Note"), ("Edward Elric", "Fullmetal Alchemist"),
+    ("Winry Rockbell", "Fullmetal Alchemist"), ("Alphonse Elric", "Fullmetal Alchemist"),
+    ("Roy Mustang", "Fullmetal Alchemist"), ("Rem", "Re:Zero"), ("Emilia", "Re:Zero"),
+    ("Subaru Natsuki", "Re:Zero"), ("Ram", "Re:Zero"),
+    ("Rimuru Tempest", "That Time I Got Reincarnated as a Slime"),
+    ("Shuna", "That Time I Got Reincarnated as a Slime"),
+    ("Violet Evergarden", "Violet Evergarden"), ("Gilbert Bougainvillea", "Violet Evergarden"),
+    ("Zero Two", "Darling in the Franxx"), ("Hiro", "Darling in the Franxx"),
+    ("Haruhi Fujioka", "Ouran High School Host Club"), ("Tamaki Suoh", "Ouran High School Host Club"),
+    ("Tohru Honda", "Fruits Basket"), ("Kyo Sohma", "Fruits Basket"), ("Yuki Sohma", "Fruits Basket"),
+    ("Shigure Sohma", "Fruits Basket"), ("Power", "Chainsaw Man"), ("Denji", "Chainsaw Man"),
+    ("Makima", "Chainsaw Man"), ("Aki Hayakawa", "Chainsaw Man"),
+    ("Saitama", "One Punch Man"), ("Genos", "One Punch Man"), ("Tatsumaki", "One Punch Man"),
+    ("King", "One Punch Man"), ("Kageyama Tobio", "Haikyu!!"), ("Shoyo Hinata", "Haikyu!!"),
+    ("Kei Tsukishima", "Haikyu!!"), ("Toru Oikawa", "Haikyu!!"),
+    ("Senku Ishigami", "Dr. Stone"), ("Kohaku", "Dr. Stone"), ("Taiju Oki", "Dr. Stone"),
+    ("Gen Asagiri", "Dr. Stone"), ("Shinra Kusakabe", "Fire Force"), ("Arthur Boyle", "Fire Force"),
+    ("Maki Oze", "Fire Force"), ("Tamaki Kotatsu", "Fire Force"), ("Yato", "Noragami"),
+    ("Hiyori Iki", "Noragami"), ("Yukine", "Noragami"), ("Kanao Tsuyuri", "Demon Slayer"),
 ]
 DB_LOCK = asyncio.Lock()
 # Keep scheduler and manual Test Spawn from posting overlapping cards per guild.
@@ -57,7 +81,8 @@ async def init_db():
         await db.execute("""CREATE TABLE IF NOT EXISTS anime_guild_config (
             guild_id INTEGER PRIMARY KEY, spawn_channel_id INTEGER,
             leaderboard_channel_id INTEGER, interval_seconds INTEGER NOT NULL DEFAULT 7200,
-            enabled INTEGER NOT NULL DEFAULT 0, next_spawn_at REAL NOT NULL DEFAULT 0
+            enabled INTEGER NOT NULL DEFAULT 0, next_spawn_at REAL NOT NULL DEFAULT 0,
+            leaderboard_message_id INTEGER
         )""")
         await db.execute("""CREATE TABLE IF NOT EXISTS anime_active_spawn (
             guild_id INTEGER PRIMARY KEY, character_name TEXT NOT NULL,
@@ -74,6 +99,14 @@ async def init_db():
             character_name TEXT PRIMARY KEY, image_url TEXT NOT NULL,
             updated_at REAL NOT NULL
         )""")
+        columns = await (await db.execute("PRAGMA table_info(anime_guild_config)")).fetchall()
+        if "leaderboard_message_id" not in {column[1] for column in columns}:
+            await db.execute("ALTER TABLE anime_guild_config ADD COLUMN leaderboard_message_id INTEGER")
+        await db.execute("""CREATE TABLE IF NOT EXISTS anime_spawn_claims (
+            guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+            message_id INTEGER NOT NULL, claimed_at REAL NOT NULL,
+            PRIMARY KEY(guild_id, user_id, message_id)
+        )""")
         await db.commit()
 
 
@@ -88,11 +121,11 @@ async def get_config(guild_id):
         await db.execute("INSERT OR IGNORE INTO anime_guild_config(guild_id) VALUES(?)", (guild_id,))
         await db.commit()
     return {"guild_id": guild_id, "spawn_channel_id": None, "leaderboard_channel_id": None,
-            "interval_seconds": 7200, "enabled": 0, "next_spawn_at": 0}
+            "interval_seconds": 7200, "enabled": 0, "next_spawn_at": 0, "leaderboard_message_id": None}
 
 
 async def update_config(guild_id, **values):
-    allowed = {"spawn_channel_id", "leaderboard_channel_id", "interval_seconds", "enabled", "next_spawn_at"}
+    allowed = {"spawn_channel_id", "leaderboard_channel_id", "interval_seconds", "enabled", "next_spawn_at", "leaderboard_message_id"}
     values = {k: v for k, v in values.items() if k in allowed}
     await get_config(guild_id)
     if not values:
@@ -286,10 +319,11 @@ async def _spawn_card_locked(bot, guild_id, test=False):
                 gif_url=excluded.gif_url,spawned_at=excluded.spawned_at,expires_at=excluded.expires_at,
                 message_id=excluded.message_id,channel_id=excluded.channel_id""",
                 (guild_id, name, series, art_url, now, now + cfg["interval_seconds"], message.id, channel.id))
-            await db.execute(
-                "UPDATE anime_guild_config SET next_spawn_at=? WHERE guild_id=?",
-                (now + cfg["interval_seconds"], guild_id),
-            )
+            if not test:
+                await db.execute(
+                    "UPDATE anime_guild_config SET next_spawn_at=? WHERE guild_id=?",
+                    (now + cfg["interval_seconds"], guild_id),
+                )
             await db.commit()
     except aiosqlite.Error:
         log.exception("Anime spawn persistence failed for guild %s; removing posted card", guild_id)
@@ -316,11 +350,7 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
     async def on_submit(self, interaction: discord.Interaction):
         entered = " ".join(self.character_name.value.casefold().split())
         expected = " ".join(self.expected_name.casefold().split())
-        if entered != expected:
-            return await interaction.response.send_message(
-                "Not quite! Try another character name. 💗",
-                ephemeral=True,
-            )
+        status = "expired"
         async with DB_LOCK:
             async with aiosqlite.connect(DB_PATH) as db:
                 cur = await db.execute(
@@ -328,15 +358,35 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
                     (self.guild_id, self.expected_name),
                 )
                 row = await cur.fetchone()
-                if not row or row[0] < time.time() or row[1] != self.message_id:
-                    return await interaction.response.send_message(
-                        "This anime card has expired. Wait for the next spawn! 🌸", ephemeral=True)
-                await db.execute("""INSERT INTO anime_collection
-                    (guild_id,user_id,character_name,anime_title,collected_at,count)
-                    VALUES(?,?,?,?,?,1) ON CONFLICT(guild_id,user_id,character_name)
-                    DO UPDATE SET count=count+1,collected_at=excluded.collected_at""",
-                    (self.guild_id, interaction.user.id, self.expected_name, self.anime_title, time.time()))
-                await db.commit()
+                if row and row[0] >= time.time() and row[1] == self.message_id:
+                    if entered != expected:
+                        status = "wrong"
+                    else:
+                        try:
+                            await db.execute(
+                                "INSERT INTO anime_spawn_claims(guild_id,user_id,message_id,claimed_at) VALUES(?,?,?,?)",
+                                (self.guild_id, interaction.user.id, self.message_id, time.time()),
+                            )
+                            await db.execute("""INSERT INTO anime_collection
+                                (guild_id,user_id,character_name,anime_title,collected_at,count)
+                                VALUES(?,?,?,?,?,1) ON CONFLICT(guild_id,user_id,character_name)
+                                DO UPDATE SET count=count+1,collected_at=excluded.collected_at""",
+                                (self.guild_id, interaction.user.id, self.expected_name, self.anime_title, time.time()))
+                            await db.commit()
+                            status = "correct"
+                        except aiosqlite.IntegrityError:
+                            status = "duplicate"
+        if status == "expired":
+            return await interaction.response.send_message(
+                "This anime card has expired. Wait for the next spawn! 🌸", ephemeral=True)
+        if status == "wrong":
+            return await interaction.response.send_message(
+                "Not quite! Try another character name. 💗", ephemeral=True)
+        if status == "duplicate":
+            return await interaction.response.send_message(
+                "You already collected this card! 💗 Wait for the next spawn to collect another copy.",
+                ephemeral=True,
+            )
         art_url = await fetch_character_art(self.expected_name)
         await animate_interaction_success(
             interaction, f"{self.expected_name} Collected! 🎴",
@@ -451,7 +501,14 @@ class AnimePanelView(discord.ui.View):
     async def test_spawn(self, interaction, button):
         await interaction.response.defer(ephemeral=True, thinking=True)
         ok, msg = await spawn_card(interaction.client, self.guild_id, test=True)
-        await interaction.followup.send(msg, ephemeral=True)
+        if ok:
+            await animate_interaction_success(
+                interaction, "Anime Test Card Posted! 🎴",
+                f"{msg}\n\nThe test spawn completed successfully. 💗",
+                PINK, "🎴  ✧  🌸  ✧  💗",
+            )
+        else:
+            await interaction.followup.send(msg, ephemeral=True)
 
     @discord.ui.button(label="My Collection", emoji="📚", row=1)
     async def collection(self, interaction, button):
@@ -469,15 +526,25 @@ class AnimePanelView(discord.ui.View):
         await animate_interaction_success(interaction, "Anime Auto Spawn Updated!", f"Automatic anime spawning is now **{'ON' if enabled else 'OFF'}**. 🌸", PINK, "🔄  ✧  🌸  ✧  💗")
 
 
-def format_member_collection(rows):
-    """Format a member collection with real line breaks and count summary."""
+def format_member_collection(rows, max_chars=3500):
+    """Format a member collection within Discord's embed description limit."""
     total = sum(int(row[2]) for row in rows)
-    return (
-        f"**Unique cards:** {len(rows)}\n"
-        f"**Total cards owned:** {total}\n\n"
-        + ("\n".join(f"🎴 **{name}** — *{series}* ×{count}" for name, series, count in rows[:35])
-           or "This member has not collected any anime cards yet. ♡")
-    )
+    header = f"**Unique cards:** {len(rows)}\n**Total cards owned:** {total}\n\n"
+    if not rows:
+        return header + "This member has not collected any anime cards yet. ♡"
+    lines = [f"🎴 **{name}** — *{series}* ×{count}" for name, series, count in rows]
+    shown = []
+    for line in lines[:35]:
+        candidate = "\n".join(shown + [line])
+        if len(header) + len(candidate) > max_chars:
+            break
+        shown.append(line)
+    description = header + "\n".join(shown)
+    if len(shown) < len(rows):
+        note = f"\n\n… showing {len(shown)} of {len(rows)} cards."
+        if len(description) + len(note) <= max_chars:
+            description += note
+    return description
 
 
 async def show_collection(interaction):
@@ -488,7 +555,7 @@ async def show_collection(interaction):
         rows = await cur.fetchall()
     embed = discord.Embed(title=f"📚 {interaction.user.display_name}'s Anime Collection",
                           color=PINK, timestamp=discord.utils.utcnow())
-    embed.description = "\n".join(f"🎴 **{name}** — *{series}*  ×{count}" for name, series, count in rows) or "No cards yet! Catch an anime character to start your collection. ♡"
+    embed.description = format_member_collection(rows)
     embed.set_footer(text="Showing your 20 most recently collected unique cards")
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
@@ -519,13 +586,27 @@ async def post_leaderboard(bot, guild_id):
             channel = await bot.fetch_channel(channel_id)
         except (discord.HTTPException, discord.NotFound, discord.Forbidden):
             channel = None
-    if isinstance(channel, discord.TextChannel):
+    if not isinstance(channel, discord.TextChannel):
+        if channel_id:
+            log.warning("Anime leaderboard channel %s is unavailable or not a text channel in guild %s", channel_id, guild_id)
+        return
+    embed = await leaderboard_embed(guild_id)
+    saved_message_id = cfg.get("leaderboard_message_id")
+    if saved_message_id:
         try:
-            await channel.send(embed=await leaderboard_embed(guild_id))
-        except discord.HTTPException:
-            log.warning("Could not post Anime leaderboard in guild %s", guild_id)
-    elif channel_id:
-        log.warning("Anime leaderboard channel %s is unavailable or not a text channel in guild %s", channel_id, guild_id)
+            message = await channel.fetch_message(saved_message_id)
+            await message.edit(embed=embed)
+            return
+        except discord.NotFound:
+            log.info("Saved Anime leaderboard message was deleted; replacing it.")
+        except (discord.Forbidden, discord.HTTPException):
+            log.warning("Could not update Anime leaderboard in guild %s", guild_id)
+            return
+    try:
+        message = await channel.send(embed=embed)
+        await update_config(guild_id, leaderboard_message_id=message.id)
+    except discord.HTTPException:
+        log.warning("Could not post Anime leaderboard in guild %s", guild_id)
 
 
 async def run_spawn_scheduler(bot, now=None):
@@ -557,7 +638,10 @@ async def spawn_scheduler(bot):
     # before touching guild/channel state. Passing bot avoids importing bot.py
     # as a second module and constructing a second Discord client.
     await bot.wait_until_ready()
-    await run_spawn_scheduler(bot)
+    try:
+        await run_spawn_scheduler(bot)
+    except Exception:
+        log.exception("Anime scheduler pass failed; it will retry next tick.")
 
 
 def register_commands(bot):

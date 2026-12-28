@@ -440,7 +440,7 @@ async def show_collection(interaction):
         rows = await cur.fetchall()
     embed = discord.Embed(title=f"📚 {interaction.user.display_name}'s Anime Collection",
                           color=PINK, timestamp=discord.utils.utcnow())
-    embed.description = "\n".join(f"🎴 **{name}** — *{series}*  ×{count}" for name, series, count in rows) or "No cards yet! Catch an anime character to start your collection. ♡"
+    embed.description = format_member_collection(rows)
     embed.set_footer(text="Showing your 20 most recently collected unique cards")
     await interaction.response.send_message(embed=embed, ephemeral=True)
 

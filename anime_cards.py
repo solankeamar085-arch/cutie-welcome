@@ -227,6 +227,11 @@ def build_spawn_embed(name, series, art_url=None):
     return embed
 
 
+def format_channel_setting(channel_id):
+    """Display configured channel or a clear setup hint instead of <#None>."""
+    return f"<#{channel_id}>" if channel_id else "Not set • choose Set Channels"
+
+
 def is_spawn_due(next_spawn_at, now):
     """Treat an enabled guild with no saved schedule as due for its first spawn."""
     return not next_spawn_at or now >= next_spawn_at
@@ -580,8 +585,8 @@ def register_commands(bot):
                 "Collect anime characters from all kinds of anime—boys, girls and everyone! ✨\n\n"
                 "Use the buttons to set spawn/leaderboard channels, choose the timer, test a card, "
                 "view collections and rankings, or toggle automatic spawns.\n\n"
-                f"**Spawn channel:** <#{cfg['spawn_channel_id']}>\n"
-                f"**Leaderboard:** <#{cfg['leaderboard_channel_id']}>\n"
+                f"**Spawn channel:** {format_channel_setting(cfg['spawn_channel_id'])}\n"
+                f"**Leaderboard:** {format_channel_setting(cfg['leaderboard_channel_id'])}\n"
                 f"**Timer:** {cfg['interval_seconds'] // 60} minutes\n"
                 f"**Auto spawn:** {'ON' if cfg['enabled'] else 'OFF'}"
             ),

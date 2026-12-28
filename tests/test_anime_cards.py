@@ -13,6 +13,12 @@ import aiosqlite
 
 
 class AnimeCollectionTests(unittest.TestCase):
+    def test_unset_channel_setting_shows_setup_hint(self):
+        self.assertEqual(anime_cards.format_channel_setting(None), "Not set • choose Set Channels")
+
+    def test_configured_channel_setting_uses_channel_mention(self):
+        self.assertEqual(anime_cards.format_channel_setting(123456), "<#123456>")
+
     def test_six_hour_spawn_interval_is_exactly_21600_seconds(self):
         self.assertEqual(anime_cards.SPAWN_INTERVALS["6 hours"], 6 * 60 * 60)
 
@@ -97,7 +103,6 @@ class AnimeSchedulerRegressionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(list(inspect.signature(anime_cards.spawn_scheduler.coro).parameters), ["bot"])
         self.assertIn("spawn_scheduler.start(bot)", inspect.getsource(anime_cards.setup))
         self.assertNotIn("from bot import bot", inspect.getsource(anime_cards))
-
 
     async def test_loop_callback_waits_for_ready_then_runs_with_same_bot(self):
         class FakeBot:

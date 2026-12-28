@@ -47,6 +47,8 @@ CHARACTERS = [
     ("Denji", "Chainsaw Man"), ("Makima", "Chainsaw Man"),
 ]
 DB_LOCK = asyncio.Lock()
+# Keep scheduler and manual Test Spawn from posting overlapping cards per guild.
+SPAWN_LOCKS = {}
 
 
 async def init_db():
@@ -231,6 +233,13 @@ def is_spawn_due(next_spawn_at, now):
 
 
 async def spawn_card(bot, guild_id, test=False):
+    """Serialize spawn attempts per guild to prevent overlapping card posts."""
+    lock = SPAWN_LOCKS.setdefault(guild_id, asyncio.Lock())
+    async with lock:
+        return await _spawn_card_locked(bot, guild_id, test=test)
+
+
+async def _spawn_card_locked(bot, guild_id, test=False):
     cfg = await get_config(guild_id)
     # A manual test card must not replace a currently live scheduled card.
     if test:

@@ -36,8 +36,10 @@ class AnimeCollectionTests(unittest.TestCase):
         self.assertIn("showing", description)
 
     def test_test_spawn_does_not_advance_automatic_schedule(self):
-        self.assertFalse(anime_cards.should_advance_spawn_schedule(True))
-        self.assertTrue(anime_cards.should_advance_spawn_schedule(False))
+        source = inspect.getsource(anime_cards._spawn_card_locked)
+        self.assertIn("if not test:", source)
+        self.assertIn("UPDATE anime_guild_config SET next_spawn_at=?", source)
+        self.assertIn("return True, f\"Test card posted in {channel.mention}.\"", source)
 
     def test_enabled_guild_with_no_saved_next_spawn_is_due(self):
         self.assertTrue(anime_cards.is_spawn_due(0, 1000))

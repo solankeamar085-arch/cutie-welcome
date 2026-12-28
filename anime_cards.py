@@ -198,6 +198,15 @@ async def fetch_character_art(character_name):
     return None
 
 
+async def safe_fetch_character_art(character_name):
+    """Artwork is optional: isolate API/cache errors from card and collection flows."""
+    try:
+        return await fetch_character_art(character_name)
+    except Exception:
+        log.exception("Anime artwork lookup failed for %s; continuing without art.", character_name)
+        return None
+
+
 def build_spawn_embed(name, series, art_url=None):
     """Build a usable card even when public artwork APIs are unavailable."""
     embed = discord.Embed(
@@ -244,7 +253,7 @@ async def spawn_card(bot, guild_id, test=False):
     if not isinstance(channel, discord.TextChannel):
         return False, "Set a valid Anime Spawn Channel in /anime and check my channel permissions."
     name, series = random.choice(CHARACTERS)
-    art_url = await fetch_character_art(name)
+    art_url = await safe_fetch_character_art(name)
     embed = build_spawn_embed(name, series, art_url)
     view = SpawnCardView(guild_id, name, series, message_id=None)
     try:
@@ -302,7 +311,7 @@ class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
                     DO UPDATE SET count=count+1,collected_at=excluded.collected_at""",
                     (self.guild_id, interaction.user.id, self.expected_name, self.anime_title, time.time()))
                 await db.commit()
-        art_url = await fetch_character_art(self.expected_name)
+        art_url = await safe_fetch_character_art(self.expected_name)
         await animate_interaction_success(
             interaction, f"{self.expected_name} Collected! 🎴",
             f"**{self.expected_name}** — *{self.anime_title}*\n\nAdded to your collection successfully! 💗",

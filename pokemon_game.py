@@ -152,7 +152,7 @@ async def get_wild(guild_id: int) -> Optional[dict]:
     return dict(row) if row else None
 
 
-async def spawn_wild(guild_id: int, pokemon_name: str, pokemon_id: int, sprite_url: str, despawn_seconds: int, message_id: int):
+async def spawn_wild(guild_id: int, pokemon_name: str, pokemon_id: int, sprite_url: str, despawn_seconds: int, message_id: Optional[int] = None):
     now = time.time()
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("""

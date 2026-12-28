@@ -55,7 +55,8 @@ async def init_db():
         await db.execute("""CREATE TABLE IF NOT EXISTS anime_guild_config (
             guild_id INTEGER PRIMARY KEY, spawn_channel_id INTEGER,
             leaderboard_channel_id INTEGER, interval_seconds INTEGER NOT NULL DEFAULT 7200,
-            enabled INTEGER NOT NULL DEFAULT 0, next_spawn_at REAL NOT NULL DEFAULT 0
+            enabled INTEGER NOT NULL DEFAULT 0, next_spawn_at REAL NOT NULL DEFAULT 0,
+            leaderboard_message_id INTEGER
         )""")
         await db.execute("""CREATE TABLE IF NOT EXISTS anime_active_spawn (
             guild_id INTEGER PRIMARY KEY, character_name TEXT NOT NULL,
@@ -72,6 +73,9 @@ async def init_db():
             character_name TEXT PRIMARY KEY, image_url TEXT NOT NULL,
             updated_at REAL NOT NULL
         )""")
+        columns = await (await db.execute("PRAGMA table_info(anime_guild_config)")).fetchall()
+        if "leaderboard_message_id" not in {column[1] for column in columns}:
+            await db.execute("ALTER TABLE anime_guild_config ADD COLUMN leaderboard_message_id INTEGER")
         await db.commit()
 
 
@@ -86,11 +90,11 @@ async def get_config(guild_id):
         await db.execute("INSERT OR IGNORE INTO anime_guild_config(guild_id) VALUES(?)", (guild_id,))
         await db.commit()
     return {"guild_id": guild_id, "spawn_channel_id": None, "leaderboard_channel_id": None,
-            "interval_seconds": 7200, "enabled": 0, "next_spawn_at": 0}
+            "interval_seconds": 7200, "enabled": 0, "next_spawn_at": 0, "leaderboard_message_id": None}
 
 
 async def update_config(guild_id, **values):
-    allowed = {"spawn_channel_id", "leaderboard_channel_id", "interval_seconds", "enabled", "next_spawn_at"}
+    allowed = {"spawn_channel_id", "leaderboard_channel_id", "interval_seconds", "enabled", "next_spawn_at", "leaderboard_message_id"}
     values = {k: v for k, v in values.items() if k in allowed}
     await get_config(guild_id)
     if not values:
@@ -463,12 +467,32 @@ async def leaderboard_embed(guild_id):
 
 async def post_leaderboard(bot, guild_id):
     cfg = await get_config(guild_id)
-    channel = bot.get_channel(cfg.get("leaderboard_channel_id"))
-    if isinstance(channel, discord.TextChannel):
+    channel_id = cfg.get("leaderboard_channel_id")
+    channel = bot.get_channel(channel_id) if channel_id else None
+    if channel_id and not isinstance(channel, discord.TextChannel):
         try:
-            await channel.send(embed=await leaderboard_embed(guild_id))
-        except discord.HTTPException:
-            log.warning("Could not post Anime leaderboard in guild %s", guild_id)
+            channel = await bot.fetch_channel(channel_id)
+        except (discord.HTTPException, discord.NotFound, discord.Forbidden):
+            channel = None
+    if not isinstance(channel, discord.TextChannel):
+        return
+    embed = await leaderboard_embed(guild_id)
+    saved_message_id = cfg.get("leaderboard_message_id")
+    if saved_message_id:
+        try:
+            message = await channel.fetch_message(saved_message_id)
+            await message.edit(embed=embed)
+            return
+        except discord.NotFound:
+            log.info("Saved Anime leaderboard message was deleted; replacing it.")
+        except (discord.Forbidden, discord.HTTPException):
+            log.warning("Could not update Anime leaderboard in guild %s", guild_id)
+            return
+    try:
+        message = await channel.send(embed=embed)
+        await update_config(guild_id, leaderboard_message_id=message.id)
+    except discord.HTTPException:
+        log.warning("Could not post Anime leaderboard in guild %s", guild_id)
 
 
 async def run_spawn_scheduler(bot, now=None):

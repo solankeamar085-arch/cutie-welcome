@@ -64,6 +64,17 @@ class AnimeCollectionTests(unittest.TestCase):
         self.assertIsNone(bot.get_command("c.collection"))
 
 
+class AnimeSpawnPersistenceFailureTests(unittest.TestCase):
+    def test_active_spawn_db_failure_attempts_to_remove_posted_card(self):
+        source = inspect.getsource(anime_cards.spawn_card)
+        db_write = source.index("await db.commit()")
+        cleanup = source.index("await message.delete()", db_write)
+        self.assertLess(db_write, cleanup)
+        self.assertIn("except aiosqlite.Error:", source)
+        self.assertIn("removing orphan card", source)
+        self.assertIn("couldn't be saved", source)
+
+
 class AnimeSchedulerRegressionTests(unittest.IsolatedAsyncioTestCase):
     def test_scheduler_accepts_existing_bot_and_setup_passes_it(self):
         # Prevent a future regression to "from bot import bot", which imports

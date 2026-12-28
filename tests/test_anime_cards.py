@@ -64,6 +64,37 @@ class AnimeCollectionTests(unittest.TestCase):
         self.assertIsNone(bot.get_command("c.collection"))
 
 
+class AnimeLeaderboardPersistenceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_init_db_adds_leaderboard_message_id_to_existing_config_table(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "anime-test.sqlite3"
+            data_path = Path(tmp) / "data"
+            with patch.object(anime_cards, "DB_PATH", db_path), patch.object(anime_cards, "DATA_DIR", data_path):
+                async with aiosqlite.connect(db_path) as db:
+                    await db.execute("""
+                        CREATE TABLE anime_guild_config (
+                            guild_id INTEGER PRIMARY KEY, spawn_channel_id INTEGER,
+                            leaderboard_channel_id INTEGER, interval_seconds INTEGER NOT NULL DEFAULT 7200,
+                            enabled INTEGER NOT NULL DEFAULT 0, next_spawn_at REAL NOT NULL DEFAULT 0
+                        )
+                    """)
+                    await db.commit()
+                await anime_cards.init_db()
+                async with aiosqlite.connect(db_path) as db:
+                    columns = await (await db.execute("PRAGMA table_info(anime_guild_config)")).fetchall()
+                self.assertIn("leaderboard_message_id", {column[1] for column in columns})
+
+    async def test_update_config_persists_leaderboard_message_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "anime-test.sqlite3"
+            data_path = Path(tmp) / "data"
+            with patch.object(anime_cards, "DB_PATH", db_path), patch.object(anime_cards, "DATA_DIR", data_path):
+                await anime_cards.init_db()
+                await anime_cards.update_config(4321, leaderboard_message_id=8765)
+                cfg = await anime_cards.get_config(4321)
+                self.assertEqual(cfg["leaderboard_message_id"], 8765)
+
+
 class AnimeSchedulerRegressionTests(unittest.IsolatedAsyncioTestCase):
     def test_scheduler_accepts_existing_bot_and_setup_passes_it(self):
         # Prevent a future regression to "from bot import bot", which imports

@@ -24,6 +24,14 @@ class AnimeCollectionTests(unittest.TestCase):
     def test_due_spawn_is_due(self):
         self.assertTrue(anime_cards.is_spawn_due(1000, 1000))
 
+    def test_spawn_record_expired_card_is_inactive_even_if_guess_is_wrong(self):
+        # Modal validation must check card expiry before grading the submitted guess.
+        self.assertFalse(anime_cards.spawn_record_is_active((999, 456), 456, now=1000))
+
+    def test_spawn_record_requires_matching_message_and_future_expiry(self):
+        self.assertTrue(anime_cards.spawn_record_is_active((2000, 456), 456, now=1000))
+        self.assertFalse(anime_cards.spawn_record_is_active((2000, 456), 789, now=1000))
+
     def test_card_still_builds_when_artwork_api_returns_none(self):
         embed = anime_cards.build_spawn_embed("Anya Forger", "Spy x Family", None)
         self.assertIn("mysterious anime character appeared", embed.description)

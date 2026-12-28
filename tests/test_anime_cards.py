@@ -22,6 +22,23 @@ class AnimeCollectionTests(unittest.TestCase):
     def test_six_hour_spawn_interval_is_exactly_21600_seconds(self):
         self.assertEqual(anime_cards.SPAWN_INTERVALS["6 hours"], 6 * 60 * 60)
 
+    def test_character_roster_is_expanded_and_unique(self):
+        names = [name.casefold().strip() for name, _series in anime_cards.CHARACTERS]
+        self.assertGreaterEqual(len(anime_cards.CHARACTERS), 100)
+        self.assertEqual(len(names), len(set(names)))
+        self.assertTrue(all(name and series for name, series in anime_cards.CHARACTERS))
+
+    def test_collection_description_stays_under_discord_embed_limit(self):
+        rows = [("Character " + "X" * 90, "Anime Series " + "Y" * 90, 1) for _ in range(50)]
+        description = anime_cards.format_member_collection(rows)
+        self.assertLessEqual(len(description), 3500)
+        self.assertIn("Unique cards:** 50", description)
+        self.assertIn("showing", description)
+
+    def test_test_spawn_does_not_advance_automatic_schedule(self):
+        self.assertFalse(anime_cards.should_advance_spawn_schedule(True))
+        self.assertTrue(anime_cards.should_advance_spawn_schedule(False))
+
     def test_enabled_guild_with_no_saved_next_spawn_is_due(self):
         self.assertTrue(anime_cards.is_spawn_due(0, 1000))
 
@@ -71,6 +88,43 @@ class AnimeCollectionTests(unittest.TestCase):
         self.assertIsNone(bot.get_command("c.collection"))
 
 
+class AnimePersistenceRegressionTests(unittest.IsolatedAsyncioTestCase):
+    async def test_init_db_migrates_old_config_and_claim_table(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "anime-test.sqlite3"
+            data_path = Path(tmp) / "data"
+            with patch.object(anime_cards, "DB_PATH", db_path), patch.object(anime_cards, "DATA_DIR", data_path):
+                async with aiosqlite.connect(db_path) as db:
+                    await db.execute("""CREATE TABLE anime_guild_config (
+                        guild_id INTEGER PRIMARY KEY, spawn_channel_id INTEGER,
+                        leaderboard_channel_id INTEGER, interval_seconds INTEGER NOT NULL DEFAULT 7200,
+                        enabled INTEGER NOT NULL DEFAULT 0, next_spawn_at REAL NOT NULL DEFAULT 0
+                    )""")
+                    await db.commit()
+                await anime_cards.init_db()
+                async with aiosqlite.connect(db_path) as db:
+                    columns = await (await db.execute("PRAGMA table_info(anime_guild_config)")).fetchall()
+                    claim_table = await (await db.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table' AND name='anime_spawn_claims'"
+                    )).fetchone()
+                self.assertIn("leaderboard_message_id", {column[1] for column in columns})
+                self.assertIsNotNone(claim_table)
+
+    async def test_spawn_claim_primary_key_blocks_same_member_same_message(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "claims.sqlite3"
+            async with aiosqlite.connect(db_path) as db:
+                await db.execute("""CREATE TABLE anime_spawn_claims (
+                    guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+                    message_id INTEGER NOT NULL, claimed_at REAL NOT NULL,
+                    PRIMARY KEY(guild_id,user_id,message_id)
+                )""")
+                await db.execute("INSERT INTO anime_spawn_claims VALUES(?,?,?,?)", (1,2,3,10))
+                with self.assertRaises(aiosqlite.IntegrityError):
+                    await db.execute("INSERT INTO anime_spawn_claims VALUES(?,?,?,?)", (1,2,3,11))
+                await db.execute("INSERT INTO anime_spawn_claims VALUES(?,?,?,?)", (1,2,4,12))
+                await db.commit()
+
 class AnimeSpawnConcurrencyTests(unittest.IsolatedAsyncioTestCase):
     async def test_spawn_calls_for_same_guild_are_serialized(self):
         active = 0
@@ -94,6 +148,14 @@ class AnimeSpawnConcurrencyTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(calls, 2)
         self.assertEqual(maximum_active, 1)
+
+
+class AnimePanelSuccessFeedbackTests(unittest.TestCase):
+    def test_test_spawn_uses_animated_success_only_when_post_succeeds(self):
+        source = inspect.getsource(anime_cards.AnimePanelView.test_spawn)
+        self.assertIn("animate_interaction_success", source)
+        self.assertIn("if ok:", source)
+        self.assertIn("followup.send(msg, ephemeral=True)", source)
 
 
 class AnimeSchedulerRegressionTests(unittest.IsolatedAsyncioTestCase):
@@ -122,6 +184,13 @@ class AnimeSchedulerRegressionTests(unittest.IsolatedAsyncioTestCase):
             await anime_cards.spawn_scheduler.coro(fake_bot)
 
         self.assertEqual(called, [(fake_bot, True)])
+
+    async def test_scheduler_logs_pass_error_and_returns_for_next_tick(self):
+        class FakeBot:
+            async def wait_until_ready(self):
+                return None
+        with patch.object(anime_cards, "run_spawn_scheduler", side_effect=RuntimeError("temporary")):
+            await anime_cards.spawn_scheduler.coro(FakeBot())
 
     async def test_due_scheduler_passes_existing_bot_to_spawn(self):
         with tempfile.TemporaryDirectory() as tmp:

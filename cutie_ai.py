@@ -215,7 +215,161 @@ class AIPermissionSelect(discord.ui.Select):
         await interaction.response.edit_message(embed=build_panel_embed(interaction.guild, settings), view=AIControlPanel(self.guild_id))
 
 
-class AIControlPanel(discord.ui.View):
+
+
+ACTION_PERMISSION_OPTIONS = {
+    "view_channel": "View Channel",
+    "send_messages": "Send Messages",
+    "read_message_history": "Read Message History",
+    "embed_links": "Embed Links",
+    "attach_files": "Attach Files",
+    "manage_messages": "Manage Messages",
+    "connect": "Connect",
+    "speak": "Speak",
+}
+
+
+def parse_owner_action(raw: str) -> dict[str, Any] | None:
+    """Parse only explicit, bounded admin actions; never let Gemini invent executable actions."""
+    text = raw.strip()
+    match = __import__("re").fullmatch(r"create role ([A-Za-z0-9 _.-]{2,90})", text, flags=__import__("re").IGNORECASE)
+    if match:
+        name = " ".join(match.group(1).split())
+        return {"kind": "create_role", "name": name, "summary": f"Create a role named **{discord.utils.escape_markdown(name)}** with no elevated permissions."}
+    match = __import__("re").fullmatch(r"delete role (?:<@&)?(\d{15,22})>?", text, flags=__import__("re").IGNORECASE)
+    if match:
+        return {"kind": "delete_role", "role_id": int(match.group(1)), "summary": f"Delete role ID **{match.group(1)}**. Role members will lose this role."}
+    match = __import__("re").fullmatch(r"create channel ([A-Za-z0-9 _.-]{2,90})", text, flags=__import__("re").IGNORECASE)
+    if match:
+        name = "-".join(match.group(1).strip().lower().split())
+        return {"kind": "create_channel", "name": name, "summary": f"Create a text channel **#{discord.utils.escape_markdown(name)}** with default access."}
+    match = __import__("re").fullmatch(r"delete channel (?:<#)?(\d{15,22})>?", text, flags=__import__("re").IGNORECASE)
+    if match:
+        return {"kind": "delete_channel", "channel_id": int(match.group(1)), "summary": f"Delete channel ID **{match.group(1)}**. This cannot be undone by Discord."}
+    match = __import__("re").fullmatch(
+        r"set permission (?:<#)?(\d{15,22})>? (?:<@&)?(\d{15,22})>? ([a-z_]+) (allow|deny)",
+        text, flags=__import__("re").IGNORECASE,
+    )
+    if match and match.group(3).lower() in ACTION_PERMISSION_OPTIONS:
+        return {
+            "kind": "set_channel_permission", "channel_id": int(match.group(1)),
+            "role_id": int(match.group(2)), "permission": match.group(3).lower(),
+            "allow": match.group(4).lower() == "allow",
+            "summary": f"Set **{ACTION_PERMISSION_OPTIONS[match.group(3).lower()]}** for role ID **{match.group(2)}** in channel ID **{match.group(1)}** to **{match.group(4).upper()}**.",
+        }
+    return None
+
+
+class OwnerActionModal(discord.ui.Modal, title="CUTIE AI • Owner Action Request"):
+    action_text = discord.ui.TextInput(
+        label="Action syntax (exact supported commands)",
+        placeholder="create role Community Helper",
+        style=discord.TextStyle.short,
+        min_length=5,
+        max_length=180,
+        required=True,
+    )
+
+    def __init__(self, guild_id: int):
+        super().__init__(timeout=180)
+        self.guild_id = guild_id
+
+    async def on_submit(self, interaction: discord.Interaction) -> None:
+        if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
+            return await interaction.response.send_message("Only this server's owner can request an action. 🔒", ephemeral=True)
+        action = parse_owner_action(str(self.action_text.value))
+        if not action:
+            return await interaction.response.send_message(
+                "Unsupported action. Use: create role NAME • delete role ROLE_ID • create channel NAME • delete channel CHANNEL_ID • set permission CHANNEL_ID ROLE_ID permission allow/deny",
+                ephemeral=True,
+            )
+        embed = discord.Embed(
+            title="୨୧ CUTIE AI • Approval Required",
+            description="**Proposed action**\n" + action["summary"] + "\n\nNothing has changed yet. Press Approve to execute this exact action.",
+            color=discord.Color(0xF5B942),
+        )
+        embed.set_footer(text="Owner confirmation • One action • Permission and hierarchy checks run again")
+        await interaction.response.send_message(embed=embed, view=OwnerActionApprovalView(self.guild_id, action), ephemeral=True)
+
+
+class OwnerActionApprovalView(discord.ui.View):
+    def __init__(self, guild_id: int, action: dict[str, Any]):
+        super().__init__(timeout=120)
+        self.guild_id = guild_id
+        self.action = action
+
+    @discord.ui.button(label="Approve & Execute", emoji="✅", style=discord.ButtonStyle.success)
+    async def approve(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
+            return await interaction.response.send_message("Only this server's owner can approve this action. 🔒", ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        guild = interaction.guild
+        me = guild.me
+        action = self.action
+        try:
+            if action["kind"] == "create_role":
+                if not me.guild_permissions.manage_roles:
+                    raise PermissionError("CUTIE needs Manage Roles.")
+                role = await guild.create_role(name=action["name"], reason=f"CUTIE AI action approved by owner {interaction.user.id}")
+                result = f"Created role {role.mention}. No elevated permissions were granted."
+            elif action["kind"] == "delete_role":
+                role = guild.get_role(action["role_id"])
+                if not role:
+                    raise ValueError("That role was not found.")
+                if role.is_default() or role.managed or role >= me.top_role:
+                    raise PermissionError("Discord role hierarchy or managed-role protection prevents this deletion.")
+                if not me.guild_permissions.manage_roles:
+                    raise PermissionError("CUTIE needs Manage Roles.")
+                await role.delete(reason=f"CUTIE AI action approved by owner {interaction.user.id}")
+                result = f"Deleted role **{discord.utils.escape_markdown(role.name)}**."
+            elif action["kind"] == "create_channel":
+                if not me.guild_permissions.manage_channels:
+                    raise PermissionError("CUTIE needs Manage Channels.")
+                channel = await guild.create_text_channel(action["name"], reason=f"CUTIE AI action approved by owner {interaction.user.id}")
+                result = f"Created channel {channel.mention}."
+            elif action["kind"] == "delete_channel":
+                channel = guild.get_channel(action["channel_id"])
+                if not channel:
+                    raise ValueError("That channel was not found.")
+                if not me.guild_permissions.manage_channels:
+                    raise PermissionError("CUTIE needs Manage Channels.")
+                await channel.delete(reason=f"CUTIE AI action approved by owner {interaction.user.id}")
+                result = f"Deleted channel **{discord.utils.escape_markdown(channel.name)}**."
+            elif action["kind"] == "set_channel_permission":
+                channel = guild.get_channel(action["channel_id"])
+                role = guild.get_role(action["role_id"])
+                if not channel or not isinstance(channel, discord.abc.GuildChannel):
+                    raise ValueError("That channel was not found.")
+                if not role:
+                    raise ValueError("That role was not found.")
+                if role >= me.top_role:
+                    raise PermissionError("CUTIE cannot edit this role because it is at/above the bot's top role.")
+                if not me.guild_permissions.manage_channels:
+                    raise PermissionError("CUTIE needs Manage Channels to edit channel overwrites.")
+                await channel.set_permissions(
+                    role,
+                    **{action["permission"]: action["allow"]},
+                    reason=f"CUTIE AI permission change approved by owner {interaction.user.id}",
+                )
+                result = f"Updated **{ACTION_PERMISSION_OPTIONS[action['permission']]}** for **{discord.utils.escape_markdown(role.name)}** in **{discord.utils.escape_markdown(channel.name)}**."
+            else:
+                raise ValueError("Unknown action type.")
+            for item in self.children:
+                item.disabled = True
+            await interaction.edit_original_response(view=self)
+            await interaction.followup.send("୨୧ **CUTIE AI • Action completed** ✨\n" + result, ephemeral=True)
+        except (discord.HTTPException, ValueError, PermissionError) as exc:
+            await interaction.followup.send(f"୨୧ **CUTIE AI • Action not completed**\n{discord.utils.escape_markdown(str(exc))}", ephemeral=True)
+
+    @discord.ui.button(label="Reject", emoji="✖️", style=discord.ButtonStyle.danger)
+    async def reject(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
+            return await interaction.response.send_message("Only this server's owner can reject this action. 🔒", ephemeral=True)
+        for item in self.children:
+            item.disabled = True
+        await interaction.response.edit_message(content="Action rejected. No Discord changes were made. 💗", embed=None, view=self)
+
+\nclass AIControlPanel(discord.ui.View):
     def __init__(self, guild_id: int, settings: dict[str, Any] | None = None):
         super().__init__(timeout=300)
         self.guild_id = guild_id
@@ -263,7 +417,7 @@ class AIControlPanel(discord.ui.View):
         await save_settings(self.guild_id, settings)
         await interaction.response.edit_message(embed=build_panel_embed(interaction.guild, settings), view=AIControlPanel(self.guild_id, settings))
 
-    @discord.ui.button(label="Permission Scan", emoji="🔎", style=discord.ButtonStyle.success, row=4)
+    @discord.ui.button(label="Owner Action • Approval", emoji="🧰", style=discord.ButtonStyle.primary, row=5)\n    async def action_button(self, interaction: discord.Interaction, button: discord.ui.Button):\n        if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:\n            return await interaction.response.send_message("Only this server's owner can request actions. 🔒", ephemeral=True)\n        await interaction.response.send_modal(OwnerActionModal(self.guild_id))\n\n    @discord.ui.button(label="Permission Scan", emoji="🔎", style=discord.ButtonStyle.success, row=4)
     async def scan_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
             return await interaction.response.send_message("Only this server's owner can run the AI permission scan. 🔒", ephemeral=True)

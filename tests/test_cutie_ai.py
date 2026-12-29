@@ -1,4 +1,5 @@
-import asyncio\nimport unittest
+import asyncio
+import unittest
 
 import cutie_ai
 

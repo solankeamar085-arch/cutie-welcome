@@ -603,6 +603,18 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
             f"parent_id={thread.parent_id}, archived={thread.archived}, locked={thread.locked})"
         )
 
+    verified_role_text = (
+        f"Verified role: {verified.name} (id={verified.id})"
+        if verified else "Verified role: NOT FOUND"
+    )
+    unverified_role_text = (
+        f"Unverified role: {unverified.name} (id={unverified.id})"
+        if unverified else "Unverified role: NOT FOUND"
+    )
+    admin_role_text = ", ".join(
+        "{} (id={})".format(role.name, role.id) for role in admin_roles
+    ) or "None"
+
     lines = [
         "୨୧ CUTIE AI • COMPLETE READ-ONLY PERMISSION INVENTORY",
         f"Server: {discord.utils.escape_markdown(guild.name)} (id={guild.id})",
@@ -612,10 +624,10 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
         f"Bot permission flags granted: {len(bot_granted)}/{len(all_flags)}",
         "BOT GRANTED: " + (", ".join(bot_granted) or "None"),
         "BOT NOT GRANTED: " + (", ".join(bot_missing) or "None"),
-        f"Verified role: {verified.name + ' (id=' + str(verified.id) + ')' if verified else "Verified role: NOT FOUND",
-        f"Unverified role: {unverified.name + ' (id=' + str(unverified.id) + ')' if unverified else "Unverified role: NOT FOUND",
+        verified_role_text,
+        unverified_role_text,
         f"Guild roles scanned: {len(guild.roles)} | Administrator roles: {len(admin_roles)}",
-        "ADMIN ROLE GRANTS: " + (", ".join(f"{r.name} (id={r.id})" for r in admin_roles) or "None"),
+        "ADMIN ROLE GRANTS: " + admin_role_text,
         f"Channels/categories scanned: {len(channels)} | Types: {channel_type_counts}",
         f"Role overwrite pairs: {role_overwrite_count} | Member overwrite pairs: {member_overwrite_count}",
         f"Cached threads scanned: {len(thread_rows)}",

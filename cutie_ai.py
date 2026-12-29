@@ -66,7 +66,7 @@ PERMISSION_OPTIONS = {
     "speak": "Speak in Voice",
 }
 PERMISSION_KEYS = tuple(PERMISSION_OPTIONS)
-CHAT_HISTORY: dict[tuple[int, int], deque[tuple[str, str]]] = defaultdict(lambda: deque(maxlen=12)
+CHAT_HISTORY: dict[tuple[int, int], deque[tuple[str, str]]] = defaultdict(lambda: deque(maxlen=12))
 CHAT_COOLDOWNS: dict[tuple[int, int], float] = {}
 CHAT_COOLDOWN_SECONDS = 5
 CHAT_MESSAGE_MAX_LENGTH = 1500

@@ -66,7 +66,10 @@ PERMISSION_OPTIONS = {
     "speak": "Speak in Voice",
 }
 PERMISSION_KEYS = tuple(PERMISSION_OPTIONS)
-CHAT_HISTORY: dict[tuple[int, int], deque[tuple[str, str]]] = defaultdict(lambda: deque(maxlen=12))
+CHAT_HISTORY: dict[tuple[int, int], deque[tuple[str, str]]] = defaultdict(lambda: deque(maxlen=12)
+CHAT_COOLDOWNS: dict[tuple[int, int], float] = {}
+CHAT_COOLDOWN_SECONDS = 5
+CHAT_MESSAGE_MAX_LENGTH = 1500
 IMAGE_COOLDOWNS: dict[tuple[int, int], float] = {}
 IMAGE_COOLDOWN_SECONDS = 30
 # Keep provider requests bounded across all users/guilds to protect quotas and hosting.
@@ -739,11 +742,30 @@ async def handle_message(message: discord.Message) -> None:
             return
     if message.content.startswith(("!", "C.", "/")):
         return
+    prompt = message.content.strip()
+    if len(prompt) > CHAT_MESSAGE_MAX_LENGTH:
+        await message.reply(
+            f"Please keep your message under {CHAT_MESSAGE_MAX_LENGTH} characters so CUTIE can respond reliably. 💗",
+            mention_author=False,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+        return
+    cooldown_key = (message.guild.id, message.author.id)
+    now = time.monotonic()
+    last_request = CHAT_COOLDOWNS.get(cooldown_key, 0.0)
+    if now - last_request < CHAT_COOLDOWN_SECONDS:
+        return
+    CHAT_COOLDOWNS[cooldown_key] = now
+    if len(CHAT_COOLDOWNS) > 10000:
+        cutoff = now - CHAT_COOLDOWN_SECONDS
+        for key, stamp in list(CHAT_COOLDOWNS.items()):
+            if stamp < cutoff:
+                CHAT_COOLDOWNS.pop(key, None)
     key = (message.guild.id, message.channel.id)
     history = CHAT_HISTORY[key]
     async with message.channel.typing():
-        reply = await _gemini_reply(message.content, history, owner_mode, bool(settings["fun_enabled"]))
-    history.append(("User", message.content[:1500]))
+        reply = await _gemini_reply(prompt, history, owner_mode, bool(settings["fun_enabled"]))
+    history.append(("User", prompt[:CHAT_MESSAGE_MAX_LENGTH]))
     history.append(("CUTIE", reply[:1500]))
     allowed = discord.AllowedMentions.none()
     for start in range(0, len(reply), 1900):

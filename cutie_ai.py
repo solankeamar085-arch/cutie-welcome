@@ -815,12 +815,17 @@ def register_commands(bot: commands.Bot) -> None:
             remaining = max(1, int(IMAGE_COOLDOWN_SECONDS - (now - last_request)))
             return await interaction.response.send_message(f"Please wait {remaining}s before creating another image. This helps keep CUTIE fair for everyone. 💗", ephemeral=True)
         IMAGE_COOLDOWNS[cooldown_key] = now
+        try:
+            await interaction.response.defer(thinking=True)
+        except discord.HTTPException:
+            IMAGE_COOLDOWNS.pop(cooldown_key, None)
+            log.exception("Could not acknowledge CUTIE image generation interaction")
+            return
         if len(IMAGE_COOLDOWNS) > 10000:
             cutoff = now - IMAGE_COOLDOWN_SECONDS
             for key, stamp in list(IMAGE_COOLDOWNS.items()):
                 if stamp < cutoff:
                     IMAGE_COOLDOWNS.pop(key, None)
-        await interaction.response.defer(thinking=True)
         try:
             generated = await _gemini_generate_image(prompt)
             if not generated:

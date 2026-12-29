@@ -435,6 +435,15 @@ class OwnerActionApprovalView(discord.ui.View):
             await interaction.followup.send("୨୧ **CUTIE AI • Action completed** ✨\n" + result, ephemeral=True)
         except (discord.HTTPException, ValueError, PermissionError) as exc:
             await interaction.followup.send(f"୨୧ **CUTIE AI • Action not completed**\n{discord.utils.escape_markdown(str(exc))}", ephemeral=True)
+        except Exception:
+            log.exception("Unexpected error while executing owner-approved CUTIE AI action")
+            try:
+                await interaction.followup.send(
+                    "୨୧ **CUTIE AI • Action not completed**\nAn unexpected error occurred. Check the bot host logs; no success is being reported. 💗",
+                    ephemeral=True,
+                )
+            except discord.HTTPException:
+                log.warning("Could not send unexpected owner-action failure response.")
 
     @discord.ui.button(label="Reject", emoji="✖️", style=discord.ButtonStyle.danger)
     async def reject(self, interaction: discord.Interaction, button: discord.ui.Button):

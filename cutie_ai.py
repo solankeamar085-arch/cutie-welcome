@@ -237,6 +237,13 @@ ACTION_PERMISSION_OPTIONS = {
     "manage_messages": "Manage Messages",
     "connect": "Connect",
     "speak": "Speak",
+    "add_reactions": "Add Reactions",
+    "manage_threads": "Manage Threads",
+    "create_public_threads": "Create Public Threads",
+    "send_messages_in_threads": "Send Messages in Threads",
+    "use_external_emojis": "Use External Emojis",
+    "mention_everyone": "Mention @everyone and @here",
+    "use_application_commands": "Use Application Commands",
 }
 
 
@@ -265,7 +272,7 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
         return {
             "kind": "set_channel_permission", "channel_id": int(match.group(1)),
             "role_id": int(match.group(2)), "permission": match.group(3).lower(),
-            "allow": match.group(4).lower() == "allow",
+            "allow": True if match.group(4).lower() == "allow" else False if match.group(4).lower() == "deny" else None,
             "summary": f"Set **{ACTION_PERMISSION_OPTIONS[match.group(3).lower()]}** for role ID **{match.group(2)}** in channel ID **{match.group(1)}** to **{match.group(4).upper()}**.",
         }
     return None
@@ -291,7 +298,7 @@ class OwnerActionModal(discord.ui.Modal, title="CUTIE AI • Owner Action Reques
         action = parse_owner_action(str(self.action_text.value))
         if not action:
             return await interaction.response.send_message(
-                "Unsupported action. Use: create role NAME • delete role ROLE_ID • create channel NAME • delete channel CHANNEL_ID • set permission CHANNEL_ID ROLE_ID permission allow/deny",
+                "Unsupported action. Use: create role NAME • delete role ROLE_ID • create channel NAME • delete channel CHANNEL_ID • set permission CHANNEL_ID ROLE_ID permission allow/deny/reset. Use Discord channel/role mentions or IDs.",
                 ephemeral=True,
             )
         embed = discord.Embed(
@@ -483,7 +490,7 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
 
 def _system_prompt(owner_mode: bool, fun_enabled: bool) -> str:
     base = (
-        "You are CUTIE, the server's own cute, smart and professional AI assistant. "
+        "You are CUTIE, the server's own cute, smart and professional assistant. Speak in a warm, natural, feminine conversational style with gentle confidence and a friendly personality; do not sound robotic or like a canned chatbot. You are still an AI assistant, never claim to be a real human, and only explain that when directly relevant or asked. "
         "Never mention Google, Gemini, any model/provider, API, or backend unless the user explicitly asks "
         "what technology powers you. Do not introduce yourself or repeat a greeting unless the user asks; "
         "respond directly and naturally to the message. Be helpful, concise, warm and clever. "
@@ -496,7 +503,7 @@ def _system_prompt(owner_mode: bool, fun_enabled: bool) -> str:
         base += "Keep a focused, professional tone. "
     if owner_mode:
         base += (
-            "You are speaking privately with the server owner. Help with Discord administration, role/channel permissions, "
+            "You are speaking privately with the server owner. Help naturally with Discord administration, channel creation and organization, role and channel permission management, "
             "audit interpretation, Python/discord.py coding, debugging, architecture and GitHub workflows. "
             "You may explain or prepare an action plan, but do not claim to have scanned, changed, created, deleted, "
             "or fixed Discord resources unless a verified tool result confirms it. Never execute or recommend automatic "

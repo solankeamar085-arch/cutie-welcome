@@ -102,6 +102,15 @@ class CutieAITests(unittest.TestCase):
         self.assertIsNone(reset["allow"])
         self.assertEqual(reset["kind"], "set_channel_permission")
 
+    def test_owner_role_permission_preview_warns_on_admin_and_high_impact(self):
+        admin = cutie_ai.parse_owner_action("set role permission 234567890123456789 administrator allow")
+        manage_roles = cutie_ai.parse_owner_action("set role permission 234567890123456789 manage_roles allow")
+        send_messages = cutie_ai.parse_owner_action("set role permission 234567890123456789 send_messages allow")
+        self.assertIn("HIGH RISK", admin["summary"])
+        self.assertIn("Administrator access", admin["summary"])
+        self.assertIn("HIGH IMPACT", manage_roles["summary"])
+        self.assertNotIn("HIGH IMPACT", send_messages["summary"])
+
     def test_owner_action_parser_rejects_unapproved_or_unsafe_syntax(self):
         self.assertIsNone(cutie_ai.parse_owner_action("give administrator to everyone"))
         self.assertIsNone(cutie_ai.parse_owner_action("set permission 123456789012345678 234567890123456789 administrator allow"))

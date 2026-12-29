@@ -846,10 +846,10 @@ def register_commands(bot: commands.Bot) -> None:
                 if stamp < cutoff:
                     IMAGE_COOLDOWNS.pop(key, None)
         progress_frames = [
-            ("୨୧ CUTIE AI • Creating Image ✨", "🎨 Preparing your image…\\n\\nCUTIE is turning your prompt into artwork. Please wait a moment. 💗"),
-            ("୨୧ CUTIE AI • Painting Details 🌸", "🖌️ Working on colors, lighting and details…\\n\\nYour image is being generated. 💗"),
-            ("୨୧ CUTIE AI • Almost There 🪄", "✨ Finishing the artwork…\\n\\nCUTIE is still creating your image. 💗"),
-            ("୨୧ CUTIE AI • Adding Final Touches 💞", "🌷 Final details are in progress…\\n\\nAlmost ready! 💗"),
+            ("୨୧ CUTIE AI • Creating Image ✨", "🎨 Preparing your image…\n\nCUTIE is turning your prompt into artwork. Please wait a moment. 💗"),
+            ("୨୧ CUTIE AI • Painting Details 🌸", "🖌️ Working on colors, lighting and details…\n\nYour image is being generated. 💗"),
+            ("୨୧ CUTIE AI • Almost There 🪄", "✨ Finishing the artwork…\n\nCUTIE is still creating your image. 💗"),
+            ("୨୧ CUTIE AI • Adding Final Touches 💞", "🌷 Final details are in progress…\n\nAlmost ready! 💗"),
         ]
         progress_embed = discord.Embed(
             title=progress_frames[0][0],
@@ -889,7 +889,7 @@ def register_commands(bot: commands.Bot) -> None:
             file = discord.File(io.BytesIO(image_bytes), filename=filename)
             image_embed = discord.Embed(
                 title="୨୧ CUTIE AI • Your Image ✨",
-                description=f"**Your prompt**\\n{discord.utils.escape_markdown(prompt[:900])}",
+                description=f"**Your prompt**\n{discord.utils.escape_markdown(prompt[:900])}",
                 color=ACCENT,
             )
             image_embed.set_image(url=f"attachment://{filename}")
@@ -897,7 +897,7 @@ def register_commands(bot: commands.Bot) -> None:
             await interaction.followup.send(embed=image_embed, file=file)
             success_embed = discord.Embed(
                 title="୨୧ CUTIE AI • Image Created Successfully! 💗",
-                description="✨ Your artwork is ready!\\n\\nThank you for creating with CUTIE. ૮꒰ ˶• ༝ •˶꒱ა ♡",
+                description="✨ Your artwork is ready!\n\nThank you for creating with CUTIE. ૮꒰ ˶• ༝ •˶꒱ა ♡",
                 color=discord.Color.from_rgb(244, 184, 215),
             )
             success_embed.set_footer(text="CUTIE AI • Generation complete")
@@ -923,9 +923,12 @@ def register_commands(bot: commands.Bot) -> None:
                 color=discord.Color.red(),
             )
             try:
-                await progress_message.edit(embed=error_embed)
+                if progress_message:
+                    await progress_message.edit(embed=error_embed)
+                else:
+                    await interaction.followup.send(embed=error_embed, ephemeral=True)
             except discord.HTTPException:
-                await interaction.followup.send(embed=error_embed, ephemeral=True)
+                log.exception("Could not deliver CUTIE image delivery error status")
 
 
     bot.tree.add_command(group)

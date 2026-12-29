@@ -237,6 +237,7 @@ class AIChannelSelect(discord.ui.ChannelSelect):
             max_values=1,
             row=0 if target == "member" else 1,
         )
+        self.row = 0 if target == "member" else 1
         self.target = target
         self.guild_id = guild_id
 

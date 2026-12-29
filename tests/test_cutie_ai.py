@@ -62,6 +62,11 @@ class CutieAITests(unittest.TestCase):
         self.assertEqual(delete_role["kind"], "delete_role")
         self.assertEqual(delete_channel["kind"], "delete_channel")
         self.assertEqual(permission["kind"], "set_channel_permission")
+        role_permission = cutie_ai.parse_owner_action("set role permission 234567890123456789 manage_messages allow")
+        role_reset = cutie_ai.parse_owner_action("set role permission 234567890123456789 manage_messages reset")
+        self.assertEqual(role_permission["kind"], "set_role_permission")
+        self.assertTrue(role_permission["allow"])
+        self.assertIsNone(role_reset["allow"])
         reset = cutie_ai.parse_owner_action("set permission 123456789012345678 234567890123456789 send_messages reset")
         self.assertTrue(permission["allow"])
         self.assertIsNone(reset["allow"])
@@ -71,6 +76,7 @@ class CutieAITests(unittest.TestCase):
         self.assertIsNone(cutie_ai.parse_owner_action("give administrator to everyone"))
         self.assertIsNone(cutie_ai.parse_owner_action("set permission 123456789012345678 234567890123456789 administrator allow"))
         self.assertIsNone(cutie_ai.parse_owner_action("set permission 123456789012345678 234567890123456789 manage_roles allow"))
+        self.assertIsNone(cutie_ai.parse_owner_action("set role permission 234567890123456789 not_a_permission allow"))
 
 
 if __name__ == "__main__":

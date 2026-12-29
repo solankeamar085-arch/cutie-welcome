@@ -6,6 +6,7 @@ import asyncio
 import json
 import logging
 import io
+import time
 import os
 from collections import defaultdict, deque
 from typing import Any
@@ -31,7 +32,7 @@ def normalize_gemini_model(value: str | None) -> str:
 
 
 GEMINI_MODEL = normalize_gemini_model(os.getenv("GEMINI_MODEL"))
-GEMINI_IMAGE_MODEL = (os.getenv("GEMINI_IMAGE_MODEL") or "gemini-3.1-flash-lite-image").strip()
+GEMINI_IMAGE_MODEL = (os.getenv("GEMINI_IMAGE_MODEL") or "gemini-3.1-flash-lite-image").strip() or "gemini-3.1-flash-lite-image"
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 ACCENT = discord.Color(0xF4B8D7)
 DEFAULTS: dict[str, Any] = {
@@ -725,6 +726,16 @@ async def handle_message(message: discord.Message) -> None:
         await message.channel.send(reply[start:start + 1900], allowed_mentions=allowed)
 
 
+def validate_image_prompt(prompt: str) -> str:
+    """Normalize and validate a Discord image prompt before sending it to the provider."""
+    cleaned = (prompt or "").strip()
+    if not cleaned:
+        raise ValueError("Please describe the image you want CUTIE to generate.")
+    if len(cleaned) > 1000:
+        raise ValueError("Prompt is too long. Keep it under 1000 characters for a better result.")
+    return cleaned
+
+
 async def _gemini_generate_image(prompt: str) -> bytes | None:
     """Generate one image from a user prompt; returns raw image bytes or None."""
     if not GEMINI_API_KEY:
@@ -786,13 +797,24 @@ def register_commands(bot: commands.Bot) -> None:
     @app_commands.guild_only()
     @app_commands.describe(prompt="Describe the image you want CUTIE to create (max 1000 characters)")
     async def image_generate(interaction: discord.Interaction, prompt: str):
-        prompt = prompt.strip()
-        if not prompt:
-            return await interaction.response.send_message("Please describe the image you want CUTIE to generate. 🎨", ephemeral=True)
-        if len(prompt) > 1000:
-            return await interaction.response.send_message("Prompt is too long. Keep it under 1000 characters for a better result. ✨", ephemeral=True)
+        try:
+            prompt = validate_image_prompt(prompt)
+        except ValueError as exc:
+            return await interaction.response.send_message(discord.utils.escape_markdown(str(exc)), ephemeral=True)
         if not GEMINI_API_KEY:
             return await interaction.response.send_message("Image generation is not configured yet. The server owner needs to set GEMINI_API_KEY privately in the hosting environment. 🔑", ephemeral=True)
+        cooldown_key = (interaction.guild_id, interaction.user.id)
+        now = time.monotonic()
+        last_request = IMAGE_COOLDOWNS.get(cooldown_key, 0.0)
+        if now - last_request < IMAGE_COOLDOWN_SECONDS:
+            remaining = max(1, int(IMAGE_COOLDOWN_SECONDS - (now - last_request)))
+            return await interaction.response.send_message(f"Please wait {remaining}s before creating another image. This helps keep CUTIE fair for everyone. 💗", ephemeral=True)
+        IMAGE_COOLDOWNS[cooldown_key] = now
+        if len(IMAGE_COOLDOWNS) > 10000:
+            cutoff = now - IMAGE_COOLDOWN_SECONDS
+            for key, stamp in list(IMAGE_COOLDOWNS.items()):
+                if stamp < cutoff:
+                    IMAGE_COOLDOWNS.pop(key, None)
         await interaction.response.defer(thinking=True)
         try:
             image_bytes = await _gemini_generate_image(prompt)

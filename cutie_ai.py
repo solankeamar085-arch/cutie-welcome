@@ -340,11 +340,15 @@ class OwnerActionApprovalView(discord.ui.View):
         super().__init__(timeout=120)
         self.guild_id = guild_id
         self.action = action
+        self.execution_started = False
 
     @discord.ui.button(label="Approve & Execute", emoji="✅", style=discord.ButtonStyle.success)
     async def approve(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
             return await interaction.response.send_message("Only this server's owner can approve this action. 🔒", ephemeral=True)
+        if self.execution_started:
+            return await interaction.response.send_message("This approval has already been used or is currently executing. Submit a new owner action if needed. 🔒", ephemeral=True)
+        self.execution_started = True
         await interaction.response.defer(ephemeral=True, thinking=True)
         guild = interaction.guild
         me = guild.me

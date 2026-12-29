@@ -28,6 +28,14 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 - SQLite settings, ticket records and application statuses persist across bot restarts
 - Safe mention defaults; token is loaded from a private environment variable or local `.env`
 
+## CUTIE Gemini AI Assistant
+
+- `/cutie ai` — owner-only private Gemini AI Control Panel; select member chat and owner channels, toggle AI/public chat/fun-troll/private owner assistant, choose Administrator or individual permission profile, and run a read-only permission scan.
+- Member AI channel: natural Hindi/Hinglish/English chat, friendly banter and playful trolling (not harassment); owner channel responds only to the Discord server owner and provides professional server-admin and Python/discord.py developer assistance.
+- Gemini configuration: set `GEMINI_API_KEY` privately in hosting Environment Variables; optional `GEMINI_MODEL` defaults to `gemini-2.5-flash`. AI stays OFF until enabled in its panel.
+- Permission selections are a requested capability profile only. CUTIE cannot grant permissions to its own bot role through the panel; the server owner must grant those in Discord. Scan is read-only and no role/channel/permission changes are performed by AI without a separate explicit owner-approved action workflow.
+- Public and owner chat are separate; owner channel accepts messages from the Discord server owner only. AI replies suppress unintended mentions.
+
 ## CUTIE Music (mention commands)
 
 - Mention CUTIE in a server text channel: `@Cutie play Ranjha` (Discord mention syntax is handled automatically).
@@ -43,6 +51,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 |---|---|---|
 | `/setup` | Welcome/Goodbye/Banner control panel | Manage Server |
 | `/hex set` | Welcome/Goodbye Color Studio | Manage Server |
+| `/cutie ai` | Gemini AI Control Panel | Server Owner |
 | `/role-setup` | Button/Reaction Role studios | Role React Manager or Manage Server |
 | `/ticket setup` | Ticket & Apply Control Center | Manage Server |
 | `/ticket thumbnail panel:image` | Upload Ticket or Apply panel thumbnail | Manage Server |
@@ -62,6 +71,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 ## Repository structure
 
 - `bot.py` — startup, slash commands, member join/leave events, logging and module registration
+- `cutie_ai.py` — isolated Gemini AI chat, owner control panel, settings, permission profile and read-only audit
 - `music.py` — mention-driven music queue, strict title matching, voice playback, controls and saved 24/7 connection setting
 - `panel.py` — existing Welcome/Goodbye/Banner and color studios
 - `role_react.py` — existing button/reaction role panels, persistent role views and role permissions

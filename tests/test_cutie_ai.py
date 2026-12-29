@@ -133,3 +133,34 @@ class ImageConcurrencyCleanupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(semaphore._value, before)
         await cleanup
         self.assertEqual(semaphore._value, before + 1)
+
+
+class ChatHistoryBoundTests(unittest.TestCase):
+    def setUp(self):
+        cutie_ai.CHAT_HISTORY.clear()
+        cutie_ai.CHAT_HISTORY_MAX_KEYS = 3
+
+    def tearDown(self):
+        cutie_ai.CHAT_HISTORY.clear()
+        cutie_ai.CHAT_HISTORY_MAX_KEYS = 2000
+
+    def test_history_store_is_bounded_and_evicts_least_recent_key(self):
+        keys = [(1, 2, user_id) for user_id in (10, 20, 30)]
+        for key in keys:
+            cutie_ai.get_chat_history(key).append(("User", str(key[2])))
+        # Refresh key 10 so key 20 becomes the least-recently-used entry.
+        cutie_ai.get_chat_history(keys[0])
+        cutie_ai.get_chat_history((1, 2, 40))
+        self.assertEqual(len(cutie_ai.CHAT_HISTORY), 3)
+        self.assertIn(keys[0], cutie_ai.CHAT_HISTORY)
+        self.assertNotIn(keys[1], cutie_ai.CHAT_HISTORY)
+        self.assertIn(keys[2], cutie_ai.CHAT_HISTORY)
+
+    def test_each_user_keeps_an_independent_bounded_deque(self):
+        first = cutie_ai.get_chat_history((1, 2, 10))
+        second = cutie_ai.get_chat_history((1, 2, 20))
+        first.extend(("User", str(index)) for index in range(20))
+        second.append(("User", "private message"))
+        self.assertEqual(len(first), 12)
+        self.assertEqual(list(second), [("User", "private message")])
+

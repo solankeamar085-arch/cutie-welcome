@@ -1,4 +1,4 @@
-import unittest
+import asyncio\nimport unittest
 
 import cutie_ai
 
@@ -110,3 +110,16 @@ class CutieAITests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ImageConcurrencyCleanupTests(unittest.IsolatedAsyncioTestCase):
+    async def test_slot_is_released_only_after_worker_finishes(self):
+        semaphore = cutie_ai.IMAGE_GENERATION_SEMAPHORE
+        await semaphore.acquire()
+        before = semaphore._value
+        worker = asyncio.create_task(asyncio.sleep(0.04))
+        cleanup = asyncio.create_task(cutie_ai._release_image_slot_when_worker_finishes(worker))
+        await asyncio.sleep(0)
+        self.assertEqual(semaphore._value, before)
+        await cleanup
+        self.assertEqual(semaphore._value, before + 1)

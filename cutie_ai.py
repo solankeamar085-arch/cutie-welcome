@@ -540,7 +540,7 @@ class AIControlPanel(discord.ui.View):
         chunks = split_permission_report(report)
         for index, chunk in enumerate(chunks, start=1):
             await interaction.followup.send(
-                f"୨୧ CUTIE AI • Permission Scan ({index}/{len(chunks)})\\n" + chunk,
+                f"୨୧ CUTIE AI • Permission Scan ({index}/{len(chunks)})\n" + chunk,
                 ephemeral=True,
             )
 

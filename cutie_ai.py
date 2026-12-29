@@ -66,7 +66,7 @@ PERMISSION_OPTIONS = {
     "speak": "Speak in Voice",
 }
 PERMISSION_KEYS = tuple(PERMISSION_OPTIONS)
-CHAT_HISTORY: dict[tuple[int, int], deque[tuple[str, str]]] = defaultdict(lambda: deque(maxlen=12))
+CHAT_HISTORY: dict[tuple[int, int, int], deque[tuple[str, str]]] = defaultdict(lambda: deque(maxlen=12))
 CHAT_COOLDOWNS: dict[tuple[int, int], float] = {}
 CHAT_COOLDOWN_SECONDS = 5
 CHAT_MESSAGE_MAX_LENGTH = 1500
@@ -761,7 +761,7 @@ async def handle_message(message: discord.Message) -> None:
         for key, stamp in list(CHAT_COOLDOWNS.items()):
             if stamp < cutoff:
                 CHAT_COOLDOWNS.pop(key, None)
-    key = (message.guild.id, message.channel.id)
+    key = (message.guild.id, message.channel.id, message.author.id)
     history = CHAT_HISTORY[key]
     async with message.channel.typing():
         reply = await _gemini_reply(prompt, history, owner_mode, bool(settings["fun_enabled"]))

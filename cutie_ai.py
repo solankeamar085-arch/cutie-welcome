@@ -534,7 +534,14 @@ class AIControlPanel(discord.ui.View):
             return await interaction.response.send_message("Only this server's owner can run the AI permission scan. 🔒", ephemeral=True)
         await interaction.response.defer(ephemeral=True, thinking=True)
         report = await build_permission_report(interaction.guild, interaction.guild.me)
-        await interaction.followup.send(report, ephemeral=True)
+        # Discord message content is limited to 2000 characters. Send every
+        # audit section as a separate ephemeral part instead of failing on
+        # larger servers or silently truncating the inventory.
+        for index, chunk in enumerate(split_permission_report(report), start=1):
+            await interaction.followup.send(
+                f\"୨୧ CUTIE AI • Permission Scan ({index}/{len(split_permission_report(report))})\\n\" + chunk,
+                ephemeral=True,
+            )
 
 
 def _permission_flag_names() -> dict[str, str]:

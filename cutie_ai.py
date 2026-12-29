@@ -535,15 +535,20 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
     lines.append(f"Visible text channels: **{len(visible)}**")
     lines.append("Channel overwrite detail (sample):")
     overwrite_rows = []
-    for channel in guild.text_channels[:20]:
-        for role in guild.roles[:25]:
+    overwrite_count = 0
+    for channel in guild.text_channels:
+        for role in guild.roles:
             overwrite = channel.overwrites_for(role)
             explicit = [key for key in ACTION_PERMISSION_OPTIONS if getattr(overwrite, key, None) is not None]
             if explicit:
+                overwrite_count += 1
                 allow = [ACTION_PERMISSION_OPTIONS[key] for key in explicit if getattr(overwrite, key) is True]
                 deny = [ACTION_PERMISSION_OPTIONS[key] for key in explicit if getattr(overwrite, key) is False]
                 overwrite_rows.append(f"#{discord.utils.escape_markdown(channel.name)} / {discord.utils.escape_markdown(role.name)}: allow[{', '.join(allow[:5])}] deny[{', '.join(deny[:5])}]")
-    lines.extend(overwrite_rows[:8] or ["No explicit sampled role overwrites found."])
+    lines.append(f"Explicit role/channel overwrite pairs scanned: **{overwrite_count}**")
+    lines.extend(overwrite_rows[:8] or ["No explicit role/channel overwrites found."])
+    if len(overwrite_rows) > 8:
+        lines.append(f"Additional overwrite detail rows: **{len(overwrite_rows) - 8}** (scan counted all; report lists first 8).")
     if hidden:
         lines.append("Hidden from bot: " + ", ".join(discord.utils.escape_markdown(name) for name in hidden[:12]))
     lines.extend([

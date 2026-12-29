@@ -4,6 +4,10 @@ import cutie_ai
 
 
 class CutieAITests(unittest.TestCase):
+    def test_image_generation_is_bounded_and_has_provider_timeout(self):
+        self.assertEqual(cutie_ai.IMAGE_GENERATION_TIMEOUT_SECONDS, 120)
+        self.assertEqual(cutie_ai.IMAGE_GENERATION_SEMAPHORE._value, 2)
+
     def test_image_prompt_validation_trims_and_enforces_length(self):
         self.assertEqual(cutie_ai.validate_image_prompt("  cute cat  "), "cute cat")
         with self.assertRaises(ValueError):

@@ -174,3 +174,16 @@ class ChatHistoryBoundTests(unittest.TestCase):
         self.assertEqual(len(first), 12)
         self.assertEqual(list(second), [("User", "private message")])
 
+
+
+class CooldownPruningTests(unittest.TestCase):
+    def test_prune_removes_expired_and_hard_caps_active_entries(self):
+        cooldowns = {(1, user): float(user) for user in range(1, 8)}
+        cutie_ai.prune_cooldown_map(cooldowns, now=10.0, ttl=4.0, max_entries=3)
+        self.assertEqual(len(cooldowns), 3)
+        self.assertEqual(set(cooldowns), {(1, 5), (1, 6), (1, 7)})
+
+    def test_prune_keeps_recent_entries_when_under_cap(self):
+        cooldowns = {(1, 1): 8.0, (1, 2): 9.5}
+        cutie_ai.prune_cooldown_map(cooldowns, now=10.0, ttl=4.0, max_entries=10)
+        self.assertEqual(cooldowns, {(1, 1): 8.0, (1, 2): 9.5})

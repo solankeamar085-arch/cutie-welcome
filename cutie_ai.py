@@ -34,9 +34,13 @@ def normalize_gemini_model(value: str | None) -> str:
 GEMINI_MODEL = normalize_gemini_model(os.getenv("GEMINI_MODEL"))
 GEMINI_IMAGE_MODEL = (os.getenv("GEMINI_IMAGE_MODEL") or "gemini-3.1-flash-lite-image").strip() or "gemini-3.1-flash-lite-image"
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
+GROQ_MODEL = (os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b").strip() or "openai/gpt-oss-120b"
+AI_PROVIDER_OPTIONS = {"gemini": "First AI • Gemini", "groq": "Second AI • Groq"}
 ACCENT = discord.Color(0xF4B8D7)
 DEFAULTS: dict[str, Any] = {
     "enabled": 0,
+    "ai_provider": "gemini",
     "member_channel_id": None,
     "owner_channel_id": None,
     "public_chat_enabled": 1,
@@ -187,15 +191,18 @@ def selected_permission_summary(settings: dict[str, Any]) -> str:
 def build_panel_embed(guild: discord.Guild, settings: dict[str, Any]) -> discord.Embed:
     member_channel = guild.get_channel(settings.get("member_channel_id")) if settings.get("member_channel_id") else None
     owner_channel = guild.get_channel(settings.get("owner_channel_id")) if settings.get("owner_channel_id") else None
+    provider = settings.get("ai_provider", "gemini")
     embed = discord.Embed(
-        title="୨୧ CUTIE AI • Gemini Control Center",
+        title="୨୧ CUTIE AI • Control Center",
         description=(
-            "Professional AI assistant • Member chat • Owner tools • Permission audit\n"
+            "Dual AI assistant • Gemini + Groq • Member chat • Owner tools • Permission audit\n"
             "Changes save automatically. Sensitive Discord actions always require owner approval."
         ),
         color=ACCENT,
     )
     embed.add_field(name="AI Status", value="🟢 ON" if settings["enabled"] else "🔴 OFF", inline=True)
+    embed.add_field(name="Active AI", value=AI_PROVIDER_OPTIONS.get(provider, AI_PROVIDER_OPTIONS["gemini"]), inline=True)
+    embed.add_field(name="Provider Availability", value=f"Gemini: {'Ready' if GEMINI_API_KEY else 'API key missing'} • Groq: {'Ready' if GROQ_API_KEY else 'API key missing'}", inline=False)
     embed.add_field(name="Member Chat", value="🟢 ON" if settings["public_chat_enabled"] else "🔴 OFF", inline=True)
     embed.add_field(name="Fun / Friendly Troll", value="🟢 ON" if settings["fun_enabled"] else "🔴 OFF", inline=True)
     embed.add_field(name="Owner Assistant", value="🟢 ON" if settings["owner_assistant_enabled"] else "🔴 OFF", inline=True)
@@ -211,7 +218,7 @@ def build_panel_embed(guild: discord.Guild, settings: dict[str, Any]) -> discord
         ),
         inline=False,
     )
-    embed.set_footer(text="♡ CUTIE AI • Gemini powered • Owner-only configuration")
+    embed.set_footer(text="♡ CUTIE AI • Dual-provider • Owner-only configuration")
     return embed
 
 
@@ -511,6 +518,23 @@ class AIControlPanel(discord.ui.View):
             return await interaction.response.send_message("Only this server's owner can configure CUTIE AI. 🔒", ephemeral=True)
         settings = await get_settings(self.guild_id)
         settings[key] = 0 if settings.get(key) else 1
+        settings["updated_by"] = interaction.user.id
+        await save_settings(self.guild_id, settings)
+        await interaction.response.edit_message(embed=build_panel_embed(interaction.guild, settings), view=AIControlPanel(self.guild_id, settings))
+
+    @discord.ui.button(label="First AI • Gemini", emoji="🌸", style=discord.ButtonStyle.primary, row=2)
+    async def gemini_provider(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._set_provider(interaction, "gemini")
+
+    @discord.ui.button(label="Second AI • Groq", emoji="⚡", style=discord.ButtonStyle.secondary, row=2)
+    async def groq_provider(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._set_provider(interaction, "groq")
+
+    async def _set_provider(self, interaction: discord.Interaction, provider: str) -> None:
+        if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
+            return await interaction.response.send_message("Only this server owner can switch CUTIE AI providers. 🔒", ephemeral=True)
+        settings = await get_settings(self.guild_id)
+        settings["ai_provider"] = provider
         settings["updated_by"] = interaction.user.id
         await save_settings(self.guild_id, settings)
         await interaction.response.edit_message(embed=build_panel_embed(interaction.guild, settings), view=AIControlPanel(self.guild_id, settings))

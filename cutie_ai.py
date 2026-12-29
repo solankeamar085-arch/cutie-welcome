@@ -244,6 +244,19 @@ ACTION_PERMISSION_OPTIONS = {
     "use_external_emojis": "Use External Emojis",
     "mention_everyone": "Mention @everyone and @here",
     "use_application_commands": "Use Application Commands",
+    "manage_nicknames": "Manage Nicknames",
+    "change_nickname": "Change Nickname",
+    "create_instant_invite": "Create Invite",
+    "manage_events": "Manage Events",
+    "send_tts_messages": "Send TTS Messages",
+    "priority_speaker": "Priority Speaker",
+    "stream": "Go Live",
+    "use_voice_activation": "Use Voice Activity",
+    "request_to_speak": "Request to Speak",
+    "manage_emojis": "Manage Emojis and Stickers",
+    "use_external_stickers": "Use External Stickers",
+    "send_polls": "Send Polls",
+    "create_events": "Create Events",
 }
 
 
@@ -275,6 +288,18 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
             "allow": True if match.group(4).lower() == "allow" else False if match.group(4).lower() == "deny" else None,
             "summary": f"Set **{ACTION_PERMISSION_OPTIONS[match.group(3).lower()]}** for role ID **{match.group(2)}** in channel ID **{match.group(1)}** to **{match.group(4).upper()}**.",
         }
+    match = __import__("re").fullmatch(
+        r"set role permission (?:<@&)?(\\d{15,22})>? ([a-z_]+) (allow|deny|reset)",
+        text, flags=__import__("re").IGNORECASE,
+    )
+    if match and match.group(2).lower() in PERMISSION_OPTIONS:
+        state = match.group(3).lower()
+        return {
+            "kind": "set_role_permission", "role_id": int(match.group(1)),
+            "permission": match.group(2).lower(),
+            "allow": True if state == "allow" else False if state == "deny" else None,
+            "summary": f"Set **{PERMISSION_OPTIONS[match.group(2).lower()]}** for role ID **{match.group(1)}** to **{state.upper()}**. This changes server-wide role permissions.",
+        }
     return None
 
 
@@ -298,7 +323,7 @@ class OwnerActionModal(discord.ui.Modal, title="CUTIE AI • Owner Action Reques
         action = parse_owner_action(str(self.action_text.value))
         if not action:
             return await interaction.response.send_message(
-                "Unsupported action. Use: create role NAME • delete role ROLE_ID • create channel NAME • delete channel CHANNEL_ID • set permission CHANNEL_ID ROLE_ID permission allow/deny/reset. Use Discord channel/role mentions or IDs.",
+                "Unsupported action. Use: create role NAME • delete role ROLE_ID • create channel NAME • delete channel CHANNEL_ID • set permission CHANNEL_ID ROLE_ID permission allow/deny/reset • set role permission ROLE_ID permission allow/deny/reset. Use Discord channel/role mentions or IDs.",
                 ephemeral=True,
             )
         embed = discord.Embed(
@@ -353,6 +378,21 @@ class OwnerActionApprovalView(discord.ui.View):
                     raise PermissionError("CUTIE needs Manage Channels.")
                 await channel.delete(reason=f"CUTIE AI action approved by owner {interaction.user.id}")
                 result = f"Deleted channel **{discord.utils.escape_markdown(channel.name)}**."
+            elif action["kind"] == "set_role_permission":
+                role = guild.get_role(action["role_id"])
+                if not role:
+                    raise ValueError("That role was not found.")
+                if role.is_default() or role.managed or role >= me.top_role:
+                    raise PermissionError("Discord role hierarchy or managed-role protection prevents this edit.")
+                if not me.guild_permissions.manage_roles:
+                    raise PermissionError("CUTIE needs Manage Roles to edit server-wide role permissions.")
+                updated_permissions = discord.Permissions(role.permissions.value)
+                if action["allow"] is None:
+                    updated_permissions.value &= ~getattr(discord.Permissions.none(), action["permission"]).__class__(getattr(discord.Permissions.none(), action["permission"])).value if False else ~(1 << list(discord.Permissions.VALID_FLAGS).index(action["permission"]))
+                else:
+                    setattr(updated_permissions, action["permission"], action["allow"])
+                await role.edit(permissions=updated_permissions, reason=f"CUTIE AI role permission change approved by owner {interaction.user.id}")
+                result = f"Updated server-wide **{PERMISSION_OPTIONS[action['permission']]}** for role **{discord.utils.escape_markdown(role.name)}**."
             elif action["kind"] == "set_channel_permission":
                 channel = guild.get_channel(action["channel_id"])
                 role = guild.get_role(action["role_id"])

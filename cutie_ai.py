@@ -237,7 +237,11 @@ class AIChannelSelect(discord.ui.ChannelSelect):
             max_values=1,
             row=0 if target == "member" else 1,
         )
+        # discord.py View layout uses the internal row slot when placing items.
+        # Explicitly set both public and backing row values to keep the two
+        # full-width channel selects on separate rows in all supported versions.
         self.row = 0 if target == "member" else 1
+        self._row = 0 if target == "member" else 1
         self.target = target
         self.guild_id = guild_id
 

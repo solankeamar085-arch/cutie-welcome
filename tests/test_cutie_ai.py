@@ -136,6 +136,15 @@ class ImageConcurrencyCleanupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(semaphore._value, before + 1)
 
 
+class OwnerApprovalViewTests(unittest.TestCase):
+    def test_approval_view_disables_both_controls_after_decision(self):
+        view = cutie_ai.OwnerActionApprovalView(123, {"kind": "create_role", "name": "Test"})
+        self.assertEqual(len(view.children), 2)
+        self.assertTrue(all(not item.disabled for item in view.children))
+        view._disable_controls()
+        self.assertTrue(all(item.disabled for item in view.children))
+
+
 class ChatHistoryBoundTests(unittest.TestCase):
     def setUp(self):
         cutie_ai.CHAT_HISTORY.clear()

@@ -845,26 +845,83 @@ def register_commands(bot: commands.Bot) -> None:
             for key, stamp in list(IMAGE_COOLDOWNS.items()):
                 if stamp < cutoff:
                     IMAGE_COOLDOWNS.pop(key, None)
+        progress_frames = [
+            ("୨୧ CUTIE AI • Creating Image ✨", "🎨 Preparing your image…\\n\\nCUTIE is turning your prompt into artwork. Please wait a moment. 💗"),
+            ("୨୧ CUTIE AI • Painting Details 🌸", "🖌️ Working on colors, lighting and details…\\n\\nYour image is being generated. 💗"),
+            ("୨୧ CUTIE AI • Almost There 🪄", "✨ Finishing the artwork…\\n\\nCUTIE is still creating your image. 💗"),
+            ("୨୧ CUTIE AI • Adding Final Touches 💞", "🌷 Final details are in progress…\\n\\nAlmost ready! 💗"),
+        ]
+        progress_embed = discord.Embed(
+            title=progress_frames[0][0],
+            description=progress_frames[0][1],
+            color=ACCENT,
+        )
+        progress_embed.set_footer(text="CUTIE AI • Image generation in progress")
         try:
-            generated = await _gemini_generate_image(prompt)
+            progress_message = await interaction.followup.send(embed=progress_embed, wait=True)
+            generation_task = asyncio.create_task(_gemini_generate_image(prompt))
+            frame_index = 0
+            while True:
+                try:
+                    generated = await asyncio.wait_for(asyncio.shield(generation_task), timeout=4.0)
+                    break
+                except asyncio.TimeoutError:
+                    frame_index = (frame_index + 1) % len(progress_frames)
+                    title, description = progress_frames[frame_index]
+                    animated_embed = discord.Embed(title=title, description=description, color=ACCENT)
+                    animated_embed.set_footer(text="CUTIE AI • Image generation in progress")
+                    try:
+                        await progress_message.edit(embed=animated_embed)
+                    except discord.HTTPException:
+                        log.warning("Could not update CUTIE image progress message")
             if not generated:
-                return await interaction.followup.send("The image model returned no image this time. Try a clearer prompt or a different description. 💗")
+                failed_embed = discord.Embed(
+                    title="୨୧ CUTIE AI • Image Not Ready 💗",
+                    description="The image model returned no image this time. Try a clearer prompt or a different description.",
+                    color=discord.Color.orange(),
+                )
+                await progress_message.edit(embed=failed_embed)
+                return
             image_bytes, mime_type = generated
             extension = {"image/jpeg": "jpg", "image/webp": "webp"}.get(mime_type, "png")
             filename = f"cutie-generated.{extension}"
             file = discord.File(io.BytesIO(image_bytes), filename=filename)
-            embed = discord.Embed(
-                title="୨୧ CUTIE AI • Image Created ✨",
-                description=f"**Your prompt**\n{discord.utils.escape_markdown(prompt[:900])}",
+            image_embed = discord.Embed(
+                title="୨୧ CUTIE AI • Your Image ✨",
+                description=f"**Your prompt**\\n{discord.utils.escape_markdown(prompt[:900])}",
                 color=ACCENT,
             )
-            embed.set_image(url=f"attachment://{filename}")
-            embed.set_footer(text="AI-generated image • Prompt-based creation")
-            await interaction.followup.send(embed=embed, file=file)
+            image_embed.set_image(url=f"attachment://{filename}")
+            image_embed.set_footer(text="AI-generated image • Prompt-based creation")
+            await interaction.followup.send(embed=image_embed, file=file)
+            success_embed = discord.Embed(
+                title="୨୧ CUTIE AI • Image Created Successfully! 💗",
+                description="✨ Your artwork is ready!\\n\\nThank you for creating with CUTIE. ૮꒰ ˶• ༝ •˶꒱ა ♡",
+                color=discord.Color.from_rgb(244, 184, 215),
+            )
+            success_embed.set_footer(text="CUTIE AI • Generation complete")
+            await progress_message.edit(embed=success_embed)
         except RuntimeError as exc:
-            await interaction.followup.send(discord.utils.escape_markdown(str(exc))[:1800], ephemeral=True)
+            error_embed = discord.Embed(
+                title="୨୧ CUTIE AI • Generation Failed",
+                description=discord.utils.escape_markdown(str(exc))[:1800],
+                color=discord.Color.red(),
+            )
+            try:
+                await progress_message.edit(embed=error_embed)
+            except discord.HTTPException:
+                await interaction.followup.send(embed=error_embed, ephemeral=True)
         except discord.HTTPException:
-            log.exception("Discord failed to deliver generated image")
-            await interaction.followup.send("The image was generated, but Discord could not deliver it. Check the bot's Attach Files permission and try again. 💗", ephemeral=True)
+            log.exception("Discord failed to deliver generated image or progress update")
+            error_embed = discord.Embed(
+                title="୨୧ CUTIE AI • Delivery Failed",
+                description="The image may have been generated, but Discord could not deliver it. Check CUTIE's **Attach Files** permission and try again. 💗",
+                color=discord.Color.red(),
+            )
+            try:
+                await progress_message.edit(embed=error_embed)
+            except discord.HTTPException:
+                await interaction.followup.send(embed=error_embed, ephemeral=True)
+
 
     bot.tree.add_command(group)

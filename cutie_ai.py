@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import asyncio
+import io
 import json
 import logging
-import io
-import time
 import os
+import time
 from collections import defaultdict, deque
 from typing import Any
 
@@ -736,7 +737,7 @@ def validate_image_prompt(prompt: str) -> str:
     return cleaned
 
 
-async def _gemini_generate_image(prompt: str) -> bytes | None:
+async def _gemini_generate_image(prompt: str) -> tuple[bytes, str] | None:
     """Generate one image from a user prompt; returns raw image bytes or None."""
     if not GEMINI_API_KEY:
         raise RuntimeError("Image generation is not configured. The owner must set GEMINI_API_KEY privately in the host environment.")
@@ -746,7 +747,6 @@ async def _gemini_generate_image(prompt: str) -> bytes | None:
     except ImportError as exc:
         raise RuntimeError("The Google Gen AI SDK is missing. Update requirements and restart CUTIE.") from exc
 
-    client = genai.Client(api_key=GEMINI_API_KEY)
     safe_prompt = (
         "Create one polished, original image based on this user description. "
         "Aim for clear composition, rich detail, attractive lighting, and high visual quality. "
@@ -756,6 +756,7 @@ async def _gemini_generate_image(prompt: str) -> bytes | None:
         + prompt[:1000]
     )
     try:
+        client = genai.Client(api_key=GEMINI_API_KEY)
         response = await asyncio.to_thread(
             client.models.generate_content,
             model=GEMINI_IMAGE_MODEL,
@@ -773,7 +774,10 @@ async def _gemini_generate_image(prompt: str) -> bytes | None:
         inline_data = getattr(part, "inline_data", None)
         data = getattr(inline_data, "data", None) if inline_data else None
         if data:
-            return bytes(data)
+            mime_type = (getattr(inline_data, "mime_type", None) or "image/png").lower()
+            if mime_type not in {"image/png", "image/jpeg", "image/webp"}:
+                mime_type = "image/png"
+            return bytes(data), mime_type
     return None
 
 
@@ -817,16 +821,19 @@ def register_commands(bot: commands.Bot) -> None:
                     IMAGE_COOLDOWNS.pop(key, None)
         await interaction.response.defer(thinking=True)
         try:
-            image_bytes = await _gemini_generate_image(prompt)
-            if not image_bytes:
+            generated = await _gemini_generate_image(prompt)
+            if not generated:
                 return await interaction.followup.send("The image model returned no image this time. Try a clearer prompt or a different description. 💗")
-            file = discord.File(io.BytesIO(image_bytes), filename="cutie-generated.png")
+            image_bytes, mime_type = generated
+            extension = {"image/jpeg": "jpg", "image/webp": "webp"}.get(mime_type, "png")
+            filename = f"cutie-generated.{extension}"
+            file = discord.File(io.BytesIO(image_bytes), filename=filename)
             embed = discord.Embed(
                 title="୨୧ CUTIE AI • Image Created ✨",
                 description=f"**Your prompt**\n{discord.utils.escape_markdown(prompt[:900])}",
                 color=ACCENT,
             )
-            embed.set_image(url="attachment://cutie-generated.png")
+            embed.set_image(url=f"attachment://{filename}")
             embed.set_footer(text="AI-generated image • Prompt-based creation")
             await interaction.followup.send(embed=embed, file=file)
         except RuntimeError as exc:

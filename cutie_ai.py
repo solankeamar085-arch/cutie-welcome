@@ -636,7 +636,12 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
         *(thread_rows or ["No cached threads returned."]),
         "",
         "READ-ONLY: No Discord changes were made.",
-        "Limitations: channel.permissions_for(bot_member) reports CUTIE's effective access only. This inventory does not compute effective permissions for every member, uncached threads, or every role-combination scenario. Administrator bypass is reported separately; verify critical access using Discord's own role/channel permission view before applying a fix.",
+        (
+            "Limitations: channel.permissions_for(bot_member) reports CUTIE's effective access only. "
+            "This inventory does not compute effective permissions for every member, uncached threads, "
+            "or every role-combination scenario. Administrator bypass is reported separately; verify "
+            "critical access using Discord's own role/channel permission view before applying a fix."
+        ),
     ]
     return "\n".join(lines)
 

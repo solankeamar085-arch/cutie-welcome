@@ -488,76 +488,164 @@ class AIControlPanel(discord.ui.View):
         await interaction.followup.send(report, ephemeral=True)
 
 
+def _permission_flag_names() -> dict[str, str]:
+    """Use discord.py's complete permission flag registry, not a hand-picked subset."""
+    return {name: name.replace("_", " ").title() for name in discord.Permissions.VALID_FLAGS}
+
+
+def _permission_state(overwrite: discord.PermissionOverwrite) -> tuple[list[str], list[str]]:
+    allow, deny = overwrite.pair()
+    names = _permission_flag_names()
+    allowed = [names[key] for key, value in allow if value and key in names]
+    denied = [names[key] for key, value in deny if value and key in names]
+    return allowed, denied
+
+
 async def build_permission_report(guild: discord.Guild, bot_member: discord.Member | None) -> str:
+    """Read-only, guild-wide inventory of roles, channel types and explicit overwrites.
+
+    This reports raw overwrite state plus CUTIE's calculated channel access. It does
+    not claim to calculate every member's effective permissions or resolve every
+    Discord permission edge case.
+    """
     if bot_member is None:
         return "CUTIE AI Permission Scan • Could not resolve CUTIE's server member object."
-    actual = bot_member.guild_permissions
-    wanted = set(PERMISSION_KEYS if not actual.administrator else PERMISSION_KEYS)
-    granted = [PERMISSION_OPTIONS[key] for key in wanted if getattr(actual, key, False)]
-    missing = [PERMISSION_OPTIONS[key] for key in wanted if not getattr(actual, key, False)]
-    admin_roles = [role.name for role in guild.roles if role.permissions.administrator]
-    high_risk = {
-        "administrator": "Administrator", "manage_guild": "Manage Server",
-        "manage_roles": "Manage Roles", "manage_channels": "Manage Channels",
-        "ban_members": "Ban Members", "kick_members": "Kick Members",
-        "manage_webhooks": "Manage Webhooks", "manage_messages": "Manage Messages",
-        "moderate_members": "Timeout Members",
-    }
-    risky_role_rows = []
-    detailed_role_rows = []
-    for role in guild.roles:
-        flags = [label for key, label in high_risk.items() if getattr(role.permissions, key, False)]
-        if flags:
-            risky_role_rows.append(f"{discord.utils.escape_markdown(role.name)}: {', '.join(flags)}")
-        enabled_flags = [PERMISSION_OPTIONS[key] for key in PERMISSION_KEYS if getattr(role.permissions, key, False)]
-        if enabled_flags:
-            detailed_role_rows.append(f"{discord.utils.escape_markdown(role.name)}: {', '.join(enabled_flags[:12])}")
-    lines = [
-        "୨୧ **CUTIE AI • Permission Audit**",
-        f"Server: **{discord.utils.escape_markdown(guild.name)}**",
-        f"Bot role: **{discord.utils.escape_markdown(bot_member.top_role.name)}**",
-        f"Actual Administrator: **{'Yes' if actual.administrator else 'No'}**",
-        f"Permissions available: **{len(granted)}/{len(wanted)}**",
-        "Missing: " + (", ".join(missing[:12]) if missing else "None"),
-        "Roles with Administrator: " + (", ".join(discord.utils.escape_markdown(name) for name in admin_roles[:15]) or "None"),
-        "Roles with elevated permissions: " + ("; ".join(risky_role_rows[:6]) or "None"),
-        "Role permission details: " + ("; ".join(detailed_role_rows[:6]) or "No selected permissions granted"),
-        "",
-        "**Channel visibility snapshot**",
-    ]
-    visible = []
-    hidden = []
-    for channel in guild.text_channels[:60]:
-        if bot_member in channel.members or channel.permissions_for(bot_member).view_channel:
-            visible.append(channel.name)
-        else:
-            hidden.append(channel.name)
-    lines.append(f"Visible text channels: **{len(visible)}**")
-    lines.append("Channel overwrite detail (sample):")
-    overwrite_rows = []
-    overwrite_count = 0
-    for channel in guild.text_channels:
-        for role in guild.roles:
-            overwrite = channel.overwrites_for(role)
-            explicit = [key for key in ACTION_PERMISSION_OPTIONS if getattr(overwrite, key, None) is not None]
-            if explicit:
-                overwrite_count += 1
-                allow = [ACTION_PERMISSION_OPTIONS[key] for key in explicit if getattr(overwrite, key) is True]
-                deny = [ACTION_PERMISSION_OPTIONS[key] for key in explicit if getattr(overwrite, key) is False]
-                overwrite_rows.append(f"#{discord.utils.escape_markdown(channel.name)} / {discord.utils.escape_markdown(role.name)}: allow[{', '.join(allow[:5])}] deny[{', '.join(deny[:5])}]")
-    lines.append(f"Explicit role/channel overwrite pairs scanned: **{overwrite_count}**")
-    lines.extend(overwrite_rows[:8] or ["No explicit role/channel overwrites found."])
-    if len(overwrite_rows) > 8:
-        lines.append(f"Additional overwrite detail rows: **{len(overwrite_rows) - 8}** (scan counted all; report lists first 8).")
-    if hidden:
-        lines.append("Hidden from bot: " + ", ".join(discord.utils.escape_markdown(name) for name in hidden[:12]))
-    lines.extend([
-        "",
-        "This is a read-only audit. It does not change permissions or roles.",
-        "Any future fix must show a proposed diff and receive server-owner approval before execution.",
-    ])
-    return "\n".join(lines)[:1900]
 
+    permission_names = _permission_flag_names()
+    actual = bot_member.guild_permissions
+    all_flags = list(permission_names)
+    bot_granted = [permission_names[key] for key in all_flags if getattr(actual, key, False)]
+    bot_missing = [permission_names[key] for key in all_flags if not getattr(actual, key, False)]
+    admin_roles = [role for role in guild.roles if role.permissions.administrator]
+    role_rows: list[str] = []
+    high_risk = {
+        "administrator", "manage_guild", "manage_roles", "manage_channels",
+        "ban_members", "kick_members", "manage_webhooks", "manage_messages",
+        "moderate_members", "manage_expressions", "manage_events",
+    }
+    risky_rows = []
+    for role in sorted(guild.roles, key=lambda item: item.position, reverse=True):
+        enabled = [permission_names[key] for key in all_flags if getattr(role.permissions, key, False)]
+        risk = [permission_names[key] for key in all_flags if key in high_risk and getattr(role.permissions, key, False)]
+        if enabled:
+            role_rows.append(
+                f"ROLE {discord.utils.escape_markdown(role.name)} (id={role.id}, pos={role.position}) "
+                f"grants: {', '.join(enabled)}"
+            )
+        if risk:
+            risky_rows.append(
+                f"RISK ROLE {discord.utils.escape_markdown(role.name)} (id={role.id}): {', '.join(risk)}"
+            )
+
+    channels = sorted(guild.channels, key=lambda item: (item.position, item.id))
+    channel_rows: list[str] = []
+    overwrite_rows: list[str] = []
+    verified = discord.utils.get(guild.roles, name="Verified")
+    unverified = discord.utils.get(guild.roles, name="Unverified")
+    role_targets = {role.id: role for role in guild.roles}
+    member_overwrite_count = 0
+    role_overwrite_count = 0
+    channel_type_counts: dict[str, int] = {}
+
+    for channel in channels:
+        type_name = str(channel.type)
+        channel_type_counts[type_name] = channel_type_counts.get(type_name, 0) + 1
+        category = getattr(channel, "category", None)
+        try:
+            bot_access = channel.permissions_for(bot_member)
+            access = (
+                f"bot_view={getattr(bot_access, 'view_channel', 'n/a')}, "
+                f"bot_send={getattr(bot_access, 'send_messages', 'n/a')}, "
+                f"bot_manage={getattr(bot_access, 'manage_channels', 'n/a')}"
+            )
+        except (AttributeError, TypeError, discord.DiscordException):
+            access = "bot_effective_access=unavailable_for_channel_type"
+        channel_rows.append(
+            f"CHANNEL {discord.utils.escape_markdown(channel.name)} (id={channel.id}, type={type_name}, "
+            f"category={discord.utils.escape_markdown(category.name) if category else 'none'}, "
+            f"category_id={category.id if category else 'none'}, "
+            f"synced={getattr(channel, 'permissions_synced', 'n/a')}) {access}"
+        )
+        for target, overwrite in channel.overwrites.items():
+            allow, deny = _permission_state(overwrite)
+            if not allow and not deny:
+                continue
+            if isinstance(target, discord.Role):
+                role_overwrite_count += 1
+                target_kind = "ROLE"
+            elif isinstance(target, discord.Member):
+                member_overwrite_count += 1
+                target_kind = "MEMBER"
+            else:
+                target_kind = type(target).__name__.upper()
+            overwrite_rows.append(
+                f"OVERWRITE {channel.name} (channel_id={channel.id}) -> {target_kind} "
+                f"{discord.utils.escape_markdown(target.name)} (target_id={target.id}) "
+                f"ALLOW[{', '.join(allow)}] DENY[{', '.join(deny)}]"
+            )
+
+    # Cached guild threads are included separately; their parent/channel rules apply.
+    thread_rows = []
+    for thread in guild.threads:
+        thread_rows.append(
+            f"THREAD {discord.utils.escape_markdown(thread.name)} (id={thread.id}, "
+            f"parent_id={thread.parent_id}, archived={thread.archived}, locked={thread.locked})"
+        )
+
+    lines = [
+        "୨୧ CUTIE AI • COMPLETE READ-ONLY PERMISSION INVENTORY",
+        f"Server: {discord.utils.escape_markdown(guild.name)} (id={guild.id})",
+        f"Bot member: {discord.utils.escape_markdown(bot_member.display_name)} | top role: "
+        f"{discord.utils.escape_markdown(bot_member.top_role.name)} (id={bot_member.top_role.id})",
+        f"Bot Administrator effective: {actual.administrator}",
+        f"Bot permission flags granted: {len(bot_granted)}/{len(all_flags)}",
+        "BOT GRANTED: " + (", ".join(bot_granted) or "None"),
+        "BOT NOT GRANTED: " + (", ".join(bot_missing) or "None"),
+        f"Verified role: {verified.name + ' (id=' + str(verified.id) + ')' if verified else "Verified role: NOT FOUND",
+        f"Unverified role: {unverified.name + ' (id=' + str(unverified.id) + ')' if unverified else "Unverified role: NOT FOUND",
+        f"Guild roles scanned: {len(guild.roles)} | Administrator roles: {len(admin_roles)}",
+        "ADMIN ROLE GRANTS: " + (", ".join(f"{r.name} (id={r.id})" for r in admin_roles) or "None"),
+        f"Channels/categories scanned: {len(channels)} | Types: {channel_type_counts}",
+        f"Role overwrite pairs: {role_overwrite_count} | Member overwrite pairs: {member_overwrite_count}",
+        f"Cached threads scanned: {len(thread_rows)}",
+        "",
+        "**All guild role permission grants**",
+        *(role_rows or ["No role permission flags granted."]),
+        "",
+        "**Elevated / high-impact role grants (review carefully)**",
+        *(risky_rows or ["No selected elevated grants found."]),
+        "",
+        "**Every channel/category inventory row (with CUTIE effective access)**",
+        *(channel_rows or ["No guild channels returned by API."]),
+        "",
+        "**Every explicit channel overwrite (all permission flags)**",
+        *(overwrite_rows or ["No explicit overwrites found."]),
+        "",
+        "**Cached threads (permissions inherit from their parent context)**",
+        *(thread_rows or ["No cached threads returned."]),
+        "",
+        "READ-ONLY: No Discord changes were made.",
+        "Limitations: channel.permissions_for(bot_member) reports CUTIE's effective access only. This inventory does not compute effective permissions for every member, uncached threads, or every role-combination scenario. Administrator bypass is reported separately; verify critical access using Discord's own role/channel permission view before applying a fix.",
+    ]
+    return "\n".join(lines)
+
+
+def split_permission_report(report: str, limit: int = 1850) -> list[str]:
+    """Split a long audit into Discord-safe ephemeral messages without dropping rows."""
+    chunks: list[str] = []
+    current = ""
+    for line in report.splitlines():
+        if len(current) + len(line) + 1 > limit and current:
+            chunks.append(current)
+            current = ""
+        if len(line) > limit:
+            for offset in range(0, len(line), limit):
+                chunks.append(line[offset:offset + limit])
+            continue
+        current += ("\n" if current else "") + line
+    if current:
+        chunks.append(current)
+    return chunks or ["Permission audit returned no report content."]
 
 def _system_prompt(owner_mode: bool, fun_enabled: bool) -> str:
     base = (

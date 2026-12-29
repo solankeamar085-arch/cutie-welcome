@@ -4,6 +4,18 @@ import cutie_ai
 
 
 class CutieAITests(unittest.TestCase):
+    def test_gemini_model_normalization_uses_current_default_and_api_format(self):
+        self.assertEqual(cutie_ai.normalize_gemini_model(None), "gemini-3.5-flash-lite")
+        self.assertEqual(cutie_ai.normalize_gemini_model(""), "gemini-3.5-flash-lite")
+        self.assertEqual(
+            cutie_ai.normalize_gemini_model("  models/gemini-3.5-flash-lite  "),
+            "gemini-3.5-flash-lite",
+        )
+        self.assertEqual(
+            cutie_ai.normalize_gemini_model("gemini-3.8-flash"),
+            "gemini-3.8-flash",
+        )
+
     def test_permission_options_are_valid_discord_permission_names(self):
         self.assertIn("administrator", cutie_ai.PERMISSION_OPTIONS)
         self.assertIn("manage_roles", cutie_ai.PERMISSION_OPTIONS)

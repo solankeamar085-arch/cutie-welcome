@@ -36,6 +36,8 @@ class CutieAITests(unittest.TestCase):
         self.assertIn("Never mention Google, Gemini", prompt)
         self.assertIn("Do not introduce yourself or repeat a greeting", prompt)
         self.assertIn("friendly roasts", prompt)
+        self.assertIn("feminine conversational style", prompt)
+        self.assertIn("never claim to be a real human", prompt)
         self.assertNotIn("powered by Google Gemini", prompt)
 
     def test_owner_prompt_has_approval_and_coding_guardrails(self):
@@ -60,11 +62,15 @@ class CutieAITests(unittest.TestCase):
         self.assertEqual(delete_role["kind"], "delete_role")
         self.assertEqual(delete_channel["kind"], "delete_channel")
         self.assertEqual(permission["kind"], "set_channel_permission")
+        reset = cutie_ai.parse_owner_action("set permission 123456789012345678 234567890123456789 send_messages reset")
         self.assertTrue(permission["allow"])
+        self.assertIsNone(reset["allow"])
+        self.assertEqual(reset["kind"], "set_channel_permission")
 
     def test_owner_action_parser_rejects_unapproved_or_unsafe_syntax(self):
         self.assertIsNone(cutie_ai.parse_owner_action("give administrator to everyone"))
         self.assertIsNone(cutie_ai.parse_owner_action("set permission 123456789012345678 234567890123456789 administrator allow"))
+        self.assertIsNone(cutie_ai.parse_owner_action("set permission 123456789012345678 234567890123456789 manage_roles allow"))
 
 
 if __name__ == "__main__":

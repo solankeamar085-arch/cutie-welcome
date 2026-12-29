@@ -265,7 +265,7 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
     if match:
         return {"kind": "delete_channel", "channel_id": int(match.group(1)), "summary": f"Delete channel ID **{match.group(1)}**. This cannot be undone by Discord."}
     match = __import__("re").fullmatch(
-        r"set permission (?:<#)?(\d{15,22})>? (?:<@&)?(\d{15,22})>? ([a-z_]+) (allow|deny)",
+        r"set permission (?:<#)?(\d{15,22})>? (?:<@&)?(\d{15,22})>? ([a-z_]+) (allow|deny|reset)",
         text, flags=__import__("re").IGNORECASE,
     )
     if match and match.group(3).lower() in ACTION_PERMISSION_OPTIONS:
@@ -459,6 +459,18 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
     granted = [PERMISSION_OPTIONS[key] for key in wanted if getattr(actual, key, False)]
     missing = [PERMISSION_OPTIONS[key] for key in wanted if not getattr(actual, key, False)]
     admin_roles = [role.name for role in guild.roles if role.permissions.administrator]
+    high_risk = {
+        "administrator": "Administrator", "manage_guild": "Manage Server",
+        "manage_roles": "Manage Roles", "manage_channels": "Manage Channels",
+        "ban_members": "Ban Members", "kick_members": "Kick Members",
+        "manage_webhooks": "Manage Webhooks", "manage_messages": "Manage Messages",
+        "moderate_members": "Timeout Members",
+    }
+    risky_role_rows = []
+    for role in guild.roles:
+        flags = [label for key, label in high_risk.items() if getattr(role.permissions, key, False)]
+        if flags:
+            risky_role_rows.append(f"{discord.utils.escape_markdown(role.name)}: {', '.join(flags)}")
     lines = [
         "୨୧ **CUTIE AI • Permission Audit**",
         f"Server: **{discord.utils.escape_markdown(guild.name)}**",
@@ -467,6 +479,7 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
         f"Permissions available: **{len(granted)}/{len(wanted)}**",
         "Missing: " + (", ".join(missing[:12]) if missing else "None"),
         "Roles with Administrator: " + (", ".join(discord.utils.escape_markdown(name) for name in admin_roles[:15]) or "None"),
+        "Roles with elevated permissions: " + ("; ".join(risky_role_rows[:8]) or "None"),
         "",
         "**Channel visibility snapshot**",
     ]

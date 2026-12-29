@@ -587,10 +587,12 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
                 target_kind = "MEMBER"
             else:
                 target_kind = type(target).__name__.upper()
+            allow_text = ", ".join(allow)
+            deny_text = ", ".join(deny)
             overwrite_rows.append(
                 f"OVERWRITE {channel.name} (channel_id={channel.id}) -> {target_kind} "
                 f"{discord.utils.escape_markdown(target.name)} (target_id={target.id}) "
-                f"ALLOW[{', '.join(allow)}] DENY[{', '.join(deny)}]"
+                f"ALLOW[{allow_text}] DENY[{deny_text}]"
             )
 
     # Cached guild threads are included separately; their parent/channel rules apply.

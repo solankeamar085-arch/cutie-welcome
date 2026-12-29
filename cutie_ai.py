@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import io
 import os
 from collections import defaultdict, deque
 from typing import Any
@@ -30,6 +31,7 @@ def normalize_gemini_model(value: str | None) -> str:
 
 
 GEMINI_MODEL = normalize_gemini_model(os.getenv("GEMINI_MODEL"))
+GEMINI_IMAGE_MODEL = (os.getenv("GEMINI_IMAGE_MODEL") or "gemini-3.1-flash-lite-image").strip()
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 ACCENT = discord.Color(0xF4B8D7)
 DEFAULTS: dict[str, Any] = {
@@ -723,6 +725,47 @@ async def handle_message(message: discord.Message) -> None:
         await message.channel.send(reply[start:start + 1900], allowed_mentions=allowed)
 
 
+async def _gemini_generate_image(prompt: str) -> bytes | None:
+    """Generate one image from a user prompt; returns raw image bytes or None."""
+    if not GEMINI_API_KEY:
+        raise RuntimeError("Image generation is not configured. The owner must set GEMINI_API_KEY privately in the host environment.")
+    try:
+        from google import genai
+        from google.genai import types
+    except ImportError as exc:
+        raise RuntimeError("The Google Gen AI SDK is missing. Update requirements and restart CUTIE.") from exc
+
+    client = genai.Client(api_key=GEMINI_API_KEY)
+    safe_prompt = (
+        "Create one polished, original image based on this user description. "
+        "Aim for clear composition, rich detail, attractive lighting, and high visual quality. "
+        "Do not add captions, watermarks, logos, or extra text unless the prompt specifically requests text. "
+        "Keep the result safe and suitable for a general audience; do not depict explicit sexual content, "
+        "graphic injury, or instructions for real-world harm. User description: "
+        + prompt[:1000]
+    )
+    try:
+        response = await asyncio.to_thread(
+            client.models.generate_content,
+            model=GEMINI_IMAGE_MODEL,
+            contents=safe_prompt,
+            config=types.GenerateContentConfig(
+                response_modalities=["IMAGE"],
+                image_config=types.ImageConfig(aspect_ratio="1:1"),
+            ),
+        )
+    except Exception as exc:
+        log.exception("Gemini image generation failed")
+        raise RuntimeError("Image generation failed. Check the API key, model access, quota, and host logs.") from exc
+
+    for part in getattr(response, "parts", []) or []:
+        inline_data = getattr(part, "inline_data", None)
+        data = getattr(inline_data, "data", None) if inline_data else None
+        if data:
+            return bytes(data)
+    return None
+
+
 def register_commands(bot: commands.Bot) -> None:
     group = app_commands.Group(name="cutie", description="CUTIE AI and assistant controls")
 
@@ -738,5 +781,36 @@ def register_commands(bot: commands.Bot) -> None:
             view=AIControlPanel(interaction.guild_id, settings),
             ephemeral=True,
         )
+
+    @group.command(name="image", description="Generate a high-quality image from your text prompt")
+    @app_commands.guild_only()
+    @app_commands.describe(prompt="Describe the image you want CUTIE to create (max 1000 characters)")
+    async def image_generate(interaction: discord.Interaction, prompt: str):
+        prompt = prompt.strip()
+        if not prompt:
+            return await interaction.response.send_message("Please describe the image you want CUTIE to generate. 🎨", ephemeral=True)
+        if len(prompt) > 1000:
+            return await interaction.response.send_message("Prompt is too long. Keep it under 1000 characters for a better result. ✨", ephemeral=True)
+        if not GEMINI_API_KEY:
+            return await interaction.response.send_message("Image generation is not configured yet. The server owner needs to set GEMINI_API_KEY privately in the hosting environment. 🔑", ephemeral=True)
+        await interaction.response.defer(thinking=True)
+        try:
+            image_bytes = await _gemini_generate_image(prompt)
+            if not image_bytes:
+                return await interaction.followup.send("The image model returned no image this time. Try a clearer prompt or a different description. 💗")
+            file = discord.File(io.BytesIO(image_bytes), filename="cutie-generated.png")
+            embed = discord.Embed(
+                title="୨୧ CUTIE AI • Image Created ✨",
+                description=f"**Your prompt**\n{discord.utils.escape_markdown(prompt[:900])}",
+                color=ACCENT,
+            )
+            embed.set_image(url="attachment://cutie-generated.png")
+            embed.set_footer(text="AI-generated image • Prompt-based creation")
+            await interaction.followup.send(embed=embed, file=file)
+        except RuntimeError as exc:
+            await interaction.followup.send(discord.utils.escape_markdown(str(exc))[:1800], ephemeral=True)
+        except discord.HTTPException:
+            log.exception("Discord failed to deliver generated image")
+            await interaction.followup.send("The image was generated, but Discord could not deliver it. Check the bot's Attach Files permission and try again. 💗", ephemeral=True)
 
     bot.tree.add_command(group)

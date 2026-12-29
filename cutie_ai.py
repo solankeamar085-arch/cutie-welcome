@@ -69,6 +69,9 @@ PERMISSION_KEYS = tuple(PERMISSION_OPTIONS)
 CHAT_HISTORY: dict[tuple[int, int], deque[tuple[str, str]]] = defaultdict(lambda: deque(maxlen=12))
 IMAGE_COOLDOWNS: dict[tuple[int, int], float] = {}
 IMAGE_COOLDOWN_SECONDS = 30
+# Keep provider requests bounded across all users/guilds to protect quotas and hosting.
+IMAGE_GENERATION_SEMAPHORE = asyncio.Semaphore(2)
+IMAGE_GENERATION_TIMEOUT_SECONDS = 120
 
 
 async def init_db() -> None:
@@ -792,15 +795,19 @@ async def _gemini_generate_image(prompt: str) -> tuple[bytes, str] | None:
     )
     try:
         client = genai.Client(api_key=GEMINI_API_KEY)
-        response = await asyncio.to_thread(
-            client.models.generate_content,
-            model=GEMINI_IMAGE_MODEL,
-            contents=safe_prompt,
-            config=types.GenerateContentConfig(
-                response_modalities=["IMAGE"],
-                image_config=types.ImageConfig(aspect_ratio="1:1"),
-            ),
-        )
+        async with IMAGE_GENERATION_SEMAPHORE:
+            response = await asyncio.wait_for(
+                asyncio.to_thread(
+                    client.models.generate_content,
+                    model=GEMINI_IMAGE_MODEL,
+                    contents=safe_prompt,
+                    config=types.GenerateContentConfig(
+                        response_modalities=["IMAGE"],
+                        image_config=types.ImageConfig(aspect_ratio="1:1"),
+                    ),
+                ),
+                timeout=IMAGE_GENERATION_TIMEOUT_SECONDS,
+            )
     except Exception as exc:
         log.exception("Gemini image generation failed")
         raise RuntimeError("Image generation failed. Check the API key, model access, quota, and host logs.") from exc

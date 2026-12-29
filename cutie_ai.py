@@ -214,6 +214,16 @@ def build_panel_embed(guild: discord.Guild, settings: dict[str, Any]) -> discord
     embed.add_field(name="Owner Assistant", value="🟢 ON" if settings["owner_assistant_enabled"] else "🔴 OFF", inline=True)
     embed.add_field(name="Member Channel", value=member_channel.mention if member_channel else "Not selected", inline=True)
     embed.add_field(name="Owner Channel", value=owner_channel.mention if owner_channel else "Not selected", inline=True)
+    embed.add_field(
+        name="AI Privacy Notice",
+        value=(
+            "Messages sent in the configured AI chat channels, along with limited recent chat context, "
+            "are sent to the selected external AI provider (Gemini or Groq) to generate replies. "
+            "Do not share passwords, API keys, private personal data, or anything you would not want "
+            "processed by that provider. CUTIE does not display provider secrets in chat."
+        ),
+        inline=False,
+    )
     embed.add_field(name="Bot Permission Profile", value=selected_permission_summary(settings), inline=False)
     embed.add_field(
         name="Permission note",

@@ -5,6 +5,13 @@ import cutie_ai
 
 
 class CutieAITests(unittest.TestCase):
+
+    def test_ai_provider_defaults_to_gemini_and_exposes_two_choices(self):
+        self.assertEqual(cutie_ai.DEFAULTS["ai_provider"], "gemini")
+        self.assertEqual(cutie_ai.AI_PROVIDER_OPTIONS["gemini"], "First AI • Gemini")
+        self.assertEqual(cutie_ai.AI_PROVIDER_OPTIONS["groq"], "Second AI • Groq")
+        self.assertEqual(cutie_ai.GROQ_MODEL, "openai/gpt-oss-120b")
+
     def test_image_generation_is_bounded_and_has_provider_timeout(self):
         self.assertEqual(cutie_ai.IMAGE_GENERATION_TIMEOUT_SECONDS, 120)
         self.assertEqual(cutie_ai.IMAGE_GENERATION_SEMAPHORE._value, 2)

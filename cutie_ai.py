@@ -369,7 +369,8 @@ class OwnerActionApprovalView(discord.ui.View):
             item.disabled = True
         await interaction.response.edit_message(content="Action rejected. No Discord changes were made. 💗", embed=None, view=self)
 
-\nclass AIControlPanel(discord.ui.View):
+
+class AIControlPanel(discord.ui.View):
     def __init__(self, guild_id: int, settings: dict[str, Any] | None = None):
         super().__init__(timeout=300)
         self.guild_id = guild_id
@@ -417,7 +418,13 @@ class OwnerActionApprovalView(discord.ui.View):
         await save_settings(self.guild_id, settings)
         await interaction.response.edit_message(embed=build_panel_embed(interaction.guild, settings), view=AIControlPanel(self.guild_id, settings))
 
-    @discord.ui.button(label="Owner Action • Approval", emoji="🧰", style=discord.ButtonStyle.primary, row=3)\n    async def action_button(self, interaction: discord.Interaction, button: discord.ui.Button):\n        if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:\n            return await interaction.response.send_message("Only this server's owner can request actions. 🔒", ephemeral=True)\n        await interaction.response.send_modal(OwnerActionModal(self.guild_id))\n\n    @discord.ui.button(label="Permission Scan", emoji="🔎", style=discord.ButtonStyle.success, row=4)
+    @discord.ui.button(label="Owner Action • Approval", emoji="🧰", style=discord.ButtonStyle.primary, row=3)
+    async def action_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
+            return await interaction.response.send_message("Only this server's owner can request actions. 🔒", ephemeral=True)
+        await interaction.response.send_modal(OwnerActionModal(self.guild_id))
+
+    @discord.ui.button(label="Permission Scan", emoji="🔎", style=discord.ButtonStyle.success, row=4)
     async def scan_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
             return await interaction.response.send_message("Only this server's owner can run the AI permission scan. 🔒", ephemeral=True)

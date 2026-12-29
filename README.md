@@ -28,6 +28,16 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 - SQLite settings, ticket records and application statuses persist across bot restarts
 - Safe mention defaults; token is loaded from a private environment variable or local `.env`
 
+## CUTIE Gemini AI Assistant
+
+- `/cutie image prompt` — create a high-quality square image from a text description and return it as a Discord attachment; requires `GEMINI_API_KEY`, uses the configured Gemini image model, and reports quota/model/Discord upload failures clearly.
+- `/cutie ai` — owner-only private Gemini AI Control Panel; select member chat and owner channels, toggle AI/public chat/fun-troll/private owner assistant, choose Administrator or individual permission profile, and run a detailed read-only permission inventory covering every guild role's complete Discord permission flags, Administrator/elevated role grants, every returned category/channel type, CUTIE's effective access per channel, all explicit role and member channel overwrites, Verified/Unverified role existence, and cached threads. The long audit is split into multiple ephemeral report parts so rows are not silently omitted.
+- Member AI channel: natural Hindi/Hinglish/English chat, friendly banter and playful trolling (not harassment); owner channel responds only to the Discord server owner and provides professional server-admin and Python/discord.py developer assistance. CUTIE's chat identity is provider-neutral and avoids naming Google/Gemini or repeating scripted introductions unless asked.
+- Gemini configuration: set `GEMINI_API_KEY` privately in hosting Environment Variables; optional `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`; image generation uses optional `GEMINI_IMAGE_MODEL` (default `gemini-3.1-flash-lite-image`); a leading `models/` prefix is normalized automatically. AI stays OFF until enabled in its panel.
+- Permission selections are a requested capability profile only. CUTIE cannot grant permissions to its own bot role through the panel; the server owner must grant those in Discord. Permission scan is read-only and reports the complete permission flag registry, all returned role grants and channel overwrites, and CUTIE's calculated channel access. It explicitly warns that it does not calculate effective permissions for every member, uncached threads, or every role-combination scenario; validate critical access with Discord's own permission UI before applying fixes. A Fix action is separate from scanning and requires a clear owner instruction, proposed change preview, approval and revalidation.
+- Owner Action • Approval workflow supports creating/deleting roles, creating/deleting text channels, changing selected channel-overwrite permissions, and editing server-wide role permissions using exact typed action syntax. Allow/deny/reset commands are supported (role reset means remove that server-wide grant); every operation requires explicit owner approval. Every action shows a preview, requires an owner Approve button, and rechecks bot permissions, target existence and role hierarchy immediately before execution. New roles receive no elevated permissions by default; deleting a channel is irreversible and shown clearly before approval.
+- Public and owner chat are separate; owner channel accepts messages from the Discord server owner only. AI replies suppress unintended mentions.
+
 ## CUTIE Music (mention commands)
 
 - Mention CUTIE in a server text channel: `@Cutie play Ranjha` (Discord mention syntax is handled automatically).
@@ -43,6 +53,8 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 |---|---|---|
 | `/setup` | Welcome/Goodbye/Banner control panel | Manage Server |
 | `/hex set` | Welcome/Goodbye Color Studio | Manage Server |
+| `/cutie ai` | Gemini AI Control Panel | Server Owner |
+| `/cutie image` | Generate an image from a prompt | Server member (per-user cooldown) |
 | `/role-setup` | Button/Reaction Role studios | Role React Manager or Manage Server |
 | `/ticket setup` | Ticket & Apply Control Center | Manage Server |
 | `/ticket thumbnail panel:image` | Upload Ticket or Apply panel thumbnail | Manage Server |
@@ -62,6 +74,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 ## Repository structure
 
 - `bot.py` — startup, slash commands, member join/leave events, logging and module registration
+- `cutie_ai.py` — isolated Gemini AI chat, owner control panel, settings, permission profile and read-only audit
 - `music.py` — mention-driven music queue, strict title matching, voice playback, controls and saved 24/7 connection setting
 - `panel.py` — existing Welcome/Goodbye/Banner and color studios
 - `role_react.py` — existing button/reaction role panels, persistent role views and role permissions
@@ -127,3 +140,7 @@ Use a direct publicly reachable HTTP(S) image URL, not a webpage link. Leave a v
 ## License
 
 No license file is included yet. Ask the repository owner before redistributing or reusing this project.
+
+### CUTIE AI Permission Manager (feature branch)
+
+The owner-only CUTIE AI control panel includes a permission audit and a confirmed action workflow. The audit reports CUTIE's actual bot permissions, visible text channels, and server roles with elevated permissions. Owner actions can create/delete roles and channels or set a role's channel overwrite for supported channel permissions using channel/role mentions or IDs. Supported overwrite states are `allow`, `deny`, and `reset` (clear that specific overwrite bit); every action requires explicit owner approval and rechecks the bot's Discord permission and role hierarchy before execution. AI replies use a natural, friendly feminine conversational tone without pretending to be a real human or mentioning its provider unless asked.

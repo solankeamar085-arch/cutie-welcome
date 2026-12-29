@@ -24,6 +24,7 @@ import trigger_system
 import threat_questions
 import music
 import poll_system
+import cutie_ai
 
 from welcome import build_welcome, format_message
 from bot_added_welcome import send_bot_added_welcome
@@ -42,12 +43,14 @@ intents.message_content = True  # Enable Message Content Intent in the Developer
 class CutieBot(commands.Bot):
     async def setup_hook(self):
         await init_db()
+        await cutie_ai.init_db()
         await anime_cards.setup(self)
         await pokemon_game.setup(self)
         await trigger_system.setup(self)
         await threat_questions.setup(self)
         await music.setup(self)
         await poll_system.setup(self)
+        cutie_ai.register_commands(self)
         await role_react.setup(self)
         imp_roles.register_command(self)
         clear_messages.register_commands(self)
@@ -120,6 +123,10 @@ async def on_message(message: discord.Message):
                 return
     except Exception:
         log.exception("CUTIE Music mention command failed")
+    try:
+        await cutie_ai.handle_message(message)
+    except Exception:
+        log.exception("CUTIE Gemini AI message handler failed")
     try:
         await threat_questions.handle_message(message)
     except Exception:

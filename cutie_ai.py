@@ -289,7 +289,7 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
             "summary": f"Set **{ACTION_PERMISSION_OPTIONS[match.group(3).lower()]}** for role ID **{match.group(2)}** in channel ID **{match.group(1)}** to **{match.group(4).upper()}**.",
         }
     match = __import__("re").fullmatch(
-        r"set role permission (?:<@&)?(\\d{15,22})>? ([a-z_]+) (allow|deny|reset)",
+        r"set role permission (?:<@&)?(\d{15,22})>? ([a-z_]+) (allow|deny|reset)",
         text, flags=__import__("re").IGNORECASE,
     )
     if match and match.group(2).lower() in PERMISSION_OPTIONS:

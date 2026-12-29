@@ -533,11 +533,11 @@ class AIControlPanel(discord.ui.View):
         await save_settings(self.guild_id, settings)
         await interaction.response.edit_message(embed=build_panel_embed(interaction.guild, settings), view=AIControlPanel(self.guild_id, settings))
 
-    @discord.ui.button(label="First AI • Gemini", emoji="🌸", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="First AI • Gemini", emoji="🌸", style=discord.ButtonStyle.primary, row=3)
     async def gemini_provider(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._set_provider(interaction, "gemini")
 
-    @discord.ui.button(label="Second AI • Groq", emoji="⚡", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Second AI • Groq", emoji="⚡", style=discord.ButtonStyle.secondary, row=3)
     async def groq_provider(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._set_provider(interaction, "groq")
 
@@ -550,23 +550,23 @@ class AIControlPanel(discord.ui.View):
         await save_settings(self.guild_id, settings)
         await interaction.response.edit_message(embed=build_panel_embed(interaction.guild, settings), view=AIControlPanel(self.guild_id, settings))
 
-    @discord.ui.button(label="AI ON / OFF", emoji="🤖", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="AI ON / OFF", emoji="🤖", style=discord.ButtonStyle.primary, row=3)
     async def ai_toggle(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._toggle(interaction, "enabled", "AI")
 
-    @discord.ui.button(label="Member Chat ON / OFF", emoji="💬", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Member Chat ON / OFF", emoji="💬", style=discord.ButtonStyle.secondary, row=3)
     async def chat_toggle(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._toggle(interaction, "public_chat_enabled", "Member chat")
 
-    @discord.ui.button(label="Fun / Troll ON / OFF", emoji="🎀", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Fun / Troll ON / OFF", emoji="🎀", style=discord.ButtonStyle.secondary, row=3)
     async def fun_toggle(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._toggle(interaction, "fun_enabled", "Fun")
 
-    @discord.ui.button(label="Owner AI ON / OFF", emoji="🔐", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Owner AI ON / OFF", emoji="🔐", style=discord.ButtonStyle.secondary, row=4)
     async def owner_toggle(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self._toggle(interaction, "owner_assistant_enabled", "Owner assistant")
 
-    @discord.ui.button(label="Administrator Permission", emoji="🛡️", style=discord.ButtonStyle.secondary)
+    @discord.ui.button(label="Administrator Permission", emoji="🛡️", style=discord.ButtonStyle.secondary, row=4)
     async def admin_toggle(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
             return await interaction.response.send_message("Only this server's owner can configure CUTIE AI. 🔒", ephemeral=True)
@@ -580,13 +580,13 @@ class AIControlPanel(discord.ui.View):
         await save_settings(self.guild_id, settings)
         await interaction.response.edit_message(embed=build_panel_embed(interaction.guild, settings), view=AIControlPanel(self.guild_id, settings))
 
-    @discord.ui.button(label="Owner Action • Approval", emoji="🧰", style=discord.ButtonStyle.primary)
+    @discord.ui.button(label="Owner Action • Approval", emoji="🧰", style=discord.ButtonStyle.primary, row=4)
     async def action_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
             return await interaction.response.send_message("Only this server's owner can request actions. 🔒", ephemeral=True)
         await interaction.response.send_modal(OwnerActionModal(self.guild_id))
 
-    @discord.ui.button(label="Permission Scan", emoji="🔎", style=discord.ButtonStyle.success)
+    @discord.ui.button(label="Permission Scan", emoji="🔎", style=discord.ButtonStyle.success, row=4)
     async def scan_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
             return await interaction.response.send_message("Only this server's owner can run the AI permission scan. 🔒", ephemeral=True)

@@ -756,6 +756,16 @@ def validate_image_prompt(prompt: str) -> str:
         raise ValueError("Prompt is too long. Keep it under 1000 characters for a better result.")
     return cleaned
 
+def validate_generated_image(data: bytes | bytearray | None, mime_type: str | None) -> tuple[bytes, str]:
+    """Reject empty provider payloads and image formats Discord feature doesn't support."""
+    image_bytes = bytes(data or b"")
+    normalized_mime = (mime_type or "").strip().lower().split(";", 1)[0]
+    if not image_bytes:
+        raise RuntimeError("The image model returned an empty image. Please try again.")
+    if normalized_mime not in {"image/png", "image/jpeg", "image/webp"}:
+        raise RuntimeError("The image model returned an unsupported image format. Please try again.")
+    return image_bytes, normalized_mime
+
 
 async def _gemini_generate_image(prompt: str) -> tuple[bytes, str] | None:
     """Generate one image from a user prompt; returns raw image bytes or None."""
@@ -799,10 +809,8 @@ async def _gemini_generate_image(prompt: str) -> tuple[bytes, str] | None:
         inline_data = getattr(part, "inline_data", None)
         data = getattr(inline_data, "data", None) if inline_data else None
         if data:
-            mime_type = (getattr(inline_data, "mime_type", None) or "").lower()
-            if mime_type not in {"image/png", "image/jpeg", "image/webp"}:
-                raise RuntimeError("The image model returned an unsupported image format. Please try again.")
-            return bytes(data), mime_type
+            mime_type = getattr(inline_data, "mime_type", None)
+            return validate_generated_image(data, mime_type)
     return None
 
 

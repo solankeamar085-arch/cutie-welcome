@@ -1,0 +1,398 @@
+"""CUTIE Gemini AI assistant: isolated settings, chat routing, control panel and safe audit tools."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+from collections import defaultdict, deque
+from typing import Any
+
+import aiosqlite
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from config import DB_PATH, DATA_DIR
+
+log = logging.getLogger("cutie.ai")
+
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+ACCENT = discord.Color(0xF4B8D7)
+DEFAULTS: dict[str, Any] = {
+    "enabled": 0,
+    "member_channel_id": None,
+    "owner_channel_id": None,
+    "public_chat_enabled": 1,
+    "fun_enabled": 1,
+    "owner_assistant_enabled": 1,
+    "administrator_requested": 0,
+    "selected_permissions": ["view_channel", "send_messages", "read_message_history", "embed_links"],
+    "updated_by": None,
+}
+PERMISSION_OPTIONS = {
+    "administrator": "Administrator",
+    "manage_guild": "Manage Server",
+    "manage_roles": "Manage Roles",
+    "manage_channels": "Manage Channels",
+    "view_audit_log": "View Audit Log",
+    "view_channel": "View Channels",
+    "send_messages": "Send Messages",
+    "read_message_history": "Read Message History",
+    "embed_links": "Embed Links",
+    "attach_files": "Attach Files",
+    "manage_messages": "Manage Messages",
+    "manage_webhooks": "Manage Webhooks",
+    "kick_members": "Kick Members",
+    "ban_members": "Ban Members",
+    "moderate_members": "Timeout Members",
+    "connect": "Connect to Voice",
+    "speak": "Speak in Voice",
+}
+PERMISSION_KEYS = tuple(PERMISSION_OPTIONS)
+CHAT_HISTORY: dict[tuple[int, int], deque[tuple[str, str]]] = defaultdict(lambda: deque(maxlen=12))
+
+
+async def init_db() -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS cutie_ai_settings (
+                guild_id INTEGER PRIMARY KEY,
+                enabled INTEGER NOT NULL DEFAULT 0,
+                member_channel_id INTEGER,
+                owner_channel_id INTEGER,
+                public_chat_enabled INTEGER NOT NULL DEFAULT 1,
+                fun_enabled INTEGER NOT NULL DEFAULT 1,
+                owner_assistant_enabled INTEGER NOT NULL DEFAULT 1,
+                administrator_requested INTEGER NOT NULL DEFAULT 0,
+                selected_permissions TEXT NOT NULL DEFAULT '["view_channel","send_messages","read_message_history","embed_links"]',
+                updated_by INTEGER
+            )
+            """
+        )
+        await db.commit()
+
+
+async def get_settings(guild_id: int) -> dict[str, Any]:
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory = aiosqlite.Row
+        cursor = await db.execute("SELECT * FROM cutie_ai_settings WHERE guild_id = ?", (guild_id,))
+        row = await cursor.fetchone()
+    if not row:
+        return dict(DEFAULTS)
+    settings = dict(row)
+    try:
+        settings["selected_permissions"] = json.loads(settings.get("selected_permissions") or "[]")
+    except (TypeError, json.JSONDecodeError):
+        settings["selected_permissions"] = list(DEFAULTS["selected_permissions"])
+    return {**DEFAULTS, **settings}
+
+
+async def save_settings(guild_id: int, settings: dict[str, Any]) -> None:
+    values = {**DEFAULTS, **settings}
+    selected = [key for key in values["selected_permissions"] if key in PERMISSION_OPTIONS]
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            """
+            INSERT INTO cutie_ai_settings
+            (guild_id, enabled, member_channel_id, owner_channel_id, public_chat_enabled,
+             fun_enabled, owner_assistant_enabled, administrator_requested, selected_permissions, updated_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(guild_id) DO UPDATE SET
+                enabled=excluded.enabled,
+                member_channel_id=excluded.member_channel_id,
+                owner_channel_id=excluded.owner_channel_id,
+                public_chat_enabled=excluded.public_chat_enabled,
+                fun_enabled=excluded.fun_enabled,
+                owner_assistant_enabled=excluded.owner_assistant_enabled,
+                administrator_requested=excluded.administrator_requested,
+                selected_permissions=excluded.selected_permissions,
+                updated_by=excluded.updated_by
+            """,
+            (
+                guild_id, int(bool(values["enabled"])), values["member_channel_id"],
+                values["owner_channel_id"], int(bool(values["public_chat_enabled"])),
+                int(bool(values["fun_enabled"])), int(bool(values["owner_assistant_enabled"])),
+                int(bool(values["administrator_requested"])), json.dumps(selected), values["updated_by"],
+            ),
+        )
+        await db.commit()
+
+
+def is_guild_owner(interaction: discord.Interaction) -> bool:
+    return bool(interaction.guild and interaction.user.id == interaction.guild.owner_id)
+
+
+def selected_permission_summary(settings: dict[str, Any]) -> str:
+    selected = settings.get("selected_permissions", [])
+    if settings.get("administrator_requested"):
+        return "Administrator (requested) • Discord role permission must be granted separately"
+    names = [PERMISSION_OPTIONS[key] for key in selected if key in PERMISSION_OPTIONS]
+    return ", ".join(names) if names else "No individual permissions selected"
+
+
+def build_panel_embed(guild: discord.Guild, settings: dict[str, Any]) -> discord.Embed:
+    member_channel = guild.get_channel(settings.get("member_channel_id")) if settings.get("member_channel_id") else None
+    owner_channel = guild.get_channel(settings.get("owner_channel_id")) if settings.get("owner_channel_id") else None
+    embed = discord.Embed(
+        title="୨୧ CUTIE AI • Gemini Control Center",
+        description=(
+            "Professional AI assistant • Member chat • Owner tools • Permission audit\n"
+            "Changes save automatically. Sensitive Discord actions always require owner approval."
+        ),
+        color=ACCENT,
+    )
+    embed.add_field(name="AI Status", value="🟢 ON" if settings["enabled"] else "🔴 OFF", inline=True)
+    embed.add_field(name="Member Chat", value="🟢 ON" if settings["public_chat_enabled"] else "🔴 OFF", inline=True)
+    embed.add_field(name="Fun / Friendly Troll", value="🟢 ON" if settings["fun_enabled"] else "🔴 OFF", inline=True)
+    embed.add_field(name="Owner Assistant", value="🟢 ON" if settings["owner_assistant_enabled"] else "🔴 OFF", inline=True)
+    embed.add_field(name="Member Channel", value=member_channel.mention if member_channel else "Not selected", inline=True)
+    embed.add_field(name="Owner Channel", value=owner_channel.mention if owner_channel else "Not selected", inline=True)
+    embed.add_field(name="Bot Permission Profile", value=selected_permission_summary(settings), inline=False)
+    embed.add_field(
+        name="Permission note",
+        value=(
+            "This panel records the requested permission profile and checks actual bot permissions. "
+            "It cannot grant permissions to CUTIE's own Discord role; an owner must update that role in Discord. "
+            "Administrator is optional; individual permissions can be selected instead."
+        ),
+        inline=False,
+    )
+    embed.set_footer(text="♡ CUTIE AI • Gemini powered • Owner-only configuration")
+    return embed
+
+
+class AIChannelSelect(discord.ui.ChannelSelect):
+    def __init__(self, target: str, guild_id: int):
+        super().__init__(
+            channel_types=[discord.ChannelType.text],
+            placeholder="Select the " + ("member chat" if target == "member" else "private owner") + " channel…",
+            min_values=0,
+            max_values=1,
+            row=0 if target == "member" else 1,
+        )
+        self.target = target
+        self.guild_id = guild_id
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
+            return await interaction.response.send_message("Only this server's owner can configure CUTIE AI. 🔒", ephemeral=True)
+        settings = await get_settings(self.guild_id)
+        key = "member_channel_id" if self.target == "member" else "owner_channel_id"
+        settings[key] = self.values[0].id if self.values else None
+        settings["updated_by"] = interaction.user.id
+        await save_settings(self.guild_id, settings)
+        await interaction.response.edit_message(embed=build_panel_embed(interaction.guild, settings), view=AIControlPanel(self.guild_id))
+
+
+class AIPermissionSelect(discord.ui.Select):
+    def __init__(self, guild_id: int, selected: list[str]):
+        options = [
+            discord.SelectOption(label=label, value=key, default=key in selected)
+            for key, label in PERMISSION_OPTIONS.items()
+        ]
+        super().__init__(
+            placeholder="Choose individual permissions (Administrator is optional)…",
+            min_values=0,
+            max_values=len(options),
+            options=options,
+            row=2,
+        )
+        self.guild_id = guild_id
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
+            return await interaction.response.send_message("Only this server's owner can configure CUTIE AI. 🔒", ephemeral=True)
+        settings = await get_settings(self.guild_id)
+        settings["selected_permissions"] = [value for value in self.values if value in PERMISSION_OPTIONS]
+        settings["administrator_requested"] = 0
+        settings["updated_by"] = interaction.user.id
+        await save_settings(self.guild_id, settings)
+        await interaction.response.edit_message(embed=build_panel_embed(interaction.guild, settings), view=AIControlPanel(self.guild_id))
+
+
+class AIControlPanel(discord.ui.View):
+    def __init__(self, guild_id: int, settings: dict[str, Any] | None = None):
+        super().__init__(timeout=300)
+        self.guild_id = guild_id
+        self.settings = settings or dict(DEFAULTS)
+        self.add_item(AIChannelSelect("member", guild_id))
+        self.add_item(AIChannelSelect("owner", guild_id))
+        self.add_item(AIPermissionSelect(guild_id, self.settings.get("selected_permissions", [])))
+
+    async def _toggle(self, interaction: discord.Interaction, key: str, label: str) -> None:
+        if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
+            return await interaction.response.send_message("Only this server's owner can configure CUTIE AI. 🔒", ephemeral=True)
+        settings = await get_settings(self.guild_id)
+        settings[key] = 0 if settings.get(key) else 1
+        settings["updated_by"] = interaction.user.id
+        await save_settings(self.guild_id, settings)
+        await interaction.response.edit_message(embed=build_panel_embed(interaction.guild, settings), view=AIControlPanel(self.guild_id, settings))
+
+    @discord.ui.button(label="AI ON / OFF", emoji="🤖", style=discord.ButtonStyle.primary, row=3)
+    async def ai_toggle(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._toggle(interaction, "enabled", "AI")
+
+    @discord.ui.button(label="Member Chat ON / OFF", emoji="💬", style=discord.ButtonStyle.secondary, row=3)
+    async def chat_toggle(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._toggle(interaction, "public_chat_enabled", "Member chat")
+
+    @discord.ui.button(label="Fun / Troll ON / OFF", emoji="🎀", style=discord.ButtonStyle.secondary, row=3)
+    async def fun_toggle(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._toggle(interaction, "fun_enabled", "Fun")
+
+    @discord.ui.button(label="Owner AI ON / OFF", emoji="🔐", style=discord.ButtonStyle.secondary, row=4)
+    async def owner_toggle(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._toggle(interaction, "owner_assistant_enabled", "Owner assistant")
+
+    @discord.ui.button(label="Administrator Permission", emoji="🛡️", style=discord.ButtonStyle.secondary, row=4)
+    async def admin_toggle(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
+            return await interaction.response.send_message("Only this server's owner can configure CUTIE AI. 🔒", ephemeral=True)
+        settings = await get_settings(self.guild_id)
+        settings["administrator_requested"] = 0 if settings.get("administrator_requested") else 1
+        if settings["administrator_requested"]:
+            settings["selected_permissions"] = []
+        else:
+            settings["selected_permissions"] = list(DEFAULTS["selected_permissions"])
+        settings["updated_by"] = interaction.user.id
+        await save_settings(self.guild_id, settings)
+        await interaction.response.edit_message(embed=build_panel_embed(interaction.guild, settings), view=AIControlPanel(self.guild_id, settings))
+
+    @discord.ui.button(label="Permission Scan", emoji="🔎", style=discord.ButtonStyle.success, row=4)
+    async def scan_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
+            return await interaction.response.send_message("Only this server's owner can run the AI permission scan. 🔒", ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        report = await build_permission_report(interaction.guild, interaction.guild.me)
+        await interaction.followup.send(report, ephemeral=True)
+
+
+async def build_permission_report(guild: discord.Guild, bot_member: discord.Member | None) -> str:
+    if bot_member is None:
+        return "CUTIE AI Permission Scan • Could not resolve CUTIE's server member object."
+    actual = bot_member.guild_permissions
+    wanted = set(PERMISSION_KEYS if not actual.administrator else PERMISSION_KEYS)
+    granted = [PERMISSION_OPTIONS[key] for key in wanted if getattr(actual, key, False)]
+    missing = [PERMISSION_OPTIONS[key] for key in wanted if not getattr(actual, key, False)]
+    admin_roles = [role.name for role in guild.roles if role.permissions.administrator]
+    lines = [
+        "୨୧ **CUTIE AI • Permission Audit**",
+        f"Server: **{discord.utils.escape_markdown(guild.name)}**",
+        f"Bot role: **{discord.utils.escape_markdown(bot_member.top_role.name)}**",
+        f"Actual Administrator: **{'Yes' if actual.administrator else 'No'}**",
+        f"Permissions available: **{len(granted)}/{len(wanted)}**",
+        "Missing: " + (", ".join(missing[:12]) if missing else "None"),
+        "Roles with Administrator: " + (", ".join(discord.utils.escape_markdown(name) for name in admin_roles[:15]) or "None"),
+        "",
+        "**Channel visibility snapshot**",
+    ]
+    visible = []
+    hidden = []
+    for channel in guild.text_channels[:60]:
+        if bot_member in channel.members or channel.permissions_for(bot_member).view_channel:
+            visible.append(channel.name)
+        else:
+            hidden.append(channel.name)
+    lines.append(f"Visible text channels: **{len(visible)}**")
+    if hidden:
+        lines.append("Hidden from bot: " + ", ".join(discord.utils.escape_markdown(name) for name in hidden[:12]))
+    lines.extend([
+        "",
+        "This is a read-only audit. It does not change permissions or roles.",
+        "Any future fix must show a proposed diff and receive server-owner approval before execution.",
+    ])
+    return "\n".join(lines)[:1900]
+
+
+def _system_prompt(owner_mode: bool, fun_enabled: bool) -> str:
+    base = (
+        "You are CUTIE, a feminine-presenting, cute but professional AI assistant powered by Google Gemini. "
+        "Be natural, helpful, concise, warm and clever. You are an AI; never claim to be a real human. "
+        "Use the user's language and mirror Hindi/Hinglish/English naturally. Avoid repetitive canned lines, "
+        "overly flirty intimacy, harassment, hate, or humiliating personal attacks. "
+    )
+    if fun_enabled and not owner_mode:
+        base += "In the member channel, allow light playful trolling, witty banter and friendly roasts when the vibe fits; keep it kind and opt out if someone seems upset. "
+    else:
+        base += "Keep a focused, professional tone. "
+    if owner_mode:
+        base += (
+            "You are speaking privately with the server owner. Help with Discord administration, role/channel permissions, "
+            "audit interpretation, Python/discord.py coding, debugging, architecture and GitHub workflows. "
+            "You may explain or prepare an action plan, but do not claim to have scanned, changed, created, deleted, "
+            "or fixed Discord resources unless a verified tool result confirms it. Never execute or recommend automatic "
+            "sensitive changes without a clear owner approval step. Ask for the relevant code/error when needed."
+        )
+    return base
+
+
+async def _gemini_reply(prompt: str, history: deque[tuple[str, str]], owner_mode: bool, fun_enabled: bool) -> str:
+    if not GEMINI_API_KEY:
+        return "Gemini AI is not configured yet. Server owner: add GEMINI_API_KEY in the host's private Environment Variables, then restart CUTIE. 🔑"
+    try:
+        from google import genai
+    except ImportError:
+        return "Gemini SDK is missing. Please install the new requirements and restart CUTIE."
+
+    client = genai.Client(api_key=GEMINI_API_KEY)
+    context = "\n".join(f"{role}: {content}" for role, content in history)
+    full_prompt = _system_prompt(owner_mode, fun_enabled) + "\n\nRecent conversation:\n" + context + "\n\nUser message: " + prompt
+    try:
+        response = await asyncio.to_thread(client.models.generate_content, model=GEMINI_MODEL, contents=full_prompt)
+        text = (getattr(response, "text", None) or "").strip()
+        return text[:7000] if text else "Gemini ne is baar blank reply diya—ek baar phir try karo. 💗"
+    except Exception:
+        log.exception("Gemini response failed")
+        return "Gemini se abhi reply nahi aa paaya. API key, quota aur hosting connection check karo. 💗"
+
+
+async def handle_message(message: discord.Message) -> None:
+    if message.author.bot or not message.guild or not message.content.strip():
+        return
+    settings = await get_settings(message.guild.id)
+    if not settings["enabled"]:
+        return
+    member_channel = settings.get("member_channel_id")
+    owner_channel = settings.get("owner_channel_id")
+    owner_mode = message.channel.id == owner_channel
+    member_mode = message.channel.id == member_channel and settings["public_chat_enabled"]
+    if not owner_mode and not member_mode:
+        return
+    if owner_mode:
+        if not settings["owner_assistant_enabled"] or message.author.id != message.guild.owner_id:
+            return
+    if message.content.startswith(("!", "C.", "/")):
+        return
+    key = (message.guild.id, message.channel.id)
+    history = CHAT_HISTORY[key]
+    async with message.channel.typing():
+        reply = await _gemini_reply(message.content, history, owner_mode, bool(settings["fun_enabled"]))
+    history.append(("User", message.content[:1500]))
+    history.append(("CUTIE", reply[:1500]))
+    allowed = discord.AllowedMentions.none()
+    for start in range(0, len(reply), 1900):
+        await message.channel.send(reply[start:start + 1900], allowed_mentions=allowed)
+
+
+def register_commands(bot: commands.Bot) -> None:
+    group = app_commands.Group(name="cutie", description="CUTIE AI and assistant controls")
+
+    @group.command(name="ai", description="Open the private Gemini AI control panel")
+    @app_commands.guild_only()
+    async def ai_panel(interaction: discord.Interaction):
+        if not is_guild_owner(interaction):
+            return await interaction.response.send_message("Only this server's owner can open the CUTIE AI control panel. 🔒", ephemeral=True)
+        await init_db()
+        settings = await get_settings(interaction.guild_id)
+        await interaction.response.send_message(
+            embed=build_panel_embed(interaction.guild, settings),
+            view=AIControlPanel(interaction.guild_id, settings),
+            ephemeral=True,
+        )
+
+    bot.tree.add_command(group)

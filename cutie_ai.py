@@ -248,7 +248,7 @@ class AIChannelSelect(discord.ui.ChannelSelect):
         settings[key] = self.values[0].id if self.values else None
         settings["updated_by"] = interaction.user.id
         await save_settings(self.guild_id, settings)
-        await interaction.response.edit_message(embed=build_panel_embed(interaction.guild, settings), view=AIControlPanel(self.guild_id))
+        await interaction.response.edit_message(embed=build_panel_embed(interaction.guild, settings), view=AIControlPanel(self.guild_id, settings))
 
 
 class AIPermissionSelect(discord.ui.Select):

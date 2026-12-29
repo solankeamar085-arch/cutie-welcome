@@ -116,6 +116,7 @@ async def init_db() -> None:
             CREATE TABLE IF NOT EXISTS cutie_ai_settings (
                 guild_id INTEGER PRIMARY KEY,
                 enabled INTEGER NOT NULL DEFAULT 0,
+                ai_provider TEXT NOT NULL DEFAULT 'gemini',
                 member_channel_id INTEGER,
                 owner_channel_id INTEGER,
                 public_chat_enabled INTEGER NOT NULL DEFAULT 1,
@@ -127,6 +128,10 @@ async def init_db() -> None:
             )
             """
         )
+        cursor = await db.execute("PRAGMA table_info(cutie_ai_settings)")
+        columns = {row[1] for row in await cursor.fetchall()}
+        if "ai_provider" not in columns:
+            await db.execute("ALTER TABLE cutie_ai_settings ADD COLUMN ai_provider TEXT NOT NULL DEFAULT 'gemini'")
         await db.commit()
 
 
@@ -152,11 +157,12 @@ async def save_settings(guild_id: int, settings: dict[str, Any]) -> None:
         await db.execute(
             """
             INSERT INTO cutie_ai_settings
-            (guild_id, enabled, member_channel_id, owner_channel_id, public_chat_enabled,
+            (guild_id, enabled, ai_provider, member_channel_id, owner_channel_id, public_chat_enabled,
              fun_enabled, owner_assistant_enabled, administrator_requested, selected_permissions, updated_by)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(guild_id) DO UPDATE SET
                 enabled=excluded.enabled,
+                ai_provider=excluded.ai_provider,
                 member_channel_id=excluded.member_channel_id,
                 owner_channel_id=excluded.owner_channel_id,
                 public_chat_enabled=excluded.public_chat_enabled,
@@ -167,7 +173,7 @@ async def save_settings(guild_id: int, settings: dict[str, Any]) -> None:
                 updated_by=excluded.updated_by
             """,
             (
-                guild_id, int(bool(values["enabled"])), values["member_channel_id"],
+                guild_id, int(bool(values["enabled"])), values.get("ai_provider", "gemini"), values["member_channel_id"],
                 values["owner_channel_id"], int(bool(values["public_chat_enabled"])),
                 int(bool(values["fun_enabled"])), int(bool(values["owner_assistant_enabled"])),
                 int(bool(values["administrator_requested"])), json.dumps(selected), values["updated_by"],

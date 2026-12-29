@@ -97,6 +97,7 @@ class CutieAITests(unittest.TestCase):
         self.assertEqual(role_permission["kind"], "set_role_permission")
         self.assertTrue(role_permission["allow"])
         self.assertIsNone(role_reset["allow"])
+        self.assertIn("RESET means disable this permission flag", role_reset["summary"])
         reset = cutie_ai.parse_owner_action("set permission 123456789012345678 234567890123456789 send_messages reset")
         self.assertTrue(permission["allow"])
         self.assertIsNone(reset["allow"])

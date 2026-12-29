@@ -138,6 +138,26 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class ProviderConfigurationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_groq_missing_key_returns_configuration_message_without_api_call(self):
+        original = cutie_ai.GROQ_API_KEY
+        cutie_ai.GROQ_API_KEY = ""
+        try:
+            reply = await cutie_ai._ai_reply("hello", cutie_ai.deque(maxlen=12), False, True, provider="groq")
+            self.assertIn("GROQ_API_KEY", reply)
+        finally:
+            cutie_ai.GROQ_API_KEY = original
+
+    async def test_gemini_missing_key_returns_configuration_message_without_api_call(self):
+        original = cutie_ai.GEMINI_API_KEY
+        cutie_ai.GEMINI_API_KEY = ""
+        try:
+            reply = await cutie_ai._ai_reply("hello", cutie_ai.deque(maxlen=12), False, True, provider="gemini")
+            self.assertIn("GEMINI_API_KEY", reply)
+        finally:
+            cutie_ai.GEMINI_API_KEY = original
+
+
 class ImageConcurrencyCleanupTests(unittest.IsolatedAsyncioTestCase):
     async def test_slot_is_released_only_after_worker_finishes(self):
         semaphore = cutie_ai.IMAGE_GENERATION_SEMAPHORE

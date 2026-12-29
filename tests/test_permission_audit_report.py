@@ -4,6 +4,17 @@ import cutie_ai
 
 
 class PermissionAuditTests(unittest.TestCase):
+    def test_image_prompt_validation_trims_and_accepts_normal_prompt(self):
+        self.assertEqual(cutie_ai.validate_image_prompt("  a cute anime cat  "), "a cute anime cat")
+
+    def test_image_prompt_validation_rejects_blank_prompt(self):
+        with self.assertRaises(ValueError):
+            cutie_ai.validate_image_prompt("   ")
+
+    def test_image_prompt_validation_rejects_prompt_over_limit(self):
+        with self.assertRaises(ValueError):
+            cutie_ai.validate_image_prompt("x" * 1001)
+
     def test_audit_permission_registry_uses_all_discord_flags(self):
         names = cutie_ai._permission_flag_names()
         self.assertEqual(set(names), set(cutie_ai.discord.Permissions.VALID_FLAGS))

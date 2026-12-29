@@ -67,6 +67,8 @@ PERMISSION_OPTIONS = {
 }
 PERMISSION_KEYS = tuple(PERMISSION_OPTIONS)
 CHAT_HISTORY: dict[tuple[int, int], deque[tuple[str, str]]] = defaultdict(lambda: deque(maxlen=12))
+IMAGE_COOLDOWNS: dict[tuple[int, int], float] = {}
+IMAGE_COOLDOWN_SECONDS = 30
 
 
 async def init_db() -> None:

@@ -437,8 +437,8 @@ class OwnerActionApprovalView(discord.ui.View):
                     raise ValueError("That channel was not found.")
                 if not role:
                     raise ValueError("That role was not found.")
-                if role >= me.top_role:
-                    raise PermissionError("CUTIE cannot edit this role because it is at/above the bot's top role.")
+                if role.is_default() or role.managed or role >= me.top_role:
+                    raise PermissionError("CUTIE cannot edit the @everyone, integration-managed, or at/above-bot-hierarchy role.")
                 if not me.guild_permissions.manage_channels:
                     raise PermissionError("CUTIE needs Manage Channels to edit channel overwrites.")
                 await channel.set_permissions(

@@ -66,7 +66,21 @@ PERMISSION_OPTIONS = {
     "speak": "Speak in Voice",
 }
 PERMISSION_KEYS = tuple(PERMISSION_OPTIONS)
-CHAT_HISTORY: OrderedDict[tuple[int, int, int], deque[tuple[str, str]]] = OrderedDict()\nCHAT_HISTORY_MAX_KEYS = 2000\n\n\ndef get_chat_history(key: tuple[int, int, int]) -> deque[tuple[str, str]]:\n    \"\"\"Return per-user history while bounding memory for a public bot.\"\"\"\n    history = CHAT_HISTORY.get(key)\n    if history is None:\n        history = deque(maxlen=12)\n        CHAT_HISTORY[key] = history\n    else:\n        CHAT_HISTORY.move_to_end(key)\n    while len(CHAT_HISTORY) > CHAT_HISTORY_MAX_KEYS:\n        CHAT_HISTORY.popitem(last=False)\n    return history
+CHAT_HISTORY: OrderedDict[tuple[int, int, int], deque[tuple[str, str]]] = OrderedDict()
+CHAT_HISTORY_MAX_KEYS = 2000
+
+
+def get_chat_history(key: tuple[int, int, int]) -> deque[tuple[str, str]]:
+    """Return per-user history while bounding memory for a public bot."""
+    history = CHAT_HISTORY.get(key)
+    if history is None:
+        history = deque(maxlen=12)
+        CHAT_HISTORY[key] = history
+    else:
+        CHAT_HISTORY.move_to_end(key)
+    while len(CHAT_HISTORY) > CHAT_HISTORY_MAX_KEYS:
+        CHAT_HISTORY.popitem(last=False)
+    return history
 CHAT_COOLDOWNS: dict[tuple[int, int], float] = {}
 CHAT_COOLDOWN_SECONDS = 5
 CHAT_MESSAGE_MAX_LENGTH = 1500

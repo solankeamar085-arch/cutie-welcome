@@ -387,10 +387,7 @@ class OwnerActionApprovalView(discord.ui.View):
                 if not me.guild_permissions.manage_roles:
                     raise PermissionError("CUTIE needs Manage Roles to edit server-wide role permissions.")
                 updated_permissions = discord.Permissions(role.permissions.value)
-                if action["allow"] is None:
-                    updated_permissions.value &= ~getattr(discord.Permissions.none(), action["permission"]).__class__(getattr(discord.Permissions.none(), action["permission"])).value if False else ~(1 << list(discord.Permissions.VALID_FLAGS).index(action["permission"]))
-                else:
-                    setattr(updated_permissions, action["permission"], action["allow"])
+                setattr(updated_permissions, action["permission"], bool(action["allow"]))
                 await role.edit(permissions=updated_permissions, reason=f"CUTIE AI role permission change approved by owner {interaction.user.id}")
                 result = f"Updated server-wide **{PERMISSION_OPTIONS[action['permission']]}** for role **{discord.utils.escape_markdown(role.name)}**."
             elif action["kind"] == "set_channel_permission":
@@ -507,10 +504,14 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
         "moderate_members": "Timeout Members",
     }
     risky_role_rows = []
+    detailed_role_rows = []
     for role in guild.roles:
         flags = [label for key, label in high_risk.items() if getattr(role.permissions, key, False)]
         if flags:
             risky_role_rows.append(f"{discord.utils.escape_markdown(role.name)}: {', '.join(flags)}")
+        enabled_flags = [PERMISSION_OPTIONS[key] for key in PERMISSION_KEYS if getattr(role.permissions, key, False)]
+        if enabled_flags:
+            detailed_role_rows.append(f"{discord.utils.escape_markdown(role.name)}: {', '.join(enabled_flags[:12])}")
     lines = [
         "୨୧ **CUTIE AI • Permission Audit**",
         f"Server: **{discord.utils.escape_markdown(guild.name)}**",
@@ -519,7 +520,8 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
         f"Permissions available: **{len(granted)}/{len(wanted)}**",
         "Missing: " + (", ".join(missing[:12]) if missing else "None"),
         "Roles with Administrator: " + (", ".join(discord.utils.escape_markdown(name) for name in admin_roles[:15]) or "None"),
-        "Roles with elevated permissions: " + ("; ".join(risky_role_rows[:8]) or "None"),
+        "Roles with elevated permissions: " + ("; ".join(risky_role_rows[:6]) or "None"),
+        "Role permission details: " + ("; ".join(detailed_role_rows[:6]) or "No selected permissions granted"),
         "",
         "**Channel visibility snapshot**",
     ]
@@ -531,6 +533,17 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
         else:
             hidden.append(channel.name)
     lines.append(f"Visible text channels: **{len(visible)}**")
+    lines.append("Channel overwrite detail (sample):")
+    overwrite_rows = []
+    for channel in guild.text_channels[:20]:
+        for role in guild.roles[:25]:
+            overwrite = channel.overwrites_for(role)
+            explicit = [key for key in ACTION_PERMISSION_OPTIONS if getattr(overwrite, key, None) is not None]
+            if explicit:
+                allow = [ACTION_PERMISSION_OPTIONS[key] for key in explicit if getattr(overwrite, key) is True]
+                deny = [ACTION_PERMISSION_OPTIONS[key] for key in explicit if getattr(overwrite, key) is False]
+                overwrite_rows.append(f"#{discord.utils.escape_markdown(channel.name)} / {discord.utils.escape_markdown(role.name)}: allow[{', '.join(allow[:5])}] deny[{', '.join(deny[:5])}]")
+    lines.extend(overwrite_rows[:8] or ["No explicit sampled role overwrites found."])
     if hidden:
         lines.append("Hidden from bot: " + ", ".join(discord.utils.escape_markdown(name) for name in hidden[:12]))
     lines.extend([

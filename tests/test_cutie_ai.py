@@ -31,10 +31,12 @@ class CutieAITests(unittest.TestCase):
         self.assertIn("View Channels", summary)
         self.assertIn("Send Messages", summary)
 
-    def test_system_prompt_never_claims_to_be_human(self):
+    def test_system_prompt_keeps_provider_private_and_avoids_intro(self):
         prompt = cutie_ai._system_prompt(owner_mode=False, fun_enabled=True)
-        self.assertIn("never claim to be a real human", prompt)
+        self.assertIn("Never mention Google, Gemini", prompt)
+        self.assertIn("Do not introduce yourself or repeat a greeting", prompt)
         self.assertIn("friendly roasts", prompt)
+        self.assertNotIn("powered by Google Gemini", prompt)
 
     def test_owner_prompt_has_approval_and_coding_guardrails(self):
         prompt = cutie_ai._system_prompt(owner_mode=True, fun_enabled=False)

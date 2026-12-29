@@ -633,9 +633,18 @@ class PokemonGame:
         if reward and reward["leveled"]:
             embed.add_field(name="✨ Level Up!", value=f"{winner_pokemon['pokemon_name']} reached Level {reward['level']}!", inline=False)
             config = await get_config(ctx.guild.id)
-            channel = ctx.guild.get_channel(config.get("level_channel_id"))
-            if channel:
-                await channel.send(f"✨ {winner.mention}'s **{winner_pokemon['pokemon_name']}** reached Level **{reward['level']}**! 🎉")
+            channel_id = config.get("level_channel_id")
+            channel = ctx.guild.get_channel(channel_id) if channel_id else None
+            if channel_id and not isinstance(channel, discord.TextChannel):
+                try:
+                    channel = await self.bot.fetch_channel(channel_id)
+                except (discord.HTTPException, discord.NotFound, discord.Forbidden):
+                    channel = None
+            if isinstance(channel, discord.TextChannel):
+                try:
+                    await channel.send(f"✨ {winner.mention}'s **{winner_pokemon['pokemon_name']}** reached Level **{reward['level']}**! 🎉")
+                except discord.HTTPException:
+                    log.warning("Pokémon level-up notice could not be sent in guild %s", ctx.guild.id)
         await animate_prefix_success(ctx, "Trainer Battle Complete! ⚔️", f"**{discord.utils.escape_markdown(winner.display_name)}** won the battle and earned **25 XP**! 🏆", 0xF4B8D7, "⚔️  ✧  🏆  ✧  💗", final_embed=embed)
 
     async def spawn_loop(self):

@@ -308,9 +308,9 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
         permission_name = match.group(2).lower()
         risk_note = ""
         if state == "allow" and permission_name == "administrator":
-            risk_note = "\\n\\n⚠️ **HIGH RISK:** This grants full server-wide Administrator access to every member with this role."
+            risk_note = "\n\n⚠️ **HIGH RISK:** This grants full server-wide Administrator access to every member with this role."
         elif state == "allow" and permission_name in {"manage_guild", "manage_roles", "manage_channels", "manage_webhooks", "ban_members", "kick_members"}:
-            risk_note = "\\n\\n⚠️ **HIGH IMPACT:** This grants a powerful server-management permission to every member with this role."
+            risk_note = "\n\n⚠️ **HIGH IMPACT:** This grants a powerful server-management permission to every member with this role."
         return {
             "kind": "set_role_permission", "role_id": int(match.group(1)),
             "permission": permission_name,

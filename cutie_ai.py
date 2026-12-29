@@ -857,6 +857,7 @@ def register_commands(bot: commands.Bot) -> None:
             color=ACCENT,
         )
         progress_embed.set_footer(text="CUTIE AI • Image generation in progress")
+        progress_message = None
         try:
             progress_message = await interaction.followup.send(embed=progress_embed, wait=True)
             generation_task = asyncio.create_task(_gemini_generate_image(prompt))
@@ -908,9 +909,12 @@ def register_commands(bot: commands.Bot) -> None:
                 color=discord.Color.red(),
             )
             try:
-                await progress_message.edit(embed=error_embed)
+                if progress_message:
+                    await progress_message.edit(embed=error_embed)
+                else:
+                    await interaction.followup.send(embed=error_embed, ephemeral=True)
             except discord.HTTPException:
-                await interaction.followup.send(embed=error_embed, ephemeral=True)
+                log.exception("Could not deliver CUTIE image-generation error status")
         except discord.HTTPException:
             log.exception("Discord failed to deliver generated image or progress update")
             error_embed = discord.Embed(

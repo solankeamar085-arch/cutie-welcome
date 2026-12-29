@@ -8,7 +8,7 @@ import json
 import logging
 import os
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 from typing import Any
 
 import aiosqlite
@@ -66,7 +66,7 @@ PERMISSION_OPTIONS = {
     "speak": "Speak in Voice",
 }
 PERMISSION_KEYS = tuple(PERMISSION_OPTIONS)
-CHAT_HISTORY: dict[tuple[int, int, int], deque[tuple[str, str]]] = defaultdict(lambda: deque(maxlen=12))
+CHAT_HISTORY: OrderedDict[tuple[int, int, int], deque[tuple[str, str]]] = OrderedDict()\nCHAT_HISTORY_MAX_KEYS = 2000\n\n\ndef get_chat_history(key: tuple[int, int, int]) -> deque[tuple[str, str]]:\n    \"\"\"Return per-user history while bounding memory for a public bot.\"\"\"\n    history = CHAT_HISTORY.get(key)\n    if history is None:\n        history = deque(maxlen=12)\n        CHAT_HISTORY[key] = history\n    else:\n        CHAT_HISTORY.move_to_end(key)\n    while len(CHAT_HISTORY) > CHAT_HISTORY_MAX_KEYS:\n        CHAT_HISTORY.popitem(last=False)\n    return history
 CHAT_COOLDOWNS: dict[tuple[int, int], float] = {}
 CHAT_COOLDOWN_SECONDS = 5
 CHAT_MESSAGE_MAX_LENGTH = 1500
@@ -782,7 +782,7 @@ async def handle_message(message: discord.Message) -> None:
             if stamp < cutoff:
                 CHAT_COOLDOWNS.pop(key, None)
     key = (message.guild.id, message.channel.id, message.author.id)
-    history = CHAT_HISTORY[key]
+    history = get_chat_history(key)
     async with message.channel.typing():
         reply = await _gemini_reply(prompt, history, owner_mode, bool(settings["fun_enabled"]))
     history.append(("User", prompt[:CHAT_MESSAGE_MAX_LENGTH]))

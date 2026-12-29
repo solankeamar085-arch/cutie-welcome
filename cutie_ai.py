@@ -91,6 +91,19 @@ IMAGE_GENERATION_SEMAPHORE = asyncio.Semaphore(2)
 IMAGE_GENERATION_TIMEOUT_SECONDS = 120
 
 
+def prune_cooldown_map(cooldowns: dict[tuple[int, int], float], now: float, ttl: float, max_entries: int = 10000) -> None:
+    """Remove expired cooldowns and hard-bound memory even during a burst of active keys."""
+    cutoff = now - ttl
+    for key, stamp in list(cooldowns.items()):
+        if stamp <= cutoff:
+            cooldowns.pop(key, None)
+    overflow = len(cooldowns) - max_entries
+    if overflow > 0:
+        oldest = sorted(cooldowns.items(), key=lambda item: item[1])[:overflow]
+        for key, _stamp in oldest:
+            cooldowns.pop(key, None)
+
+
 async def init_db() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     async with aiosqlite.connect(DB_PATH) as db:
@@ -809,10 +822,7 @@ async def handle_message(message: discord.Message) -> None:
         return
     CHAT_COOLDOWNS[cooldown_key] = now
     if len(CHAT_COOLDOWNS) > 10000:
-        cutoff = now - CHAT_COOLDOWN_SECONDS
-        for key, stamp in list(CHAT_COOLDOWNS.items()):
-            if stamp < cutoff:
-                CHAT_COOLDOWNS.pop(key, None)
+        prune_cooldown_map(CHAT_COOLDOWNS, now, CHAT_COOLDOWN_SECONDS)
     key = (message.guild.id, message.channel.id, message.author.id)
     history = get_chat_history(key)
     async with message.channel.typing():
@@ -961,10 +971,7 @@ def register_commands(bot: commands.Bot) -> None:
             log.exception("Could not acknowledge CUTIE image generation interaction")
             return
         if len(IMAGE_COOLDOWNS) > 10000:
-            cutoff = now - IMAGE_COOLDOWN_SECONDS
-            for key, stamp in list(IMAGE_COOLDOWNS.items()):
-                if stamp < cutoff:
-                    IMAGE_COOLDOWNS.pop(key, None)
+            prune_cooldown_map(IMAGE_COOLDOWNS, now, IMAGE_COOLDOWN_SECONDS)
         progress_frames = [
             ("୨୧ CUTIE AI • Creating Image ✨", "🎨 Preparing your image…\n\nCUTIE is turning your prompt into artwork. Please wait a moment. 💗"),
             ("୨୧ CUTIE AI • Painting Details 🌸", "🖌️ Working on colors, lighting and details…\n\nYour image is being generated. 💗"),

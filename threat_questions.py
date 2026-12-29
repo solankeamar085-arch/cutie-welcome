@@ -125,8 +125,10 @@ class ActionView(discord.ui.View):
         cfg = get_config(self.guild_id)
         state = 0 if cfg["enabled"] else 1
         update_config(self.guild_id, enabled=state)
+        if get_config(self.guild_id).get("enabled") != state:
+            return await i.response.send_message("Threat / Questions status save couldn't be verified. Please retry 💗", ephemeral=True)
         status = "Enabled" if state else "Disabled"
-        await i.response.send_message(f"Threat / Questions is now **{status}**. ♡\nOpen /threat setup again to see the refreshed settings panel.", ephemeral=True)
+        await animate_interaction_success(i, "Threat / Questions Updated!", f"Threat / Questions is now **{status}** for this server. ♡", PINK, "🔁  ✧  🛡️  ✧  💗")
 
     @discord.ui.button(label="Refresh Setup Panel", emoji="🔄", style=discord.ButtonStyle.secondary, row=2)
     async def refresh(self, i, button):
@@ -143,7 +145,11 @@ class BaseChannelSelect(discord.ui.ChannelSelect):
     async def callback(self, i):
         channel = self.values[0]
         update_config(self.guild_id, **{self.config_key: channel.id})
-        await i.response.edit_message(embed=panel_embed(self.guild_id), view=self.view)
+        if get_config(self.guild_id).get(self.config_key) != channel.id:
+            return await i.response.send_message("Channel save couldn't be verified. Please retry 💗", ephemeral=True)
+        await i.response.defer()
+        await i.edit_original_response(embed=panel_embed(self.guild_id), view=self.view)
+        await animate_interaction_success(i, "Question Channel Saved!", f"Saved {self.label}: {channel.mention} 📍", PINK, "📍  ✧  💗  ✧  🌸")
 
 
 class QuestionChannelSelect(BaseChannelSelect):
@@ -166,8 +172,13 @@ class BaseRoleSelect(discord.ui.RoleSelect):
         super().__init__(placeholder=f"Choose {self.label}…", min_values=0, max_values=1, row=row)
     async def callback(self, i):
         role = self.values[0] if self.values else None
-        update_config(self.guild_id, **{self.config_key: role.id if role else None})
-        await i.response.edit_message(embed=panel_embed(self.guild_id), view=self.view)
+        value = role.id if role else None
+        update_config(self.guild_id, **{self.config_key: value})
+        if get_config(self.guild_id).get(self.config_key) != value:
+            return await i.response.send_message("Role save couldn't be verified. Please retry 💗", ephemeral=True)
+        await i.response.defer()
+        await i.edit_original_response(embed=panel_embed(self.guild_id), view=self.view)
+        await animate_interaction_success(i, "Threat Role Saved!", f"Saved {self.label}: {role.mention if role else 'No role'} 🛡️", PINK, "🛡️  ✧  💗  ✧  🌸")
 
 
 class SubmitRoleSelect(BaseRoleSelect):

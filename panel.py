@@ -200,7 +200,10 @@ class WelcomePanel(BasePanel):
     @discord.ui.button(label="Welcome",emoji="🌷",style=discord.ButtonStyle.success,row=0)
     async def toggle(self,i,b):
         s=await get_settings(self.guild_id); s["enabled"]=0 if s["enabled"] else 1; await save_settings(self.guild_id,s)
-        await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"welcome"),view=self)
+        state = "ON" if s["enabled"] else "OFF"
+        await i.response.defer()
+        await i.edit_original_response(embed=section_embed(i.guild,await get_settings(self.guild_id),"welcome"),view=self)
+        await send_success(i,"Welcome Updated!",f"Welcome messages are now **{state}**. Your setting is saved for this server 🌷",0xF4A7C7,"🌷  ✧  💌  ✧  🌷")
     @discord.ui.button(label="Channel",emoji="📍",style=discord.ButtonStyle.primary,row=0)
     async def channel(self,i,b): await i.response.send_message("Choose the channel for welcome messages 🌷",view=ChannelPicker(self.guild_id,"welcome"),ephemeral=True)
     @discord.ui.button(label="Edit Text",emoji="💌",style=discord.ButtonStyle.secondary,row=1)
@@ -222,7 +225,11 @@ class GoodbyePanel(BasePanel):
     async def toggle(self,i,b):
         s=await get_settings(self.guild_id); s["goodbye_enabled"]=0 if s["goodbye_enabled"] else 1
         if s["goodbye_enabled"] and not s["goodbye_channel_id"]: s["goodbye_channel_id"]=s["channel_id"]
-        await save_settings(self.guild_id,s); await i.response.edit_message(embed=section_embed(i.guild,await get_settings(self.guild_id),"goodbye"),view=self)
+        await save_settings(self.guild_id,s)
+        state = "ON" if s["goodbye_enabled"] else "OFF"
+        await i.response.defer()
+        await i.edit_original_response(embed=section_embed(i.guild,await get_settings(self.guild_id),"goodbye"),view=self)
+        await send_success(i,"Goodbye Updated!",f"Goodbye messages are now **{state}**. Your setting is saved for this server 👋",0xB9A7F4,"🌙  ✧  👋  ✧  🌷")
     @discord.ui.button(label="Channel",emoji="📨",style=discord.ButtonStyle.primary,row=0)
     async def channel(self,i,b): await i.response.send_message("Choose where goodbye messages should appear 💌",view=ChannelPicker(self.guild_id,"goodbye"),ephemeral=True)
     @discord.ui.button(label="Edit Text",emoji="💌",style=discord.ButtonStyle.secondary,row=1)

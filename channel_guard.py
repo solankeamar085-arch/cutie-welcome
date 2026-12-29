@@ -7,6 +7,7 @@ import discord
 from discord import app_commands
 
 from config import DB_PATH
+from success_messages import animate_interaction_success
 
 log = logging.getLogger("cutie.channelguard")
 ACCENT = 0xECA9D2
@@ -191,41 +192,62 @@ class ChannelGuardPanel(discord.ui.View):
     async def refresh(self, interaction: discord.Interaction):
         await interaction.response.edit_message(embed=panel_embed(await get_config(self.guild_id)), view=self)
 
+    async def refresh_after_save(self, interaction: discord.Interaction):
+        await interaction.edit_original_response(embed=panel_embed(await get_config(self.guild_id)), view=self)
+
     async def link_channel(self, interaction: discord.Interaction):
-        await update_config(self.guild_id, link_channel_id=self.link_select.values[0].id)
-        await self.refresh(interaction)
+        channel = self.link_select.values[0]
+        await update_config(self.guild_id, link_channel_id=channel.id)
+        await interaction.response.defer()
+        await self.refresh_after_save(interaction)
+        await animate_interaction_success(interaction, "Invite Channel Saved!", f"Discord invite links are now configured for {channel.mention} 💗", ACCENT, "🔗  ✧  🌸  ✧  💗")
 
     async def media_channel(self, interaction: discord.Interaction):
-        await update_config(self.guild_id, media_channel_id=self.media_select.values[0].id)
-        await self.refresh(interaction)
+        channel = self.media_select.values[0]
+        await update_config(self.guild_id, media_channel_id=channel.id)
+        await interaction.response.defer()
+        await self.refresh_after_save(interaction)
+        await animate_interaction_success(interaction, "Media Channel Saved!", f"Image and video posts are now configured for {channel.mention} 🖼️", ACCENT, "🖼️  ✧  🌸  ✧  💗")
 
     async def count_channel(self, interaction: discord.Interaction):
-        await update_config(self.guild_id, count_channel_id=self.count_select.values[0].id)
-        await self.refresh(interaction)
+        channel = self.count_select.values[0]
+        await update_config(self.guild_id, count_channel_id=channel.id)
+        await interaction.response.defer()
+        await self.refresh_after_save(interaction)
+        await animate_interaction_success(interaction, "Counting Channel Saved!", f"Counting is now configured for {channel.mention} 🔢", ACCENT, "🔢  ✧  🌸  ✧  💗")
 
     @discord.ui.button(label="Invite Links ON/OFF", emoji="🔗", style=discord.ButtonStyle.primary, row=3)
     async def toggle_link(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = await get_config(self.guild_id)
         if not cfg["link_channel_id"]:
             return await interaction.response.send_message("Select the invite-link channel first 💗", ephemeral=True)
-        await update_config(self.guild_id, link_enabled=0 if cfg["link_enabled"] else 1)
-        await self.refresh(interaction)
+        state = 0 if cfg["link_enabled"] else 1
+        await update_config(self.guild_id, link_enabled=state)
+        await interaction.response.defer()
+        await self.refresh_after_save(interaction)
+        await animate_interaction_success(interaction, "Invite Link Guard Updated!", f"Invite-only protection is now **{'ON' if state else 'OFF'}** 🔗", ACCENT, "🔗  ✧  🛡️  ✧  💗")
 
     @discord.ui.button(label="Media ON/OFF", emoji="🖼️", style=discord.ButtonStyle.primary, row=3)
     async def toggle_media(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = await get_config(self.guild_id)
         if not cfg["media_channel_id"]:
             return await interaction.response.send_message("Select the image/video channel first 💗", ephemeral=True)
-        await update_config(self.guild_id, media_enabled=0 if cfg["media_enabled"] else 1)
-        await self.refresh(interaction)
+        state = 0 if cfg["media_enabled"] else 1
+        await update_config(self.guild_id, media_enabled=state)
+        await interaction.response.defer()
+        await self.refresh_after_save(interaction)
+        await animate_interaction_success(interaction, "Media Guard Updated!", f"Image/video-only protection is now **{'ON' if state else 'OFF'}** 🖼️", ACCENT, "🖼️  ✧  🛡️  ✧  💗")
 
     @discord.ui.button(label="Counting ON/OFF", emoji="🔢", style=discord.ButtonStyle.primary, row=3)
     async def toggle_count(self, interaction: discord.Interaction, button: discord.ui.Button):
         cfg = await get_config(self.guild_id)
         if not cfg["count_channel_id"]:
             return await interaction.response.send_message("Select the counting channel first 💗", ephemeral=True)
-        await update_config(self.guild_id, count_enabled=0 if cfg["count_enabled"] else 1)
-        await self.refresh(interaction)
+        state = 0 if cfg["count_enabled"] else 1
+        await update_config(self.guild_id, count_enabled=state)
+        await interaction.response.defer()
+        await self.refresh_after_save(interaction)
+        await animate_interaction_success(interaction, "Counting Guard Updated!", f"Counting rules are now **{'ON' if state else 'OFF'}** 🔢", ACCENT, "🔢  ✧  🛡️  ✧  💗")
 
     @discord.ui.button(label="Refresh", emoji="🔄", style=discord.ButtonStyle.secondary, row=4)
     async def refresh_button(self, interaction: discord.Interaction, button: discord.ui.Button):

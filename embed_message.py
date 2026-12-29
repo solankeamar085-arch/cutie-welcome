@@ -243,7 +243,7 @@ class EmbedStudioView(discord.ui.View):
             msg = await channel.send(embed=make_embed(cfg), file=file, view=EmbedResponseView() if cfg["button_enabled"] else None)
         except discord.Forbidden:
             return await i.response.send_message("CUTIE needs Send Messages, Embed Links and Attach Files permission in that channel.", ephemeral=True)
-        await i.response.send_message(embed=success_embed("Embed Published", f"Posted in {channel.mention}\n[Jump to message]({msg.jump_url})"), ephemeral=True)
+        await animate_interaction_success(i, "Embed Published!", f"Posted in {channel.mention}\n[Jump to message]({msg.jump_url})", ACCENT, "📣  ✧  💗  ✧  🎀")
 
     @discord.ui.button(label="Response Role Setup", emoji="🎭", style=discord.ButtonStyle.secondary, row=3)
     async def response_role_setup(self, i, b):

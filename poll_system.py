@@ -234,7 +234,7 @@ class PollOptionSelect(discord.ui.Select):
                 option_indexes=excluded.option_indexes,updated_at=excluded.updated_at""",
                 (self.poll_id, interaction.user.id, json.dumps(indexes), time.time()))
             con.commit()
-        await interaction.response.send_message("୨୧ **Your vote is saved!** Thanks for joining the poll 💗", ephemeral=True)
+        await animate_interaction_success(interaction, "Vote Saved! 🌸", "୨୧ Your vote is recorded. Thanks for joining the poll 💗", PINK, "📊  ✧  🌸  ✧  💗")
         await refresh_poll_message(interaction.client, poll)
 
 
@@ -259,7 +259,7 @@ class PollVoteView(discord.ui.View):
         if not interaction.user.guild_permissions.manage_guild:
             return await interaction.response.send_message("Manage Server permission is required to close a poll. ♡", ephemeral=True)
         close_poll(self.poll_id)
-        await interaction.response.send_message("Poll closed successfully. 🌸", ephemeral=True)
+        await animate_interaction_success(interaction, "Poll Closed! 🌸", "Voting is now closed and the poll status is saved.", PINK, "🔒  ✧  📊  ✧  💗")
         await refresh_poll_message(interaction.client, poll)
 
 
@@ -356,7 +356,9 @@ class PollChannelSelect(discord.ui.ChannelSelect):
     async def callback(self, interaction: discord.Interaction):
         channel = self.values[0]
         update_config(self.guild_id, channel_id=channel.id)
-        await interaction.response.edit_message(embed=panel_embed(self.guild_id), view=PollPanelView(self.guild_id))
+        await interaction.response.defer()
+        await interaction.edit_original_response(embed=panel_embed(self.guild_id), view=PollPanelView(self.guild_id))
+        await animate_interaction_success(interaction, "Poll Channel Saved! 🌸", f"New polls will be published in {channel.mention}.", PINK, "📍  ✧  📊  ✧  💗")
 
 
 class PollPanelView(discord.ui.View):

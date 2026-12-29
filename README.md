@@ -138,3 +138,7 @@ Use a direct publicly reachable HTTP(S) image URL, not a webpage link. Leave a v
 ## License
 
 No license file is included yet. Ask the repository owner before redistributing or reusing this project.
+
+### CUTIE AI Permission Manager (feature branch)
+
+The owner-only CUTIE AI control panel includes a permission audit and a confirmed action workflow. The audit reports CUTIE's actual bot permissions, visible text channels, and server roles with elevated permissions. Owner actions can create/delete roles and channels or set a role's channel overwrite for supported channel permissions using channel/role mentions or IDs. Supported overwrite states are `allow`, `deny`, and `reset` (clear that specific overwrite bit); every action requires explicit owner approval and rechecks the bot's Discord permission and role hierarchy before execution. AI replies use a natural, friendly feminine conversational tone without pretending to be a real human or mentioning its provider unless asked.

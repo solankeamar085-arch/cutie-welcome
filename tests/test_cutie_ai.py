@@ -13,7 +13,8 @@ class CutieAITests(unittest.TestCase):
         self.assertEqual(cutie_ai.GROQ_MODEL, "openai/gpt-oss-120b")
 
     def test_control_panel_restores_saved_permission_selection(self):
-        permission_select = cutie_ai.AIPermissionSelect(123, ["manage_roles", "view_channel"])
+        panel = cutie_ai.AIControlPanel(123, {**cutie_ai.DEFAULTS, "selected_permissions": ["manage_roles", "view_channel"]})
+        permission_select = next(item for item in panel.children if isinstance(item, cutie_ai.AIPermissionSelect))
         defaults = {option.value: option.default for option in permission_select.options}
         self.assertTrue(defaults["manage_roles"])
         self.assertTrue(defaults["view_channel"])

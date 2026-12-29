@@ -4,6 +4,31 @@ import cutie_ai
 
 
 class CutieAITests(unittest.TestCase):
+    def test_image_prompt_validation_trims_and_enforces_length(self):
+        self.assertEqual(cutie_ai.validate_image_prompt("  cute cat  "), "cute cat")
+        with self.assertRaises(ValueError):
+            cutie_ai.validate_image_prompt("   ")
+        with self.assertRaises(ValueError):
+            cutie_ai.validate_image_prompt("x" * 1001)
+        self.assertEqual(cutie_ai.validate_image_prompt("x" * 1000), "x" * 1000)
+
+    def test_generated_image_validation_accepts_supported_types_and_normalizes(self):
+        for mime in ("image/png", "image/jpeg", "image/webp"):
+            data, normalized = cutie_ai.validate_generated_image(b"image-bytes", mime)
+            self.assertEqual(data, b"image-bytes")
+            self.assertEqual(normalized, mime)
+        data, normalized = cutie_ai.validate_generated_image(b"data", " IMAGE/PNG; charset=binary ")
+        self.assertEqual(data, b"data")
+        self.assertEqual(normalized, "image/png")
+
+    def test_generated_image_validation_rejects_empty_or_unsupported_payload(self):
+        with self.assertRaisesRegex(RuntimeError, "empty image"):
+            cutie_ai.validate_generated_image(b"", "image/png")
+        with self.assertRaisesRegex(RuntimeError, "unsupported image format"):
+            cutie_ai.validate_generated_image(b"image-bytes", "text/html")
+        with self.assertRaisesRegex(RuntimeError, "unsupported image format"):
+            cutie_ai.validate_generated_image(b"image-bytes", None)
+
     def test_gemini_model_normalization_uses_current_default_and_api_format(self):
         self.assertEqual(cutie_ai.normalize_gemini_model(None), "gemini-3.5-flash-lite")
         self.assertEqual(cutie_ai.normalize_gemini_model(""), "gemini-3.5-flash-lite")

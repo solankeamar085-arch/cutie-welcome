@@ -18,7 +18,18 @@ from config import DB_PATH, DATA_DIR
 
 log = logging.getLogger("cutie.ai")
 
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+
+
+def normalize_gemini_model(value: str | None) -> str:
+    """Return the model ID format expected by the Gemini API."""
+    model = (value or "").strip()
+    if model.startswith("models/"):
+        model = model.removeprefix("models/")
+    return model or DEFAULT_GEMINI_MODEL
+
+
+GEMINI_MODEL = normalize_gemini_model(os.getenv("GEMINI_MODEL"))
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 ACCENT = discord.Color(0xF4B8D7)
 DEFAULTS: dict[str, Any] = {

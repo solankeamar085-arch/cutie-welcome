@@ -389,10 +389,15 @@ class OwnerActionApprovalView(discord.ui.View):
                 channel = guild.get_channel(action["channel_id"])
                 if not channel:
                     raise ValueError("That channel was not found.")
+                # This action is explicitly named "delete channel"; don't let a
+                # valid category/voice/forum ID accidentally remove a different
+                # kind of server resource through the generic lookup.
+                if not isinstance(channel, discord.TextChannel):
+                    raise PermissionError("This action can delete text channels only. Use Discord directly for other channel types.")
                 if not me.guild_permissions.manage_channels:
                     raise PermissionError("CUTIE needs Manage Channels.")
                 await channel.delete(reason=f"CUTIE AI action approved by owner {interaction.user.id}")
-                result = f"Deleted channel **{discord.utils.escape_markdown(channel.name)}**."
+                result = f"Deleted text channel **{discord.utils.escape_markdown(channel.name)}**."
             elif action["kind"] == "set_role_permission":
                 role = guild.get_role(action["role_id"])
                 if not role:

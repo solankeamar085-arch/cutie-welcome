@@ -373,6 +373,11 @@ class OwnerActionApprovalView(discord.ui.View):
         self.action = action
         self.execution_started = False
 
+    def _disable_controls(self) -> None:
+        """Lock both buttons once a decision is made so they cannot contradict each other."""
+        for item in self.children:
+            item.disabled = True
+
     @discord.ui.button(label="Approve & Execute", emoji="✅", style=discord.ButtonStyle.success)
     async def approve(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
@@ -380,7 +385,11 @@ class OwnerActionApprovalView(discord.ui.View):
         if self.execution_started:
             return await interaction.response.send_message("This approval has already been used or is currently executing. Submit a new owner action if needed. 🔒", ephemeral=True)
         self.execution_started = True
+        self._disable_controls()
         await interaction.response.defer(ephemeral=True, thinking=True)
+        # Disable the visible controls immediately too. Otherwise Reject could
+        # appear to cancel an action while the approved Discord API call runs.
+        await interaction.edit_original_response(view=self)
         guild = interaction.guild
         me = guild.me
         action = self.action
@@ -469,8 +478,9 @@ class OwnerActionApprovalView(discord.ui.View):
     async def reject(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
             return await interaction.response.send_message("Only this server's owner can reject this action. 🔒", ephemeral=True)
-        for item in self.children:
-            item.disabled = True
+        if self.execution_started:
+            return await interaction.response.send_message("This action is already approved or executing; Reject cannot cancel an in-progress Discord request. 🔒", ephemeral=True)
+        self._disable_controls()
         await interaction.response.edit_message(content="Action rejected. No Discord changes were made. 💗", embed=None, view=self)
 
 

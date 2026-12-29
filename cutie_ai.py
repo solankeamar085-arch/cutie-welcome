@@ -794,9 +794,9 @@ async def _gemini_generate_image(prompt: str) -> tuple[bytes, str] | None:
         inline_data = getattr(part, "inline_data", None)
         data = getattr(inline_data, "data", None) if inline_data else None
         if data:
-            mime_type = (getattr(inline_data, "mime_type", None) or "image/png").lower()
+            mime_type = (getattr(inline_data, "mime_type", None) or "").lower()
             if mime_type not in {"image/png", "image/jpeg", "image/webp"}:
-                mime_type = "image/png"
+                raise RuntimeError("The image model returned an unsupported image format. Please try again.")
             return bytes(data), mime_type
     return None
 
@@ -861,12 +861,16 @@ def register_commands(bot: commands.Bot) -> None:
         try:
             progress_message = await interaction.followup.send(embed=progress_embed, wait=True)
             generation_task = asyncio.create_task(_gemini_generate_image(prompt))
+            generation_deadline = time.monotonic() + 120
             frame_index = 0
             while True:
                 try:
                     generated = await asyncio.wait_for(asyncio.shield(generation_task), timeout=4.0)
                     break
                 except asyncio.TimeoutError:
+                    if time.monotonic() >= generation_deadline:
+                        generation_task.cancel()
+                        raise RuntimeError("Image generation took too long (2 minutes). Please try again later.")
                     frame_index = (frame_index + 1) % len(progress_frames)
                     title, description = progress_frames[frame_index]
                     animated_embed = discord.Embed(title=title, description=description, color=ACCENT)

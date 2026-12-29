@@ -794,7 +794,25 @@ def _system_prompt(owner_mode: bool, fun_enabled: bool) -> str:
     return base
 
 
-async def _gemini_reply(prompt: str, history: deque[tuple[str, str]], owner_mode: bool, fun_enabled: bool) -> str:
+async def _ai_reply(prompt: str, history: deque[tuple[str, str]], owner_mode: bool, fun_enabled: bool, provider: str = "gemini") -> str:
+    if provider == "groq":
+        if not GROQ_API_KEY:
+            return "Groq AI is not configured. Owner: check GROQ_API_KEY in private host Environment Variables, then restart CUTIE. 🔑"
+        try:
+            from groq import Groq
+        except ImportError:
+            return "Groq SDK is missing. Install requirements and restart CUTIE."
+        messages = [{"role": "system", "content": _system_prompt(owner_mode, fun_enabled)}]
+        messages.extend({"role": "user" if role == "User" else "assistant", "content": content} for role, content in history)
+        messages.append({"role": "user", "content": prompt})
+        try:
+            client = Groq(api_key=GROQ_API_KEY)
+            response = await asyncio.to_thread(client.chat.completions.create, messages=messages, model=GROQ_MODEL)
+            answer = (response.choices[0].message.content or "").strip()
+            return answer[:7000] if answer else "Groq ne is baar blank reply diya—phir try karo. 💗"
+        except Exception:
+            log.exception("Groq response failed")
+            return "Groq se abhi reply nahi aa paaya. API key, model, quota aur hosting connection check karo. 💗"
     if not GEMINI_API_KEY:
         return "Gemini AI is not configured yet. Server owner: add GEMINI_API_KEY in the host's private Environment Variables, then restart CUTIE. 🔑"
     try:
@@ -812,7 +830,6 @@ async def _gemini_reply(prompt: str, history: deque[tuple[str, str]], owner_mode
     except Exception:
         log.exception("Gemini response failed")
         return "Gemini se abhi reply nahi aa paaya. API key, quota aur hosting connection check karo. 💗"
-
 
 async def handle_message(message: discord.Message) -> None:
     if message.author.bot or not message.guild or not message.content.strip():
@@ -850,7 +867,7 @@ async def handle_message(message: discord.Message) -> None:
     key = (message.guild.id, message.channel.id, message.author.id)
     history = get_chat_history(key)
     async with message.channel.typing():
-        reply = await _gemini_reply(prompt, history, owner_mode, bool(settings["fun_enabled"]))
+        reply = await _ai_reply(prompt, history, owner_mode, bool(settings["fun_enabled"]), settings.get("ai_provider", "gemini"))
     history.append(("User", prompt[:CHAT_MESSAGE_MAX_LENGTH]))
     history.append(("CUTIE", reply[:1500]))
     allowed = discord.AllowedMentions.none()

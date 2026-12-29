@@ -934,5 +934,22 @@ def register_commands(bot: commands.Bot) -> None:
             except discord.HTTPException:
                 log.exception("Could not deliver CUTIE image delivery error status")
 
+        except Exception:
+            # Catch unexpected provider/serialization/runtime errors so the public
+            # interaction does not leave its progress embed in a misleading state.
+            log.exception("Unexpected CUTIE image-generation failure")
+            error_embed = discord.Embed(
+                title="୨୧ CUTIE AI • Something Went Wrong",
+                description="An unexpected error interrupted image generation. Please try again later. 💗",
+                color=discord.Color.red(),
+            )
+            try:
+                if progress_message:
+                    await progress_message.edit(embed=error_embed)
+                else:
+                    await interaction.followup.send(embed=error_embed, ephemeral=True)
+            except discord.HTTPException:
+                log.exception("Could not deliver CUTIE unexpected image-generation error status")
+
 
     bot.tree.add_command(group)

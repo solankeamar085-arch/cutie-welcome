@@ -537,9 +537,10 @@ class AIControlPanel(discord.ui.View):
         # Discord message content is limited to 2000 characters. Send every
         # audit section as a separate ephemeral part instead of failing on
         # larger servers or silently truncating the inventory.
-        for index, chunk in enumerate(split_permission_report(report), start=1):
+        chunks = split_permission_report(report)
+        for index, chunk in enumerate(chunks, start=1):
             await interaction.followup.send(
-                f\"୨୧ CUTIE AI • Permission Scan ({index}/{len(split_permission_report(report))})\\n\" + chunk,
+                f\"୨୧ CUTIE AI • Permission Scan ({index}/{len(chunks)})\\n\" + chunk,
                 ephemeral=True,
             )
 

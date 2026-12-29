@@ -329,7 +329,7 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
             "kind": "set_role_permission", "role_id": int(match.group(1)),
             "permission": permission_name,
             "allow": True if state == "allow" else False if state == "deny" else None,
-            "summary": f"Set **{PERMISSION_OPTIONS[permission_name]}** for role ID **{match.group(1)}** to **{state.upper()}**. This changes server-wide role permissions." + risk_note,
+            "summary": f"Set **{PERMISSION_OPTIONS[permission_name]}** for role ID **{match.group(1)}** to **{state.upper()}** (RESET means disable this permission flag). This changes server-wide role permissions." + risk_note,
         }
     return None
 

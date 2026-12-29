@@ -770,6 +770,18 @@ def validate_generated_image(data: bytes | bytearray | None, mime_type: str | No
     return image_bytes, normalized_mime
 
 
+async def _release_image_slot_when_worker_finishes(worker: asyncio.Task) -> None:
+    """Retain a provider concurrency slot until its uncancellable worker thread ends."""
+    try:
+        await worker
+    except BaseException:
+        # The original request reports the error/timeout; this background cleanup
+        # only exists to release the slot and must consume the worker exception.
+        pass
+    finally:
+        IMAGE_GENERATION_SEMAPHORE.release()
+
+
 async def _gemini_generate_image(prompt: str) -> tuple[bytes, str] | None:
     """Generate one image from a user prompt; returns raw image bytes or None."""
     if not GEMINI_API_KEY:
@@ -795,19 +807,33 @@ async def _gemini_generate_image(prompt: str) -> tuple[bytes, str] | None:
     )
     try:
         client = genai.Client(api_key=GEMINI_API_KEY)
-        async with IMAGE_GENERATION_SEMAPHORE:
-            response = await asyncio.wait_for(
-                asyncio.to_thread(
-                    client.models.generate_content,
-                    model=GEMINI_IMAGE_MODEL,
-                    contents=safe_prompt,
-                    config=types.GenerateContentConfig(
-                        response_modalities=["IMAGE"],
-                        image_config=types.ImageConfig(aspect_ratio="1:1"),
-                    ),
+        await IMAGE_GENERATION_SEMAPHORE.acquire()
+        semaphore_owned = True
+        provider_task = asyncio.create_task(
+            asyncio.to_thread(
+                client.models.generate_content,
+                model=GEMINI_IMAGE_MODEL,
+                contents=safe_prompt,
+                config=types.GenerateContentConfig(
+                    response_modalities=["IMAGE"],
+                    image_config=types.ImageConfig(aspect_ratio="1:1"),
                 ),
+            )
+        )
+        try:
+            # Shield the blocking SDK worker: cancelling asyncio.to_thread does not
+            # stop its underlying thread. Keep the concurrency slot until it ends.
+            response = await asyncio.wait_for(
+                asyncio.shield(provider_task),
                 timeout=IMAGE_GENERATION_TIMEOUT_SECONDS,
             )
+        except (asyncio.TimeoutError, asyncio.CancelledError):
+            asyncio.create_task(_release_image_slot_when_worker_finishes(provider_task))
+            semaphore_owned = False
+            raise
+        finally:
+            if semaphore_owned:
+                IMAGE_GENERATION_SEMAPHORE.release()
     except Exception as exc:
         log.exception("Gemini image generation failed")
         raise RuntimeError("Image generation failed. Check the API key, model access, quota, and host logs.") from exc

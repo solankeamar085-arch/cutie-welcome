@@ -274,6 +274,13 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
     if match:
         name = "-".join(match.group(1).strip().lower().split())
         return {"kind": "create_channel", "name": name, "summary": f"Create a text channel **#{discord.utils.escape_markdown(name)}** with default access."}
+    match = __import__("re").fullmatch(r"create category ([A-Za-z0-9 _.-]{2,90})", text, flags=__import__("re").IGNORECASE)
+    if match:
+        name = " ".join(match.group(1).strip().split())
+        return {"kind": "create_category", "name": name, "summary": f"Create category **{discord.utils.escape_markdown(name)}**."}
+    match = __import__("re").fullmatch(r"delete category (?:<#)?(\\d{15,22})>?", text, flags=__import__("re").IGNORECASE)
+    if match:
+        return {"kind": "delete_category", "category_id": int(match.group(1)), "summary": f"Delete category ID **{match.group(1)}**; its channels become uncategorized."}
     match = __import__("re").fullmatch(r"delete channel (?:<#)?(\d{15,22})>?", text, flags=__import__("re").IGNORECASE)
     if match:
         return {"kind": "delete_channel", "channel_id": int(match.group(1)), "summary": f"Delete channel ID **{match.group(1)}**. This cannot be undone by Discord."}
@@ -377,6 +384,20 @@ class OwnerActionApprovalView(discord.ui.View):
                     raise PermissionError("CUTIE needs Manage Channels.")
                 channel = await guild.create_text_channel(action["name"], reason=f"CUTIE AI action approved by owner {interaction.user.id}")
                 result = f"Created channel {channel.mention}."
+            elif action["kind"] == "create_category":
+                if not me.guild_permissions.manage_channels:
+                    raise PermissionError("CUTIE needs Manage Channels.")
+                category = await guild.create_category(action["name"], reason=f"CUTIE AI action approved by owner {interaction.user.id}")
+                result = f"Created category **{discord.utils.escape_markdown(category.name)}**."
+            elif action["kind"] == "delete_category":
+                category = guild.get_channel(action["category_id"])
+                if not isinstance(category, discord.CategoryChannel):
+                    raise ValueError("That category was not found.")
+                if not me.guild_permissions.manage_channels:
+                    raise PermissionError("CUTIE needs Manage Channels.")
+                child_count = len(category.channels)
+                await category.delete(reason=f"CUTIE AI category delete approved by owner {interaction.user.id}")
+                result = f"Deleted category **{discord.utils.escape_markdown(category.name)}**. {child_count} child channel(s) are now uncategorized."
             elif action["kind"] == "delete_channel":
                 channel = guild.get_channel(action["channel_id"])
                 if not channel:
@@ -441,6 +462,10 @@ class OwnerActionApprovalView(discord.ui.View):
                 raise RuntimeError("Discord accepted the request, but the created role could not be verified in the guild cache.")
             if action["kind"] == "create_channel" and guild.get_channel(channel.id) is None:
                 raise RuntimeError("Discord accepted the request, but the created channel could not be verified in the guild cache.")
+            if action["kind"] == "create_category" and guild.get_channel(category.id) is None:
+                raise RuntimeError("Discord accepted the request, but the created category could not be verified in the guild cache.")
+            if action["kind"] == "delete_category" and guild.get_channel(action["category_id"]) is not None:
+                raise RuntimeError("Discord accepted the request, but the deleted category is still present in the guild cache.")
             if action["kind"] == "rename_channel" and channel.name != action["name"]:
                 raise RuntimeError("Discord did not return the requested channel name after editing.")
             if action["kind"] == "move_channel" and channel.category_id != category.id:
@@ -537,6 +562,14 @@ def parse_owner_chat_action(text: str, guild: discord.Guild) -> dict[str, Any] |
     match = __import__("re").fullmatch(r"create (?:a )?(?:text )?channel named (.{2,90})", value, flags=__import__("re").IGNORECASE)
     if match:
         return parse_owner_action("create channel " + match.group(1).strip())
+    match = __import__("re").fullmatch(r"create (?:a )?category named (.{2,90})", value, flags=__import__("re").IGNORECASE)
+    if match:
+        return parse_owner_action("create category " + match.group(1).strip())
+    match = __import__("re").fullmatch(r"delete category #?([A-Za-z0-9 _.-]{2,90})", value, flags=__import__("re").IGNORECASE)
+    if match:
+        matches = [category for category in guild.categories if category.name.casefold() == match.group(1).strip().casefold()]
+        if len(matches) == 1:
+            return parse_owner_action(f"delete category {matches[0].id}")
     match = __import__("re").fullmatch(r"rename channel #?([A-Za-z0-9_-]{2,90}) to #?([A-Za-z0-9 _.-]{2,90})", value, flags=__import__("re").IGNORECASE)
     if match:
         old_name = match.group(1).casefold()
@@ -549,6 +582,12 @@ def parse_owner_chat_action(text: str, guild: discord.Guild) -> dict[str, Any] |
         category_matches = [channel for channel in guild.categories if channel.name.casefold() == match.group(2).casefold()]
         if len(channel_matches) == 1 and len(category_matches) == 1:
             return parse_owner_action(f"move channel {channel_matches[0].id} to category {category_matches[0].id}")
+    match = __import__("re").fullmatch(r"move channel #?([A-Za-z0-9_-]{2,90}) to the same category as #?([A-Za-z0-9_-]{2,90})", value, flags=__import__("re").IGNORECASE)
+    if match:
+        moving = [channel for channel in guild.text_channels if channel.name.casefold() == match.group(1).casefold()]
+        reference = [channel for channel in guild.text_channels if channel.name.casefold() == match.group(2).casefold()]
+        if len(moving) == 1 and len(reference) == 1 and reference[0].category:
+            return parse_owner_action(f"move channel {moving[0].id} to category {reference[0].category.id}")
     return None
 
 

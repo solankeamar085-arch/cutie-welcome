@@ -477,6 +477,10 @@ class OwnerActionApprovalView(discord.ui.View):
                 raise RuntimeError("Discord accepted the request, but the created role could not be verified in the guild cache.")
             if action["kind"] == "rename_role" and role.name != action["name"]:
                 raise RuntimeError("Discord did not return the requested role name after editing.")
+            if action["kind"] == "delete_role" and guild.get_role(action["role_id"]) is not None:
+                raise RuntimeError("Discord accepted the request, but the deleted role is still present in the guild cache.")
+            if action["kind"] == "delete_channel" and guild.get_channel(action["channel_id"]) is not None:
+                raise RuntimeError("Discord accepted the request, but the deleted channel is still present in the guild cache.")
             if action["kind"] == "create_channel" and guild.get_channel(channel.id) is None:
                 raise RuntimeError("Discord accepted the request, but the created channel could not be verified in the guild cache.")
             if action["kind"] == "create_category" and guild.get_channel(category.id) is None:
@@ -493,8 +497,8 @@ class OwnerActionApprovalView(discord.ui.View):
                     raise RuntimeError("Discord permission read-back did not match the approved role permission change.")
             if action["kind"] == "set_channel_permission":
                 actual_value = getattr(channel.overwrites_for(role), action["permission"])
-                if action["allow"] is not None and actual_value != action["allow"]:
-                    raise RuntimeError("Discord permission read-back did not match the approved channel overwrite.")
+                if actual_value != action["allow"]:
+                    raise RuntimeError("Discord permission read-back did not match the approved channel overwrite (including reset to inherited).")
             for item in self.children:
                 item.disabled = True
             await interaction.edit_original_response(view=self)

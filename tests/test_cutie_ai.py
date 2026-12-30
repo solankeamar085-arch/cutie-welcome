@@ -47,6 +47,14 @@ class CutieAITests(unittest.TestCase):
         self.assertIn("discord.py coding", prompt)
         self.assertIn("do not claim to have scanned", prompt)
 
+    def test_live_owner_tool_intent_detection(self):
+        self.assertTrue(cutie_ai.is_channel_list_request("fetch the first 15 text channels and names and ids"))
+        self.assertTrue(cutie_ai.is_channel_list_request("show channel list"))
+        self.assertFalse(cutie_ai.is_channel_list_request("tell me a joke"))
+        self.assertTrue(cutie_ai.is_bulk_channel_delete_request("delete the first 15 channels"))
+        self.assertTrue(cutie_ai.is_bulk_channel_delete_request("delete 15 text channels"))
+        self.assertFalse(cutie_ai.is_bulk_channel_delete_request("delete one channel"))
+
     def test_owner_action_parser_supports_role_and_channel_creation(self):
         role = cutie_ai.parse_owner_action("create role Community Helper")
         channel = cutie_ai.parse_owner_action("create channel ai-help")

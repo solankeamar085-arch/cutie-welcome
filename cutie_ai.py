@@ -457,7 +457,7 @@ class OwnerActionApprovalView(discord.ui.View):
                 item.disabled = True
             await interaction.edit_original_response(view=self)
             await interaction.followup.send("୨୧ **CUTIE AI • Action completed & verified** ✨\n" + result, ephemeral=True)
-        except (discord.HTTPException, ValueError, PermissionError) as exc:
+        except (discord.HTTPException, ValueError, PermissionError, RuntimeError) as exc:
             await interaction.followup.send(f"୨୧ **CUTIE AI • Action not completed**\n{discord.utils.escape_markdown(str(exc))}", ephemeral=True)
 
     @discord.ui.button(label="Reject", emoji="✖️", style=discord.ButtonStyle.danger)

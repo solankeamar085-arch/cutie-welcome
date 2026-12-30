@@ -277,6 +277,13 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
     match = __import__("re").fullmatch(r"delete channel (?:<#)?(\d{15,22})>?", text, flags=__import__("re").IGNORECASE)
     if match:
         return {"kind": "delete_channel", "channel_id": int(match.group(1)), "summary": f"Delete channel ID **{match.group(1)}**. This cannot be undone by Discord."}
+    match = __import__("re").fullmatch(r"rename channel (?:<#)?(\d{15,22})>? to ([A-Za-z0-9 _.-]{2,90})", text, flags=__import__("re").IGNORECASE)
+    if match:
+        name = "-".join(match.group(2).strip().lower().split())
+        return {"kind": "rename_channel", "channel_id": int(match.group(1)), "name": name, "summary": f"Rename channel ID **{match.group(1)}** to **#{discord.utils.escape_markdown(name)}**."}
+    match = __import__("re").fullmatch(r"move channel (?:<#)?(\d{15,22})>? to category (?:<#)?(\d{15,22})>?", text, flags=__import__("re").IGNORECASE)
+    if match:
+        return {"kind": "move_channel", "channel_id": int(match.group(1)), "category_id": int(match.group(2)), "summary": f"Move channel ID **{match.group(1)}** into category ID **{match.group(2)}**."}
     match = __import__("re").fullmatch(
         r"set permission (?:<#)?(\d{15,22})>? (?:<@&)?(\d{15,22})>? ([a-z_]+) (allow|deny|reset)",
         text, flags=__import__("re").IGNORECASE,
@@ -378,6 +385,26 @@ class OwnerActionApprovalView(discord.ui.View):
                     raise PermissionError("CUTIE needs Manage Channels.")
                 await channel.delete(reason=f"CUTIE AI action approved by owner {interaction.user.id}")
                 result = f"Deleted channel **{discord.utils.escape_markdown(channel.name)}**."
+            elif action["kind"] == "rename_channel":
+                channel = guild.get_channel(action["channel_id"])
+                if not channel or not isinstance(channel, discord.abc.GuildChannel):
+                    raise ValueError("That channel was not found.")
+                if not me.guild_permissions.manage_channels:
+                    raise PermissionError("CUTIE needs Manage Channels.")
+                old_name = channel.name
+                await channel.edit(name=action["name"], reason=f"CUTIE AI rename approved by owner {interaction.user.id}")
+                result = f"Renamed **{discord.utils.escape_markdown(old_name)}** to **{discord.utils.escape_markdown(channel.name)}**."
+            elif action["kind"] == "move_channel":
+                channel = guild.get_channel(action["channel_id"])
+                category = guild.get_channel(action["category_id"])
+                if not channel or not isinstance(channel, discord.abc.GuildChannel):
+                    raise ValueError("That channel was not found.")
+                if not isinstance(category, discord.CategoryChannel):
+                    raise ValueError("The destination category was not found or is not a category.")
+                if not me.guild_permissions.manage_channels:
+                    raise PermissionError("CUTIE needs Manage Channels.")
+                await channel.edit(category=category, reason=f"CUTIE AI move approved by owner {interaction.user.id}")
+                result = f"Moved **{discord.utils.escape_markdown(channel.name)}** into **{discord.utils.escape_markdown(category.name)}**."
             elif action["kind"] == "set_role_permission":
                 role = guild.get_role(action["role_id"])
                 if not role:

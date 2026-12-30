@@ -319,6 +319,23 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
     if match:
         return {"kind": "move_channel", "channel_id": int(match.group(1)), "category_id": int(match.group(2)), "summary": f"Move channel ID **{match.group(1)}** into category ID **{match.group(2)}**."}
     match = __import__("re").fullmatch(
+        r"set channel role (?:<@&)?(\\d{15,22})>? in channel (?:<#)?(\\d{15,22})>? permissions allow ([a-z_, ]{1,1}.*?)(?: deny ([a-z_, ]{1,1}.*))?",
+        text, flags=__import__("re").IGNORECASE,
+    )
+    if match:
+        allow_keys = [key.strip().lower() for key in match.group(3).split(",") if key.strip()]
+        deny_keys = [key.strip().lower() for key in (match.group(4) or "").split(",") if key.strip()]
+        all_keys = allow_keys + deny_keys
+        if (not allow_keys or len(all_keys) != len(set(all_keys))
+                or any(key not in ACTION_PERMISSION_OPTIONS for key in all_keys)):
+            return None
+        return {
+            "kind": "set_channel_permission_profile", "role_id": int(match.group(1)),
+            "channel_id": int(match.group(2)), "allow_permissions": allow_keys,
+            "deny_permissions": deny_keys,
+            "summary": f"Apply exact channel overwrite profile to role ID **{match.group(1)}** in channel ID **{match.group(2)}**: ALLOW [{', '.join(allow_keys)}], DENY [{', '.join(deny_keys) or 'none'}], RESET all other channel permission flags to inherited.",
+        }
+    match = __import__("re").fullmatch(
         r"set permission (?:<#)?(\d{15,22})>? (?:<@&)?(\d{15,22})>? ([a-z_]+) (allow|deny|reset)",
         text, flags=__import__("re").IGNORECASE,
     )
@@ -486,6 +503,39 @@ class OwnerActionApprovalView(discord.ui.View):
                 setattr(updated_permissions, action["permission"], bool(action["allow"]))
                 await role.edit(permissions=updated_permissions, reason=f"CUTIE AI role permission change approved by owner {interaction.user.id}")
                 result = f"Updated server-wide **{PERMISSION_OPTIONS[action['permission']]}** for role **{discord.utils.escape_markdown(role.name)}**."
+            elif action["kind"] == "set_channel_permission_profile":
+                channel = guild.get_channel(action["channel_id"])
+                role = guild.get_role(action["role_id"])
+                if not channel or not isinstance(channel, discord.abc.GuildChannel):
+                    raise ValueError("That channel was not found.")
+                if not role:
+                    raise ValueError("That role was not found.")
+                if role.is_default() or role.managed or role >= me.top_role:
+                    raise PermissionError("CUTIE cannot edit this role because it is protected or at/above the bot's top role.")
+                if not me.guild_permissions.manage_channels:
+                    raise PermissionError("CUTIE needs Manage Channels to edit channel overwrites.")
+                overwrite = discord.PermissionOverwrite()
+                for key in discord.Permissions.VALID_FLAGS:
+                    setattr(overwrite, key, None)
+                for key in action["allow_permissions"]:
+                    setattr(overwrite, key, True)
+                for key in action["deny_permissions"]:
+                    setattr(overwrite, key, False)
+                await channel.set_permissions(
+                    role, overwrite=overwrite,
+                    reason=f"CUTIE AI exact channel permission profile approved by owner {interaction.user.id}",
+                )
+                actual = channel.overwrites_for(role)
+                expected = overwrite
+                mismatches = [key for key in discord.Permissions.VALID_FLAGS if getattr(actual, key, None) != getattr(expected, key, None)]
+                if mismatches:
+                    raise RuntimeError("Channel overwrite read-back mismatch: " + ", ".join(mismatches[:10]))
+                result = (
+                    f"Applied and verified exact channel permissions for **{discord.utils.escape_markdown(role.name)}** "
+                    f"in **{discord.utils.escape_markdown(channel.name)}**. Allowed: "
+                    f"{', '.join(action['allow_permissions'])}; denied: "
+                    f"{', '.join(action['deny_permissions']) or 'none'}; every unspecified flag reset to inherited."
+                )
             elif action["kind"] == "set_channel_permission":
                 channel = guild.get_channel(action["channel_id"])
                 role = guild.get_role(action["role_id"])
@@ -668,6 +718,18 @@ def parse_owner_chat_action(text: str, guild: discord.Guild) -> dict[str, Any] |
         roles = [role for role in guild.roles if role.name.casefold() == match.group(1).strip().casefold()]
         if len(roles) == 1:
             return parse_owner_action(f"set role permission {roles[0].id} {match.group(2).lower()} {match.group(3).lower()}")
+    match = __import__("re").fullmatch(
+        r"set channel permissions for role #?([A-Za-z0-9 _.-]{2,90}) in #?([A-Za-z0-9 _.-]{2,90}) allow ([a-z_, ]{1,1}.*?) (?:deny ([a-z_, ]{1,1}.*))?",
+        value, flags=__import__("re").IGNORECASE,
+    )
+    if match:
+        roles = [role for role in guild.roles if role.name.casefold() == match.group(1).strip().casefold()]
+        channels = [channel for channel in guild.channels if channel.name.casefold() == match.group(2).strip().casefold()]
+        if len(roles) == 1 and len(channels) == 1:
+            return parse_owner_action(
+                f"set channel role {roles[0].id} in channel {channels[0].id} permissions allow {match.group(3).strip()}"
+                + (f" deny {match.group(4).strip()}" if match.group(4) else "")
+            )
     match = __import__("re").fullmatch(r"set (?:channel )?permission for role #?([A-Za-z0-9 _.-]{2,90}) in channel #?([A-Za-z0-9 _.-]{2,90}) ([a-z_]+) (allow|deny|reset)", value, flags=__import__("re").IGNORECASE)
     if match:
         roles = [role for role in guild.roles if role.name.casefold() == match.group(1).strip().casefold()]

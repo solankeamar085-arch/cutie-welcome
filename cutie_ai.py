@@ -270,7 +270,7 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
     match = __import__("re").fullmatch(r"delete role (?:<@&)?(\d{15,22})>?", text, flags=__import__("re").IGNORECASE)
     if match:
         return {"kind": "delete_role", "role_id": int(match.group(1)), "summary": f"Delete role ID **{match.group(1)}**. Role members will lose this role."}
-    match = __import__("re").fullmatch(r"rename role (?:<@&)?(\\d{15,22})>? to ([A-Za-z0-9 _.-]{2,90})", text, flags=__import__("re").IGNORECASE)
+    match = __import__("re").fullmatch(r"rename role (?:<@&)?(\d{15,22})>? to ([A-Za-z0-9 _.-]{2,90})", text, flags=__import__("re").IGNORECASE)
     if match:
         name = " ".join(match.group(2).strip().split())
         return {"kind": "rename_role", "role_id": int(match.group(1)), "name": name, "summary": f"Rename role ID **{match.group(1)}** to **{discord.utils.escape_markdown(name)}**."}
@@ -282,7 +282,7 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
     if match:
         name = " ".join(match.group(1).strip().split())
         return {"kind": "create_category", "name": name, "summary": f"Create category **{discord.utils.escape_markdown(name)}**."}
-    match = __import__("re").fullmatch(r"delete category (?:<#)?(\\d{15,22})>?", text, flags=__import__("re").IGNORECASE)
+    match = __import__("re").fullmatch(r"delete category (?:<#)?(\d{15,22})>?", text, flags=__import__("re").IGNORECASE)
     if match:
         return {"kind": "delete_category", "category_id": int(match.group(1)), "summary": f"Delete category ID **{match.group(1)}**; its channels become uncategorized."}
     match = __import__("re").fullmatch(r"delete channel (?:<#)?(\d{15,22})>?", text, flags=__import__("re").IGNORECASE)

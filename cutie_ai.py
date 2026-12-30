@@ -436,10 +436,27 @@ class OwnerActionApprovalView(discord.ui.View):
                 result = f"Updated **{ACTION_PERMISSION_OPTIONS[action['permission']]}** for **{discord.utils.escape_markdown(role.name)}** in **{discord.utils.escape_markdown(channel.name)}**."
             else:
                 raise ValueError("Unknown action type.")
+            # Confirm the resulting Discord state before reporting success.
+            if action["kind"] == "create_role" and guild.get_role(role.id) is None:
+                raise RuntimeError("Discord accepted the request, but the created role could not be verified in the guild cache.")
+            if action["kind"] == "create_channel" and guild.get_channel(channel.id) is None:
+                raise RuntimeError("Discord accepted the request, but the created channel could not be verified in the guild cache.")
+            if action["kind"] == "rename_channel" and channel.name != action["name"]:
+                raise RuntimeError("Discord did not return the requested channel name after editing.")
+            if action["kind"] == "move_channel" and channel.category_id != category.id:
+                raise RuntimeError("Discord did not return the requested destination category after moving the channel.")
+            if action["kind"] == "set_role_permission":
+                actual_value = getattr(role.permissions, action["permission"])
+                if action["allow"] is not None and actual_value != action["allow"]:
+                    raise RuntimeError("Discord permission read-back did not match the approved role permission change.")
+            if action["kind"] == "set_channel_permission":
+                actual_value = getattr(channel.overwrites_for(role), action["permission"])
+                if action["allow"] is not None and actual_value != action["allow"]:
+                    raise RuntimeError("Discord permission read-back did not match the approved channel overwrite.")
             for item in self.children:
                 item.disabled = True
             await interaction.edit_original_response(view=self)
-            await interaction.followup.send("୨୧ **CUTIE AI • Action completed** ✨\n" + result, ephemeral=True)
+            await interaction.followup.send("୨୧ **CUTIE AI • Action completed & verified** ✨\n" + result, ephemeral=True)
         except (discord.HTTPException, ValueError, PermissionError) as exc:
             await interaction.followup.send(f"୨୧ **CUTIE AI • Action not completed**\n{discord.utils.escape_markdown(str(exc))}", ephemeral=True)
 

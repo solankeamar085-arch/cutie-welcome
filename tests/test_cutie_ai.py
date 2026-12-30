@@ -47,6 +47,14 @@ class CutieAITests(unittest.TestCase):
         self.assertIn("discord.py coding", prompt)
         self.assertIn("do not claim to have scanned", prompt)
 
+    def test_natural_owner_action_routes_to_approval_action_parser(self):
+        role = cutie_ai.parse_owner_chat_action("create a role named Test Cute", None)
+        channel = cutie_ai.parse_owner_chat_action("create text channel named cute-test", None)
+        self.assertEqual(role["kind"], "create_role")
+        self.assertEqual(role["name"], "Test Cute")
+        self.assertEqual(channel["kind"], "create_channel")
+        self.assertEqual(channel["name"], "cute-test")
+
     def test_live_owner_tool_intent_detection(self):
         self.assertTrue(cutie_ai.is_channel_list_request("fetch the first 15 text channels and names and ids"))
         self.assertTrue(cutie_ai.is_channel_list_request("show channel list"))

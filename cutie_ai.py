@@ -524,6 +524,30 @@ class BulkChannelDeleteApprovalView(discord.ui.View):
         await interaction.response.edit_message(content="Cancelled. No channels were deleted. 💗", embed=None, view=self)
 
 
+def parse_owner_chat_action(text: str, guild: discord.Guild) -> dict[str, Any] | None:
+    """Resolve a small set of explicit natural-language owner requests to the existing approval workflow."""
+    value = text.strip()
+    match = __import__("re").fullmatch(r"create (?:a )?role named (.{2,90})", value, flags=__import__("re").IGNORECASE)
+    if match:
+        return parse_owner_action("create role " + match.group(1).strip())
+    match = __import__("re").fullmatch(r"create (?:a )?(?:text )?channel named (.{2,90})", value, flags=__import__("re").IGNORECASE)
+    if match:
+        return parse_owner_action("create channel " + match.group(1).strip())
+    match = __import__("re").fullmatch(r"rename channel #?([A-Za-z0-9_-]{2,90}) to #?([A-Za-z0-9 _.-]{2,90})", value, flags=__import__("re").IGNORECASE)
+    if match:
+        old_name = match.group(1).casefold()
+        channels = [channel for channel in guild.text_channels if channel.name.casefold() == old_name]
+        if len(channels) == 1:
+            return parse_owner_action(f"rename channel {channels[0].id} to {match.group(2).strip()}")
+    match = __import__("re").fullmatch(r"move channel #?([A-Za-z0-9_-]{2,90}) to category #?([A-Za-z0-9 _.-]{2,90})", value, flags=__import__("re").IGNORECASE)
+    if match:
+        channel_matches = [channel for channel in guild.text_channels if channel.name.casefold() == match.group(1).casefold()]
+        category_matches = [channel for channel in guild.categories if channel.name.casefold() == match.group(2).casefold()]
+        if len(channel_matches) == 1 and len(category_matches) == 1:
+            return parse_owner_action(f"move channel {channel_matches[0].id} to category {category_matches[0].id}")
+    return None
+
+
 def is_channel_list_request(text: str) -> bool:
     value = text.casefold()
     return "channel" in value and any(word in value for word in ("list", "fetch", "show", "scan", "names and ids", "pull"))
@@ -541,6 +565,16 @@ async def handle_owner_discord_tools(message: discord.Message) -> bool:
         return False
     text = message.content.strip()
     bot_member = guild.me
+    action = parse_owner_chat_action(text, guild)
+    if action:
+        embed = discord.Embed(
+            title="୨୧ CUTIE AI • Owner Approval Required",
+            description="**Live Discord action proposal**\n" + action["summary"] + "\n\nNo changes have been made. Approve to execute this exact action.",
+            color=discord.Color(0xF5B942),
+        )
+        embed.set_footer(text="Owner-only • Rechecks bot permissions and hierarchy • Verifies result")
+        await message.channel.send(embed=embed, view=OwnerActionApprovalView(guild.id, action))
+        return True
     if is_channel_list_request(text):
         if not bot_member or not bot_member.guild_permissions.view_channel:
             await message.channel.send("CUTIE doesn't currently have permission to view channels.", allowed_mentions=discord.AllowedMentions.none())

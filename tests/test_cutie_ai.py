@@ -50,6 +50,12 @@ class CutieAITests(unittest.TestCase):
     def test_natural_owner_action_routes_to_approval_action_parser(self):
         role = cutie_ai.parse_owner_chat_action("create a role named Test Cute", None)
         channel = cutie_ai.parse_owner_chat_action("create text channel named cute-test", None)
+        prefixed_role = cutie_ai.parse_owner_chat_action("Cutie, create a role named CUTIE AI Test", None)
+        polite_role = cutie_ai.parse_owner_chat_action("Cutie, please create a role named Test Cute", None)
+        mention_role = cutie_ai.parse_owner_chat_action("<@123456789012345678> create a role named Test Cute", None)
+        self.assertEqual(prefixed_role["name"], "CUTIE AI Test")
+        self.assertEqual(polite_role["name"], "Test Cute")
+        self.assertEqual(mention_role["name"], "Test Cute")
         self.assertEqual(role["kind"], "create_role")
         self.assertEqual(role["name"], "Test Cute")
         self.assertEqual(channel["kind"], "create_channel")

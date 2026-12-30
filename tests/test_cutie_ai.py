@@ -54,6 +54,12 @@ class CutieAITests(unittest.TestCase):
         self.assertEqual(role["name"], "Community Helper")
         self.assertEqual(channel["kind"], "create_channel")
         self.assertEqual(channel["name"], "ai-help")
+        rename = cutie_ai.parse_owner_action("rename channel 123456789012345678 to AI Help")
+        move = cutie_ai.parse_owner_action("move channel 123456789012345678 to category 234567890123456789")
+        self.assertEqual(rename["kind"], "rename_channel")
+        self.assertEqual(rename["name"], "ai-help")
+        self.assertEqual(move["kind"], "move_channel")
+        self.assertEqual(move["category_id"], 234567890123456789)
 
     def test_owner_action_parser_supports_delete_and_permission_changes(self):
         delete_role = cutie_ai.parse_owner_action("delete role 123456789012345678")

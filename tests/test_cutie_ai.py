@@ -150,6 +150,39 @@ class CutieAITests(unittest.TestCase):
         self.assertIsNone(cutie_ai.parse_owner_action("set permission 123456789012345678 234567890123456789 manage_roles allow"))
         self.assertIsNone(cutie_ai.parse_owner_action("set role permission 234567890123456789 not_a_permission allow"))
 
+    def test_ai_test_helper_role_profile_is_allowlisted_and_non_admin(self):
+        action = cutie_ai.parse_owner_action(
+            "create role AI Test Helper with permissions view_channel, send_messages, read_message_history, use_application_commands"
+        )
+        self.assertEqual(action["kind"], "create_role")
+        self.assertEqual(action["name"], "AI Test Helper")
+        permissions = cutie_ai.discord.Permissions(action["permissions"])
+        self.assertTrue(permissions.view_channel)
+        self.assertTrue(permissions.send_messages)
+        self.assertTrue(permissions.read_message_history)
+        self.assertTrue(permissions.use_application_commands)
+        self.assertFalse(permissions.administrator)
+        self.assertFalse(permissions.manage_guild)
+        self.assertFalse(permissions.manage_roles)
+        self.assertFalse(permissions.manage_channels)
+
+    def test_custom_role_profile_rejects_elevated_and_unknown_permissions(self):
+        self.assertIsNone(cutie_ai.parse_owner_action(
+            "create role Unsafe Helper with permissions administrator, view_channel"
+        ))
+        self.assertIsNone(cutie_ai.parse_owner_action(
+            "create role Helper with permissions view_channel, unknown_permission"
+        ))
+
+    def test_natural_language_routes_ai_test_helper_profile(self):
+        action = cutie_ai.parse_owner_chat_action(
+            "Cutie, create a role named AI Test Helper with permissions view_channel, send_messages, read_message_history, use_application_commands",
+            None,
+        )
+        self.assertEqual(action["kind"], "create_role")
+        self.assertEqual(action["name"], "AI Test Helper")
+        self.assertIn("Administrator and management permissions are explicitly OFF", action["summary"])
+
 
 if __name__ == "__main__":
     unittest.main()

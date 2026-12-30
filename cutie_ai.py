@@ -771,9 +771,10 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
     if bot_member is None:
         return "CUTIE AI Permission Scan • Could not resolve CUTIE's server member object."
     actual = bot_member.guild_permissions
-    wanted = set(PERMISSION_KEYS if not actual.administrator else PERMISSION_KEYS)
-    granted = [PERMISSION_OPTIONS[key] for key in wanted if getattr(actual, key, False)]
-    missing = [PERMISSION_OPTIONS[key] for key in wanted if not getattr(actual, key, False)]
+    wanted = set(discord.Permissions.VALID_FLAGS)
+    permission_label = lambda key: PERMISSION_OPTIONS.get(key, key.replace("_", " ").title())
+    granted = [permission_label(key) for key in wanted if getattr(actual, key, False)]
+    missing = [permission_label(key) for key in wanted if not getattr(actual, key, False)]
     admin_roles = [role.name for role in guild.roles if role.permissions.administrator]
     high_risk = {
         "administrator": "Administrator", "manage_guild": "Manage Server",
@@ -796,7 +797,7 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
         f"Server: **{discord.utils.escape_markdown(guild.name)}**",
         f"Bot role: **{discord.utils.escape_markdown(bot_member.top_role.name)}**",
         f"Actual Administrator: **{'Yes' if actual.administrator else 'No'}**",
-        f"Permissions available: **{len(granted)}/{len(wanted)}**",
+        f"All Discord permission flags effective for CUTIE: **{len(granted)}/{len(wanted)}**",
         "Missing: " + (", ".join(missing[:12]) if missing else "None"),
         "Roles with Administrator: " + (", ".join(discord.utils.escape_markdown(name) for name in admin_roles[:15]) or "None"),
         "Roles with elevated permissions: " + ("; ".join(risky_role_rows[:6]) or "None"),

@@ -307,7 +307,7 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
             "summary": f"Set **{ACTION_PERMISSION_OPTIONS[match.group(3).lower()]}** for role ID **{match.group(2)}** in channel ID **{match.group(1)}** to **{match.group(4).upper()}**.",
         }
     match = __import__("re").fullmatch(
-        r"set role permission (?:<@&)?(\d{15,22})>? ([a-z_]+) (allow|deny|reset)",
+        r"set role permission (?:<@&)?(\d{15,22})>? ([a-z_]+) (allow|deny)",
         text, flags=__import__("re").IGNORECASE,
     )
     if match and match.group(2).lower() in PERMISSION_OPTIONS:
@@ -315,8 +315,8 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
         return {
             "kind": "set_role_permission", "role_id": int(match.group(1)),
             "permission": match.group(2).lower(),
-            "allow": True if state == "allow" else False if state == "deny" else None,
-            "summary": f"Set **{PERMISSION_OPTIONS[match.group(2).lower()]}** for role ID **{match.group(1)}** to **{state.upper()}**. This changes server-wide role permissions.",
+            "allow": state == "allow",
+            "summary": f"Set **{PERMISSION_OPTIONS[match.group(2).lower()]}** for role ID **{match.group(1)}** to **{state.upper()}**. This changes server-wide role permissions; Discord roles have no neutral/inherited reset state.",
         }
     return None
 
@@ -341,7 +341,7 @@ class OwnerActionModal(discord.ui.Modal, title="CUTIE AI • Owner Action Reques
         action = parse_owner_action(str(self.action_text.value))
         if not action:
             return await interaction.response.send_message(
-                "Unsupported action. Use: create role NAME • delete role ROLE_ID • create channel NAME • delete channel CHANNEL_ID • rename channel CHANNEL_ID to NEW_NAME • move channel CHANNEL_ID to category CATEGORY_ID • set permission CHANNEL_ID ROLE_ID permission allow/deny/reset • set role permission ROLE_ID permission allow/deny/reset. Use Discord channel/role mentions or IDs.",
+                "Unsupported action. Use: create role NAME • delete role ROLE_ID • create channel NAME • delete channel CHANNEL_ID • rename channel CHANNEL_ID to NEW_NAME • move channel CHANNEL_ID to category CATEGORY_ID • set permission CHANNEL_ID ROLE_ID permission allow/deny/reset • set role permission ROLE_ID permission allow/deny (role permissions have no reset state). Use Discord channel/role mentions or IDs.",
                 ephemeral=True,
             )
         embed = discord.Embed(
@@ -624,7 +624,7 @@ def parse_owner_chat_action(text: str, guild: discord.Guild) -> dict[str, Any] |
         channels = [channel for channel in guild.channels if channel.name.casefold() == match.group(1).strip().casefold()]
         if len(channels) == 1:
             return parse_owner_action(f"delete channel {channels[0].id}")
-    match = __import__("re").fullmatch(r"set role #?([A-Za-z0-9 _.-]{2,90}) permission ([a-z_]+) (allow|deny|reset)", value, flags=__import__("re").IGNORECASE)
+    match = __import__("re").fullmatch(r"set role #?([A-Za-z0-9 _.-]{2,90}) permission ([a-z_]+) (allow|deny)", value, flags=__import__("re").IGNORECASE)
     if match:
         roles = [role for role in guild.roles if role.name.casefold() == match.group(1).strip().casefold()]
         if len(roles) == 1:

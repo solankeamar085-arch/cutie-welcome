@@ -100,6 +100,27 @@ class CutieAITests(unittest.TestCase):
         self.assertIsNone(reset["allow"])
         self.assertEqual(reset["kind"], "set_channel_permission")
 
+    def test_owner_action_parser_supports_category_create_and_delete(self):
+        create = cutie_ai.parse_owner_action("create category AI Test")
+        delete = cutie_ai.parse_owner_action("delete category 123456789012345678")
+        self.assertEqual(create["kind"], "create_category")
+        self.assertEqual(create["name"], "AI Test")
+        self.assertEqual(delete["kind"], "delete_category")
+        self.assertEqual(delete["category_id"], 123456789012345678)
+
+    def test_owner_chat_parser_supports_create_category_and_move_to_general_category(self):
+        from types import SimpleNamespace
+        category = SimpleNamespace(id=222222222222222222, name="Main")
+        general = SimpleNamespace(id=333333333333333333, name="general", category=category)
+        target = SimpleNamespace(id=111111111111111111, name="cutie-ai-verified", category=None)
+        guild = SimpleNamespace(categories=[category], text_channels=[general, target])
+        create = cutie_ai.parse_owner_chat_action("Cutie, create a category named AI Test", guild)
+        move = cutie_ai.parse_owner_chat_action("Cutie, move channel #cutie-ai-verified to the same category as #general", guild)
+        self.assertEqual(create["kind"], "create_category")
+        self.assertEqual(move["kind"], "move_channel")
+        self.assertEqual(move["channel_id"], target.id)
+        self.assertEqual(move["category_id"], category.id)
+
     def test_owner_action_parser_rejects_unapproved_or_unsafe_syntax(self):
         self.assertIsNone(cutie_ai.parse_owner_action("give administrator to everyone"))
         self.assertIsNone(cutie_ai.parse_owner_action("set permission 123456789012345678 234567890123456789 administrator allow"))

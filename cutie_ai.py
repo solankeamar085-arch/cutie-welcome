@@ -806,18 +806,20 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
     ]
     visible = []
     hidden = []
-    auditable_channels = [channel for channel in guild.channels if isinstance(channel, discord.abc.GuildChannel) and not isinstance(channel, discord.CategoryChannel)]
+    guild_channels = [channel for channel in guild.channels if isinstance(channel, discord.abc.GuildChannel)]
+    auditable_channels = [channel for channel in guild_channels if not isinstance(channel, discord.CategoryChannel)]
+    auditable_channels.extend(thread for thread in guild.threads if thread not in auditable_channels)
     for channel in auditable_channels:
         if channel.permissions_for(bot_member).view_channel:
             visible.append(channel.name)
         else:
             hidden.append(channel.name)
-    lines.append(f"Channels scanned (all guild channel types except category containers): **{len(auditable_channels)}**")
+    lines.append(f"Channels/active cached threads scanned for visibility (category containers excluded): **{len(auditable_channels)}**")
     lines.append(f"Visible to CUTIE: **{len(visible)}** • Hidden: **{len(hidden)}**")
     lines.append("Channel overwrite detail (sample):")
     overwrite_rows = []
     overwrite_count = 0
-    for channel in auditable_channels:
+    for channel in guild_channels:
         for target, overwrite in channel.overwrites.items():
             explicit = [key for key in discord.Permissions.VALID_FLAGS if getattr(overwrite, key, None) is not None]
             if explicit:
@@ -827,7 +829,7 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
                 target_name = getattr(target, "name", str(target.id))
                 target_kind = "member" if isinstance(target, discord.Member) else "role"
                 overwrite_rows.append(f"#{discord.utils.escape_markdown(channel.name)} / {target_kind} {discord.utils.escape_markdown(target_name)}: allow[{', '.join(allow[:4])}] deny[{', '.join(deny[:4])}]")
-    lines.append(f"Explicit role/member channel overwrite targets scanned: **{overwrite_count}**")
+    lines.append(f"Explicit role/member overwrites scanned across channels and category containers: **{overwrite_count}**")
     lines.extend(overwrite_rows[:8] or ["No explicit role/channel overwrites found."])
     if len(overwrite_rows) > 8:
         lines.append(f"Additional overwrite detail rows: **{len(overwrite_rows) - 8}** (scan counted all; report lists first 8).")

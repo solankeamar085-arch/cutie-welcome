@@ -330,7 +330,7 @@ class OwnerActionModal(discord.ui.Modal, title="CUTIE AI • Owner Action Reques
         action = parse_owner_action(str(self.action_text.value))
         if not action:
             return await interaction.response.send_message(
-                "Unsupported action. Use: create role NAME • delete role ROLE_ID • create channel NAME • delete channel CHANNEL_ID • set permission CHANNEL_ID ROLE_ID permission allow/deny/reset • set role permission ROLE_ID permission allow/deny/reset. Use Discord channel/role mentions or IDs.",
+                "Unsupported action. Use: create role NAME • delete role ROLE_ID • create channel NAME • delete channel CHANNEL_ID • rename channel CHANNEL_ID to NEW_NAME • move channel CHANNEL_ID to category CATEGORY_ID • set permission CHANNEL_ID ROLE_ID permission allow/deny/reset • set role permission ROLE_ID permission allow/deny/reset. Use Discord channel/role mentions or IDs.",
                 ephemeral=True,
             )
         embed = discord.Embed(

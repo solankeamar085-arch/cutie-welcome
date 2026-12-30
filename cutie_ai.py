@@ -515,7 +515,7 @@ class BulkChannelDeleteApprovalView(discord.ui.View):
             lines.append("No longer present / not text channels: " + ", ".join(missing[:10]))
         await interaction.followup.send("\n".join(lines)[:1900], ephemeral=True)
 
-    @discord.ui.button(label="Cancel • Keep Channels", emoji="✖️", style=discord.ui.ButtonStyle.secondary)
+    @discord.ui.button(label="Cancel • Keep Channels", emoji="✖️", style=discord.ButtonStyle.secondary)
     async def cancel_delete(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
             return await interaction.response.send_message("Only this server's owner can cancel this request. 🔒", ephemeral=True)

@@ -270,6 +270,10 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
     match = __import__("re").fullmatch(r"delete role (?:<@&)?(\d{15,22})>?", text, flags=__import__("re").IGNORECASE)
     if match:
         return {"kind": "delete_role", "role_id": int(match.group(1)), "summary": f"Delete role ID **{match.group(1)}**. Role members will lose this role."}
+    match = __import__("re").fullmatch(r"rename role (?:<@&)?(\\d{15,22})>? to ([A-Za-z0-9 _.-]{2,90})", text, flags=__import__("re").IGNORECASE)
+    if match:
+        name = " ".join(match.group(2).strip().split())
+        return {"kind": "rename_role", "role_id": int(match.group(1)), "name": name, "summary": f"Rename role ID **{match.group(1)}** to **{discord.utils.escape_markdown(name)}**."}
     match = __import__("re").fullmatch(r"create channel ([A-Za-z0-9 _.-]{2,90})", text, flags=__import__("re").IGNORECASE)
     if match:
         name = "-".join(match.group(1).strip().lower().split())
@@ -379,6 +383,17 @@ class OwnerActionApprovalView(discord.ui.View):
                     raise PermissionError("CUTIE needs Manage Roles.")
                 await role.delete(reason=f"CUTIE AI action approved by owner {interaction.user.id}")
                 result = f"Deleted role **{discord.utils.escape_markdown(role.name)}**."
+            elif action["kind"] == "rename_role":
+                role = guild.get_role(action["role_id"])
+                if not role:
+                    raise ValueError("That role was not found.")
+                if role.is_default() or role.managed or role >= me.top_role:
+                    raise PermissionError("Discord role hierarchy or managed-role protection prevents this edit.")
+                if not me.guild_permissions.manage_roles:
+                    raise PermissionError("CUTIE needs Manage Roles.")
+                old_name = role.name
+                await role.edit(name=action["name"], reason=f"CUTIE AI role rename approved by owner {interaction.user.id}")
+                result = f"Renamed role **{discord.utils.escape_markdown(old_name)}** to **{discord.utils.escape_markdown(role.name)}**."
             elif action["kind"] == "create_channel":
                 if not me.guild_permissions.manage_channels:
                     raise PermissionError("CUTIE needs Manage Channels.")
@@ -460,6 +475,8 @@ class OwnerActionApprovalView(discord.ui.View):
             # Confirm the resulting Discord state before reporting success.
             if action["kind"] == "create_role" and guild.get_role(role.id) is None:
                 raise RuntimeError("Discord accepted the request, but the created role could not be verified in the guild cache.")
+            if action["kind"] == "rename_role" and role.name != action["name"]:
+                raise RuntimeError("Discord did not return the requested role name after editing.")
             if action["kind"] == "create_channel" and guild.get_channel(channel.id) is None:
                 raise RuntimeError("Discord accepted the request, but the created channel could not be verified in the guild cache.")
             if action["kind"] == "create_category" and guild.get_channel(category.id) is None:
@@ -559,6 +576,16 @@ def parse_owner_chat_action(text: str, guild: discord.Guild) -> dict[str, Any] |
     match = __import__("re").fullmatch(r"create (?:a )?role named (.{2,90})", value, flags=__import__("re").IGNORECASE)
     if match:
         return parse_owner_action("create role " + match.group(1).strip())
+    match = __import__("re").fullmatch(r"delete (?:the )?role #?([A-Za-z0-9 _.-]{2,90})", value, flags=__import__("re").IGNORECASE)
+    if match:
+        roles = [role for role in guild.roles if role.name.casefold() == match.group(1).strip().casefold()]
+        if len(roles) == 1:
+            return parse_owner_action(f"delete role {roles[0].id}")
+    match = __import__("re").fullmatch(r"rename (?:the )?role #?([A-Za-z0-9 _.-]{2,90}) to ([A-Za-z0-9 _.-]{2,90})", value, flags=__import__("re").IGNORECASE)
+    if match:
+        roles = [role for role in guild.roles if role.name.casefold() == match.group(1).strip().casefold()]
+        if len(roles) == 1:
+            return parse_owner_action(f"rename role {roles[0].id} to {match.group(2).strip()}")
     match = __import__("re").fullmatch(r"create (?:a )?(?:text )?channel named (.{2,90})", value, flags=__import__("re").IGNORECASE)
     if match:
         return parse_owner_action("create channel " + match.group(1).strip())
@@ -588,6 +615,22 @@ def parse_owner_chat_action(text: str, guild: discord.Guild) -> dict[str, Any] |
         reference = [channel for channel in guild.text_channels if channel.name.casefold() == match.group(2).casefold()]
         if len(moving) == 1 and len(reference) == 1 and reference[0].category:
             return parse_owner_action(f"move channel {moving[0].id} to category {reference[0].category.id}")
+    match = __import__("re").fullmatch(r"delete (?:the )?channel #?([A-Za-z0-9 _.-]{2,90})", value, flags=__import__("re").IGNORECASE)
+    if match:
+        channels = [channel for channel in guild.channels if channel.name.casefold() == match.group(1).strip().casefold()]
+        if len(channels) == 1:
+            return parse_owner_action(f"delete channel {channels[0].id}")
+    match = __import__("re").fullmatch(r"set role #?([A-Za-z0-9 _.-]{2,90}) permission ([a-z_]+) (allow|deny|reset)", value, flags=__import__("re").IGNORECASE)
+    if match:
+        roles = [role for role in guild.roles if role.name.casefold() == match.group(1).strip().casefold()]
+        if len(roles) == 1:
+            return parse_owner_action(f"set role permission {roles[0].id} {match.group(2).lower()} {match.group(3).lower()}")
+    match = __import__("re").fullmatch(r"set (?:channel )?permission for role #?([A-Za-z0-9 _.-]{2,90}) in channel #?([A-Za-z0-9 _.-]{2,90}) ([a-z_]+) (allow|deny|reset)", value, flags=__import__("re").IGNORECASE)
+    if match:
+        roles = [role for role in guild.roles if role.name.casefold() == match.group(1).strip().casefold()]
+        channels = [channel for channel in guild.channels if channel.name.casefold() == match.group(2).strip().casefold()]
+        if len(roles) == 1 and len(channels) == 1:
+            return parse_owner_action(f"set permission {channels[0].id} {roles[0].id} {match.group(3).lower()} {match.group(4).lower()}")
     return None
 
 

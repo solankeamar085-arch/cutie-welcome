@@ -347,8 +347,7 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
             "summary": f"Set **{ACTION_PERMISSION_OPTIONS[match.group(3).lower()]}** for role ID **{match.group(2)}** in channel ID **{match.group(1)}** to **{match.group(4).upper()}**.",
         }
     match = __import__("re").fullmatch(
-        r"set role permission (?:<@&)?(\d{15,22})>? ([a-z_]+) (allow|deny)",
-        text, flags=__import__("re").IGNORECASE,
+        r"set role permission (?:<@&)?(\d{15,22})>? ([a-z_]+) (allow|deny)",        text, flags=__import__("re").IGNORECASE,
     )
     if match and match.group(2).lower() in PERMISSION_OPTIONS:
         state = match.group(3).lower()
@@ -543,8 +542,8 @@ class OwnerActionApprovalView(discord.ui.View):
                     raise ValueError("That channel was not found.")
                 if not role:
                     raise ValueError("That role was not found.")
-                if role >= me.top_role:
-                    raise PermissionError("CUTIE cannot edit this role because it is at/above the bot's top role.")
+                if role.is_default() or role.managed or role >= me.top_role:
+                    raise PermissionError("CUTIE cannot edit this role because it is protected, managed, or at/above the bot's top role.")
                 if not me.guild_permissions.manage_channels:
                     raise PermissionError("CUTIE needs Manage Channels to edit channel overwrites.")
                 await channel.set_permissions(
@@ -697,8 +696,7 @@ def parse_owner_chat_action(text: str, guild: discord.Guild) -> dict[str, Any] |
         if len(channels) == 1:
             return parse_owner_action(f"rename channel {channels[0].id} to {match.group(2).strip()}")
     match = __import__("re").fullmatch(r"move channel #?([A-Za-z0-9_-]{2,90}) to category #?([A-Za-z0-9 _.-]{2,90})", value, flags=__import__("re").IGNORECASE)
-    if match:
-        channel_matches = [channel for channel in guild.text_channels if channel.name.casefold() == match.group(1).casefold()]
+    if match:        channel_matches = [channel for channel in guild.text_channels if channel.name.casefold() == match.group(1).casefold()]
         category_matches = [channel for channel in guild.categories if channel.name.casefold() == match.group(2).casefold()]
         if len(channel_matches) == 1 and len(category_matches) == 1:
             return parse_owner_action(f"move channel {channel_matches[0].id} to category {category_matches[0].id}")

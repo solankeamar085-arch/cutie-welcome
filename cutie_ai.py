@@ -469,6 +469,117 @@ class OwnerActionApprovalView(discord.ui.View):
         await interaction.response.edit_message(content="Action rejected. No Discord changes were made. 💗", embed=None, view=self)
 
 
+class BulkChannelDeleteApprovalView(discord.ui.View):
+    """Owner-confirmed bulk delete using a frozen channel-ID preview."""
+    def __init__(self, guild_id: int, channel_ids: list[int]):
+        super().__init__(timeout=120)
+        self.guild_id = guild_id
+        self.channel_ids = list(channel_ids[:15])
+
+    @discord.ui.button(label="Approve • Delete Listed Channels", emoji="🗑️", style=discord.ButtonStyle.danger)
+    async def approve_delete(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
+            return await interaction.response.send_message("Only this server's owner can approve this action. 🔒", ephemeral=True)
+        guild = interaction.guild
+        me = guild.me
+        if not me or not me.guild_permissions.manage_channels:
+            return await interaction.response.send_message("CUTIE needs Manage Channels to delete channels.", ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        deleted, failed, missing = [], [], []
+        for channel_id in self.channel_ids:
+            channel = guild.get_channel(channel_id)
+            if not isinstance(channel, discord.TextChannel):
+                missing.append(str(channel_id))
+                continue
+            try:
+                name = channel.name
+                await channel.delete(reason=f"CUTIE AI bulk channel deletion approved by owner {interaction.user.id}")
+                deleted.append(name)
+            except discord.HTTPException as exc:
+                failed.append(f"{channel.name} ({exc.status})")
+        for item in self.children:
+            item.disabled = True
+        try:
+            await interaction.edit_original_response(view=self)
+        except discord.HTTPException:
+            pass
+        lines = [
+            "୨୧ **CUTIE AI • Bulk Delete Result**",
+            f"Deleted: **{len(deleted)} / {len(self.channel_ids)}**",
+        ]
+        if deleted:
+            lines.append("Deleted channels: " + ", ".join(discord.utils.escape_markdown(name) for name in deleted[:15]))
+        if failed:
+            lines.append("Failed: " + ", ".join(discord.utils.escape_markdown(item) for item in failed[:10]))
+        if missing:
+            lines.append("No longer present / not text channels: " + ", ".join(missing[:10]))
+        await interaction.followup.send("\n".join(lines)[:1900], ephemeral=True)
+
+    @discord.ui.button(label="Cancel • Keep Channels", emoji="✖️", style=discord.ui.ButtonStyle.secondary)
+    async def cancel_delete(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
+            return await interaction.response.send_message("Only this server's owner can cancel this request. 🔒", ephemeral=True)
+        for item in self.children:
+            item.disabled = True
+        await interaction.response.edit_message(content="Cancelled. No channels were deleted. 💗", embed=None, view=self)
+
+
+def is_channel_list_request(text: str) -> bool:
+    value = text.casefold()
+    return "channel" in value and any(word in value for word in ("list", "fetch", "show", "scan", "names and ids", "pull"))
+
+
+def is_bulk_channel_delete_request(text: str) -> bool:
+    value = text.casefold()
+    return "delete" in value and "channel" in value and any(word in value for word in ("first 15", "15 channel", "15 text channel", "fifteen"))
+
+
+async def handle_owner_discord_tools(message: discord.Message) -> bool:
+    """Run small, explicit Discord read/action tools from the private owner AI chat."""
+    guild = message.guild
+    if not guild or message.author.id != guild.owner_id:
+        return False
+    text = message.content.strip()
+    bot_member = guild.me
+    if is_channel_list_request(text):
+        if not bot_member or not bot_member.guild_permissions.view_channel:
+            await message.channel.send("CUTIE doesn't currently have permission to view channels.", allowed_mentions=discord.AllowedMentions.none())
+            return True
+        channels = guild.text_channels[:15]
+        if not channels:
+            await message.channel.send("Live Discord result: no text channels were returned for this server.", allowed_mentions=discord.AllowedMentions.none())
+            return True
+        rows = []
+        for index, channel in enumerate(channels, 1):
+            visible = channel.permissions_for(bot_member).view_channel
+            rows.append(f"{index}. **#{discord.utils.escape_markdown(channel.name)}** • ID \`{channel.id}\` • {'visible' if visible else 'hidden to bot'}")
+        header = f"୨୧ **Live Discord Tool • First {len(channels)} Text Channels**\nServer: **{discord.utils.escape_markdown(guild.name)}**\nFetched from this connected guild object (no Gemini-generated list):\n"
+        await message.channel.send(header + "\n".join(rows), allowed_mentions=discord.AllowedMentions.none())
+        return True
+    if is_bulk_channel_delete_request(text):
+        if not bot_member or not bot_member.guild_permissions.manage_channels:
+            await message.channel.send("CUTIE needs Manage Channels to carry out a deletion after approval.", allowed_mentions=discord.AllowedMentions.none())
+            return True
+        channels = guild.text_channels[:15]
+        if not channels:
+            await message.channel.send("Live Discord result: there are no text channels to preview; nothing will be deleted.", allowed_mentions=discord.AllowedMentions.none())
+            return True
+        rows = [f"{index}. **#{discord.utils.escape_markdown(channel.name)}** • ID \`{channel.id}\`" for index, channel in enumerate(channels, 1)]
+        embed = discord.Embed(
+            title="୨୧ CUTIE AI • Bulk Delete Approval",
+            description=(
+                f"**Server:** {discord.utils.escape_markdown(guild.name)}\n"
+                f"**Exact target snapshot:** first {len(channels)} text channels by current Discord position\n\n"
+                + "\n".join(rows)
+                + "\n\n⚠️ This is destructive and cannot be undone. Nothing has been deleted. Approve only if this exact list is correct."
+            ),
+            color=discord.Color(0xE76F8A),
+        )
+        embed.set_footer(text="Owner-only confirmation • IDs frozen in preview • Max 15 text channels")
+        await message.channel.send(embed=embed, view=BulkChannelDeleteApprovalView(guild.id, [channel.id for channel in channels]))
+        return True
+
+
 class AIControlPanel(discord.ui.View):
     def __init__(self, guild_id: int, settings: dict[str, Any] | None = None):
         super().__init__(timeout=300)
@@ -663,6 +774,8 @@ async def handle_message(message: discord.Message) -> None:
         if not settings["owner_assistant_enabled"] or message.author.id != message.guild.owner_id:
             return
     if message.content.startswith(("!", "C.", "/")):
+        return
+    if owner_mode and await handle_owner_discord_tools(message):
         return
     key = (message.guild.id, message.channel.id)
     history = CHAT_HISTORY[key]

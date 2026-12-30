@@ -319,7 +319,7 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
     if match:
         return {"kind": "move_channel", "channel_id": int(match.group(1)), "category_id": int(match.group(2)), "summary": f"Move channel ID **{match.group(1)}** into category ID **{match.group(2)}**."}
     match = __import__("re").fullmatch(
-        r"set channel role (?:<@&)?(\\d{15,22})>? in channel (?:<#)?(\\d{15,22})>? permissions allow ([a-z_, ]{1,1}.*?)(?: deny ([a-z_, ]{1,1}.*))?",
+        r"set channel role (?:<@&)?(\d{15,22})>? in channel (?:<#)?(\d{15,22})>? permissions allow ([a-z_, ]{1,1}.*?)(?: deny ([a-z_, ]{1,1}.*))?",
         text, flags=__import__("re").IGNORECASE,
     )
     if match:

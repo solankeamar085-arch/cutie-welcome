@@ -150,6 +150,43 @@ class CutieAITests(unittest.TestCase):
         self.assertIsNone(cutie_ai.parse_owner_action("set permission 123456789012345678 234567890123456789 manage_roles allow"))
         self.assertIsNone(cutie_ai.parse_owner_action("set role permission 234567890123456789 not_a_permission allow"))
 
+    def test_exact_channel_role_permission_profile_allow_deny_and_reset(self):
+        action = cutie_ai.parse_owner_action(
+            "set channel role 123456789012345678 in channel 234567890123456789 "
+            "permissions allow view_channel,send_messages,read_message_history deny manage_messages"
+        )
+        self.assertEqual(action["kind"], "set_channel_permission_profile")
+        self.assertEqual(action["role_id"], 123456789012345678)
+        self.assertEqual(action["channel_id"], 234567890123456789)
+        self.assertEqual(action["allow_permissions"], ["view_channel", "send_messages", "read_message_history"])
+        self.assertEqual(action["deny_permissions"], ["manage_messages"])
+        self.assertIn("RESET all other channel permission flags to inherited", action["summary"])
+
+    def test_exact_channel_role_permission_profile_rejects_duplicates_and_unknowns(self):
+        self.assertIsNone(cutie_ai.parse_owner_action(
+            "set channel role 123456789012345678 in channel 234567890123456789 "
+            "permissions allow view_channel,view_channel deny manage_messages"
+        ))
+        self.assertIsNone(cutie_ai.parse_owner_action(
+            "set channel role 123456789012345678 in channel 234567890123456789 "
+            "permissions allow view_channel,unknown_permission"
+        ))
+
+    def test_natural_owner_chat_resolves_exact_channel_role_profile_by_names(self):
+        from types import SimpleNamespace
+        role = SimpleNamespace(id=222222222222222222, name="Test Cute")
+        channel = SimpleNamespace(id=111111111111111111, name="cutie-ai-verified")
+        guild = SimpleNamespace(roles=[role], channels=[channel], text_channels=[channel], categories=[])
+        action = cutie_ai.parse_owner_chat_action(
+            "Cutie, set channel permissions for role Test Cute in #cutie-ai-verified "
+            "allow view_channel,send_messages deny manage_messages", guild
+        )
+        self.assertEqual(action["kind"], "set_channel_permission_profile")
+        self.assertEqual(action["role_id"], role.id)
+        self.assertEqual(action["channel_id"], channel.id)
+        self.assertEqual(action["allow_permissions"], ["view_channel", "send_messages"])
+        self.assertEqual(action["deny_permissions"], ["manage_messages"])
+
     def test_ai_test_helper_role_profile_is_allowlisted_and_non_admin(self):
         action = cutie_ai.parse_owner_action(
             "create role AI Test Helper with permissions view_channel, send_messages, read_message_history, use_application_commands"

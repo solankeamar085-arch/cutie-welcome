@@ -263,10 +263,33 @@ ACTION_PERMISSION_OPTIONS = {
 def parse_owner_action(raw: str) -> dict[str, Any] | None:
     """Parse only explicit, bounded admin actions; never let Gemini invent executable actions."""
     text = raw.strip()
+    match = __import__("re").fullmatch(
+        r"create role ([A-Za-z0-9 _.-]{2,90}) with permissions ([a-z_, ]{3,300})",
+        text, flags=__import__("re").IGNORECASE,
+    )
+    if match:
+        name = " ".join(match.group(1).split())
+        requested = [key.strip().lower() for key in match.group(2).split(",") if key.strip()]
+        safe_permissions = {
+            "view_channel", "send_messages", "read_message_history",
+            "use_application_commands", "embed_links", "attach_files",
+        }
+        if not requested or len(requested) != len(set(requested)) or any(key not in safe_permissions for key in requested):
+            return None
+        permission_values = {key: True for key in requested}
+        permissions = discord.Permissions.none()
+        for key, enabled in permission_values.items():
+            setattr(permissions, key, enabled)
+        if permissions.administrator or permissions.manage_guild or permissions.manage_roles or permissions.manage_channels:
+            return None
+        return {
+            "kind": "create_role", "name": name, "permissions": permissions.value,
+            "summary": f"Create **{discord.utils.escape_markdown(name)}** with only: {', '.join(requested)}. Administrator and management permissions are explicitly OFF.",
+        }
     match = __import__("re").fullmatch(r"create role ([A-Za-z0-9 _.-]{2,90})", text, flags=__import__("re").IGNORECASE)
     if match:
         name = " ".join(match.group(1).split())
-        return {"kind": "create_role", "name": name, "summary": f"Create a role named **{discord.utils.escape_markdown(name)}** with no elevated permissions."}
+        return {"kind": "create_role", "name": name, "permissions": discord.Permissions.none().value, "summary": f"Create a role named **{discord.utils.escape_markdown(name)}** with no permissions."}
     match = __import__("re").fullmatch(r"delete role (?:<@&)?(\d{15,22})>?", text, flags=__import__("re").IGNORECASE)
     if match:
         return {"kind": "delete_role", "role_id": int(match.group(1)), "summary": f"Delete role ID **{match.group(1)}**. Role members will lose this role."}
@@ -371,8 +394,18 @@ class OwnerActionApprovalView(discord.ui.View):
             if action["kind"] == "create_role":
                 if not me.guild_permissions.manage_roles:
                     raise PermissionError("CUTIE needs Manage Roles.")
-                role = await guild.create_role(name=action["name"], reason=f"CUTIE AI action approved by owner {interaction.user.id}")
-                result = f"Created role {role.mention}. No elevated permissions were granted."
+                permissions = discord.Permissions(int(action.get("permissions", 0)))
+                # Defense in depth: never create a role with administrative or server-management flags.
+                if permissions.administrator or permissions.manage_guild or permissions.manage_roles or permissions.manage_channels:
+                    raise PermissionError("The requested role profile contains prohibited elevated permissions.")
+                role = await guild.create_role(
+                    name=action["name"], permissions=permissions, colour=discord.Color(0xA9C7F7),
+                    reason=f"CUTIE AI action approved by owner {interaction.user.id}",
+                )
+                actual = role.permissions
+                if actual.value != permissions.value:
+                    raise RuntimeError("Discord read-back did not match the approved permission profile.")
+                result = f"Created role {role.mention}. Permission read-back verified; Administrator and management permissions are OFF."
             elif action["kind"] == "delete_role":
                 role = guild.get_role(action["role_id"])
                 if not role:
@@ -577,6 +610,12 @@ def parse_owner_chat_action(text: str, guild: discord.Guild) -> dict[str, Any] |
     # The owner-only channel and guild-owner checks remain enforced by the caller.
     value = __import__("re").sub(r"^(?:<@!?\d+>|cutie)\s*[,!:.-]?\s*", "", value, flags=__import__("re").IGNORECASE)
     value = __import__("re").sub(r"^please\s+", "", value, flags=__import__("re").IGNORECASE)
+    match = __import__("re").fullmatch(
+        r"create (?:a )?role named (.{2,90}) with permissions ([a-z_, ]{3,300})",
+        value, flags=__import__("re").IGNORECASE,
+    )
+    if match:
+        return parse_owner_action("create role " + match.group(1).strip() + " with permissions " + match.group(2).strip())
     match = __import__("re").fullmatch(r"create (?:a )?role named (.{2,90})", value, flags=__import__("re").IGNORECASE)
     if match:
         return parse_owner_action("create role " + match.group(1).strip())

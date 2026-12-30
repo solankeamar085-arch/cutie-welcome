@@ -121,6 +121,30 @@ class CutieAITests(unittest.TestCase):
         self.assertEqual(move["channel_id"], target.id)
         self.assertEqual(move["category_id"], category.id)
 
+    def test_owner_action_parser_supports_role_rename_and_category_delete_ids(self):
+        rename = cutie_ai.parse_owner_action("rename role 123456789012345678 to Helper Team")
+        delete_category = cutie_ai.parse_owner_action("delete category 123456789012345678")
+        self.assertEqual(rename["kind"], "rename_role")
+        self.assertEqual(rename["name"], "Helper Team")
+        self.assertEqual(delete_category["kind"], "delete_category")
+        self.assertEqual(delete_category["category_id"], 123456789012345678)
+
+    def test_owner_chat_parser_resolves_role_and_channel_names_for_permission_edits(self):
+        from types import SimpleNamespace
+        role = SimpleNamespace(id=222222222222222222, name="Test Cute")
+        channel = SimpleNamespace(id=111111111111111111, name="cutie-ai-verified")
+        guild = SimpleNamespace(roles=[role], channels=[channel], text_channels=[channel], categories=[])
+        rename = cutie_ai.parse_owner_chat_action("Cutie, rename role Test Cute to Cute Helper", guild)
+        delete = cutie_ai.parse_owner_chat_action("Cutie, delete role Test Cute", guild)
+        role_permission = cutie_ai.parse_owner_chat_action("Cutie, set role Test Cute permission send_messages allow", guild)
+        channel_permission = cutie_ai.parse_owner_chat_action("Cutie, set permission for role Test Cute in channel cutie-ai-verified view_channel deny", guild)
+        self.assertEqual(rename["kind"], "rename_role")
+        self.assertEqual(delete["kind"], "delete_role")
+        self.assertEqual(role_permission["kind"], "set_role_permission")
+        self.assertEqual(channel_permission["kind"], "set_channel_permission")
+        self.assertEqual(channel_permission["role_id"], role.id)
+        self.assertEqual(channel_permission["channel_id"], channel.id)
+
     def test_owner_action_parser_rejects_unapproved_or_unsafe_syntax(self):
         self.assertIsNone(cutie_ai.parse_owner_action("give administrator to everyone"))
         self.assertIsNone(cutie_ai.parse_owner_action("set permission 123456789012345678 234567890123456789 administrator allow"))

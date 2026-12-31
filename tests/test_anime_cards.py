@@ -111,6 +111,9 @@ class AnimePersistenceRegressionTests(unittest.IsolatedAsyncioTestCase):
                         "SELECT name FROM sqlite_master WHERE type='table' AND name='anime_spawn_claims'"
                     )).fetchone()
                 self.assertIn("leaderboard_message_id", {column[1] for column in columns})
+                self.assertIn("catch_log_channel_id", {column[1] for column in columns})
+                self.assertIn("weekly_leaderboard_channel_id", {column[1] for column in columns})
+                self.assertIn("weekly_leaderboard_next_at", {column[1] for column in columns})
                 self.assertIsNotNone(claim_table)
 
     async def test_spawn_claim_primary_key_blocks_same_member_same_message(self):

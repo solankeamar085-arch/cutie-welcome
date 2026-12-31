@@ -82,7 +82,7 @@ class AnimeCollectionTests(unittest.TestCase):
         self.assertIn("has not collected any anime cards yet", description)
 
     def test_prefix_collection_command_uses_expected_c_dot_name(self):
-        bot = commands.Bot(command_prefix="C.", intents=discord.Intents.none())
+        bot = commands.Bot(command_prefix="L.", intents=discord.Intents.none())
         anime_cards.register_commands(bot)
         command = bot.get_command("collection")
         self.assertIsNotNone(command)

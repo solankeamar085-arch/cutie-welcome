@@ -1003,7 +1003,7 @@ async def handle_message(message: discord.Message) -> None:
     if owner_mode:
         if not settings["owner_assistant_enabled"] or message.author.id != message.guild.owner_id:
             return
-    if message.content.startswith(("!", "C.", "/")):
+    if message.content.startswith(("!", "L.", "/")):
         return
     if owner_mode and await handle_owner_discord_tools(message):
         return

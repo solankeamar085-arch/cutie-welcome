@@ -52,6 +52,12 @@ class EmbedMessageTests(unittest.TestCase):
         ids = {item.custom_id for item in view.children}
         self.assertEqual(ids, {"cutie:embed:yes", "cutie:embed:no"})
 
+    def test_embed_publish_and_uploaded_banner_confirmations_are_animated(self):
+        source = Path(embed_message.__file__).read_text(encoding="utf-8")
+        self.assertIn("Embed Published!", source)
+        self.assertIn("Embed Banner Saved!", source)
+        self.assertIn("await animate_interaction_success", source)
+
     def test_studio_has_preview_publish_and_edit_controls(self):
         view = embed_message.EmbedStudioView(123)
         labels = {item.label for item in view.children if hasattr(item, "label")}

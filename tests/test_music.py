@@ -1,4 +1,4 @@
-"""Focused tests for CUTIE Music search matching and saved 24/7 mode."""
+"""Focused tests for LOVE Music search matching and saved 24/7 mode."""
 import asyncio
 import tempfile
 import unittest

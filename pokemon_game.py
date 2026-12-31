@@ -31,6 +31,8 @@ async def init_db():
             CREATE TABLE IF NOT EXISTS pokemon_guild_config (
                 guild_id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0,
                 spawn_channel_id INTEGER, level_channel_id INTEGER,
+                catch_log_channel_id INTEGER, leaderboard_channel_id INTEGER,
+                weekly_leaderboard_channel_id INTEGER, weekly_leaderboard_next_at REAL NOT NULL DEFAULT 0,
                 spawn_interval INTEGER NOT NULL DEFAULT 7200,
                 despawn_seconds INTEGER NOT NULL DEFAULT 7200
             )
@@ -39,6 +41,10 @@ async def init_db():
         # Existing rows at 900 seconds were created by the old default.
         await db.execute("UPDATE pokemon_guild_config SET despawn_seconds=7200 WHERE despawn_seconds=900")
         await db.execute("UPDATE pokemon_guild_config SET spawn_interval=7200 WHERE spawn_interval=1800")
+        columns = {row[1] for row in await (await db.execute("PRAGMA table_info(pokemon_guild_config)")).fetchall()}
+        for column, definition in {"catch_log_channel_id": "INTEGER", "leaderboard_channel_id": "INTEGER", "weekly_leaderboard_channel_id": "INTEGER", "weekly_leaderboard_next_at": "REAL NOT NULL DEFAULT 0"}.items():
+            if column not in columns:
+                await db.execute(f"ALTER TABLE pokemon_guild_config ADD COLUMN {column} {definition}")
         await db.execute("""
             CREATE TABLE IF NOT EXISTS pokemon_members (
                 guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
@@ -84,13 +90,15 @@ async def get_config(guild_id: int) -> dict:
         row = await cur.fetchone()
     return dict(row) if row else {
         "guild_id": guild_id, "enabled": 0, "spawn_channel_id": None,
-        "level_channel_id": None, "spawn_interval": DEFAULT_SPAWN_INTERVAL,
+        "level_channel_id": None, "catch_log_channel_id": None, "leaderboard_channel_id": None,
+        "weekly_leaderboard_channel_id": None, "weekly_leaderboard_next_at": 0,
+        "spawn_interval": DEFAULT_SPAWN_INTERVAL,
         "despawn_seconds": DEFAULT_DESPAWN_SECONDS,
     }
 
 
 async def save_config(guild_id: int, **changes):
-    allowed = {"enabled", "spawn_channel_id", "level_channel_id", "spawn_interval", "despawn_seconds"}
+    allowed = {"enabled", "spawn_channel_id", "level_channel_id", "catch_log_channel_id", "leaderboard_channel_id", "weekly_leaderboard_channel_id", "weekly_leaderboard_next_at", "spawn_interval", "despawn_seconds"}
     if not changes or any(key not in allowed for key in changes):
         raise ValueError("Unsupported Pokémon configuration field")
     current = await get_config(guild_id)
@@ -98,13 +106,15 @@ async def save_config(guild_id: int, **changes):
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("""
             INSERT INTO pokemon_guild_config
-            (guild_id,enabled,spawn_channel_id,level_channel_id,spawn_interval,despawn_seconds)
-            VALUES (?,?,?,?,?,?)
+            (guild_id,enabled,spawn_channel_id,level_channel_id,catch_log_channel_id,leaderboard_channel_id,weekly_leaderboard_channel_id,weekly_leaderboard_next_at,spawn_interval,despawn_seconds)
+            VALUES (?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(guild_id) DO UPDATE SET enabled=excluded.enabled,
             spawn_channel_id=excluded.spawn_channel_id,level_channel_id=excluded.level_channel_id,
+            catch_log_channel_id=excluded.catch_log_channel_id,leaderboard_channel_id=excluded.leaderboard_channel_id,
+            weekly_leaderboard_channel_id=excluded.weekly_leaderboard_channel_id,weekly_leaderboard_next_at=excluded.weekly_leaderboard_next_at,
             spawn_interval=excluded.spawn_interval,despawn_seconds=excluded.despawn_seconds
-        """, (guild_id, current["enabled"], current["spawn_channel_id"],
-              current["level_channel_id"], current["spawn_interval"], current["despawn_seconds"]))
+        """, (guild_id, current["enabled"], current["spawn_channel_id"], current["level_channel_id"],
+              current["catch_log_channel_id"], current["leaderboard_channel_id"], current["weekly_leaderboard_channel_id"], current["weekly_leaderboard_next_at"], current["spawn_interval"], current["despawn_seconds"]))
         await db.commit()
 
 
@@ -300,66 +310,11 @@ async def fetch_pokemon(pokemon_id: int) -> dict:
         return {"id": pokemon_id, "name": str(data.get("name", f"pokemon-{pokemon_id}")).title(), "sprite": sprite, "types": types, "type_label": type_label, "stage": stage}
 
 
-class WildCatchNameModal(discord.ui.Modal, title="Catch the Wild Pokémon"):
-    pokemon_name_input = discord.ui.TextInput(
-        label="Enter the Pokémon's correct name",
-        placeholder="Type the Pokémon name here…",
-        max_length=40,
-        required=True,
-    )
-
-    def __init__(self, guild_id: int, wild_name: str, catch_view: "WildCatchView"):
-        super().__init__(timeout=180)
-        self.guild_id = guild_id
-        self.wild_name = wild_name
-        self.catch_view = catch_view
-
-    async def on_submit(self, interaction: discord.Interaction):
-        answer = str(self.pokemon_name_input.value).strip()
-        if answer.casefold() != self.wild_name.casefold():
-            return await interaction.response.send_message(
-                "❌ That's not the correct Pokémon name. Try again! 🌿",
-                ephemeral=True,
-            )
-        if not interaction.guild or interaction.guild.id != self.guild_id:
-            return await interaction.response.send_message(
-                "This wild Pokémon belongs to another server. 🌿", ephemeral=True
-            )
-        try:
-            wild = await catch_wild(self.guild_id, interaction.user.id, answer)
-        except PermissionError as exc:
-            return await interaction.response.send_message(str(exc), ephemeral=True)
-        if not wild:
-            self.catch_view.disable_catch_button()
-            try:
-                await self.catch_view.spawn_message.edit(view=self.catch_view)
-            except (discord.HTTPException, AttributeError):
-                pass
-            return await interaction.response.send_message(
-                "This wild Pokémon has already been caught or escaped! 🌱", ephemeral=True
-            )
-
-        self.catch_view.disable_catch_button()
-        try:
-            await self.catch_view.spawn_message.edit(view=self.catch_view)
-        except (discord.HTTPException, AttributeError):
-            pass
-        embed = pokemon_embed(
-            wild["pokemon_name"], wild["sprite_url"],
-            f"🎉 **{discord.utils.escape_markdown(interaction.user.display_name)}** caught **{discord.utils.escape_markdown(wild['pokemon_name'])}**!\\n\\nAdded to your collection at Level 1. 💗",
-            "🎉 Pokémon caught!",
-        )
-        await interaction.response.send_message(embed=embed, ephemeral=True)
-
-
 class WildCatchView(discord.ui.View):
-    """Catch button asks the trainer to type the Pokémon name before catching."""
-
+    """One-click catch; no manual name entry required."""
     def __init__(self, guild_id: int, pokemon_name: str):
         super().__init__(timeout=DEFAULT_DESPAWN_SECONDS)
-        self.guild_id = guild_id
-        self.pokemon_name = pokemon_name
-        self.spawn_message = None
+        self.guild_id, self.pokemon_name, self.spawn_message = guild_id, pokemon_name, None
 
     def disable_catch_button(self):
         for item in self.children:
@@ -369,13 +324,30 @@ class WildCatchView(discord.ui.View):
     @discord.ui.button(label="Catch Pokémon", emoji="🎀", style=discord.ButtonStyle.success)
     async def catch_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not interaction.guild or interaction.guild.id != self.guild_id:
-            return await interaction.response.send_message(
-                "This wild Pokémon belongs to another server. 🌿", ephemeral=True
-            )
-        await interaction.response.send_modal(
-            WildCatchNameModal(self.guild_id, self.pokemon_name, self)
-        )
-
+            return await interaction.response.send_message("This wild Pokémon belongs to another server. 🌿", ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            wild = await catch_wild(self.guild_id, interaction.user.id, self.pokemon_name)
+        except PermissionError as exc:
+            return await interaction.followup.send(str(exc), ephemeral=True)
+        if not wild:
+            self.disable_catch_button()
+            if self.spawn_message:
+                try:
+                    await self.spawn_message.edit(view=self)
+                except discord.HTTPException:
+                    pass
+            return await interaction.followup.send("This Pokémon has already been caught or escaped. 🌱", ephemeral=True)
+        self.disable_catch_button()
+        if self.spawn_message:
+            try:
+                await self.spawn_message.edit(view=self)
+            except discord.HTTPException:
+                log.warning("Could not disable caught Pokémon button in guild %s", self.guild_id)
+        name = discord.utils.escape_markdown(wild["pokemon_name"])
+        member = discord.utils.escape_markdown(interaction.user.display_name)
+        await animate_interaction_success(interaction, "Pokémon Caught! 🎉", f"**{member}** caught **{name}** and added it to their collection! 💗", 0xA7D8F4, "🎉  ✧  🌿  ✧  🎒", ephemeral=True)
+        await log_pokemon_catch(interaction.client, self.guild_id, interaction.user, wild["pokemon_name"])
 
 def pokemon_embed(name: str, sprite: str, description: str, title: str = "🌿 A wild Pokémon appeared!", type_label: str = "🔹 Unknown", stage: str = "Stage 1 • Basic"):
     embed = discord.Embed(
@@ -393,6 +365,26 @@ def pokemon_embed(name: str, sprite: str, description: str, title: str = "🌿 A
     embed.set_thumbnail(url=sprite)
     embed.set_footer(text="♡ LOVE Pokémon • Catch it with the command above • Gotta catch 'em all! ♡")
     return embed
+
+
+async def log_pokemon_catch(bot, guild_id: int, member, pokemon_name: str):
+    config = await get_config(guild_id)
+    channel_id = config.get("catch_log_channel_id")
+    channel = bot.get_channel(channel_id) if channel_id else None
+    if channel_id and not isinstance(channel, discord.TextChannel):
+        try:
+            channel = await bot.fetch_channel(channel_id)
+        except (discord.HTTPException, discord.NotFound, discord.Forbidden):
+            channel = None
+    if not isinstance(channel, discord.TextChannel):
+        return
+    embed = discord.Embed(title="🎉 Pokémon Catch Log", color=discord.Color(0xA7D8F4), description=f"**Trainer:** {member.mention} ({discord.utils.escape_markdown(member.display_name)})\n**Caught:** {discord.utils.escape_markdown(pokemon_name)}", timestamp=discord.utils.utcnow())
+    embed.set_thumbnail(url=member.display_avatar.url)
+    embed.set_footer(text="LOVE Pokémon • Catch activity ♡")
+    try:
+        await channel.send(embed=embed)
+    except discord.HTTPException:
+        log.exception("Could not post Pokémon catch log in guild %s", guild_id)
 
 
 class StarterView(discord.ui.View):

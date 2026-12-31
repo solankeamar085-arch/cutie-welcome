@@ -40,7 +40,7 @@ async def init_role_db():
             panel_type TEXT NOT NULL, channel_id INTEGER NOT NULL, message_id INTEGER NOT NULL,
             title TEXT NOT NULL, description TEXT NOT NULL, created_by INTEGER NOT NULL,
             exclusive_roles INTEGER NOT NULL DEFAULT 1)""")
-        # Safe migration for existing CUTIE databases created before this setting.
+        # Safe migration for existing LOVE databases created before this setting.
         columns = {row["name"] for row in db.execute("PRAGMA table_info(role_panels)").fetchall()}
         if "exclusive_roles" not in columns:
             db.execute("ALTER TABLE role_panels ADD COLUMN exclusive_roles INTEGER NOT NULL DEFAULT 1")
@@ -56,23 +56,23 @@ async def init_role_db():
             guild_id INTEGER PRIMARY KEY, role_id INTEGER NOT NULL, configured_by INTEGER NOT NULL)""")
 
 
-def role_embed(title="🎀 CUTIE • Role React Studio", description=None):
+def role_embed(title="🎀 LOVE • Role React Studio", description=None):
     e = discord.Embed(title=title, description=description or
         "A sweet little space to create and manage server roles 🌸\nChoose a studio below and customize your role panels 💗",
         color=discord.Color(ACCENT))
-    e.set_footer(text="Private admin controls • CUTIE ♡")
+    e.set_footer(text="Private admin controls • LOVE ♡")
     return e
 
 
 def role_success_embed(title, description):
-    embed = role_embed(f"✨ {title} • Success!", f"🌸  →  💫  →  🎀\n\n{description}\n\n╰┈➤ **Saved with love by CUTIE** 💗")
+    embed = role_embed(f"✨ {title} • Success!", f"🌸  →  💫  →  🎀\n\n{description}\n\n╰┈➤ **Saved with love by LOVE** 💗")
     embed.color = discord.Color(0xBFE8D0)
-    embed.set_footer(text="CUTIE • Sweet little updates 🌷")
+    embed.set_footer(text="LOVE • Sweet little updates 🌷")
     return embed
 
 
 async def animate_role_success(i, title, description, view=None):
-    loading = role_embed("⏳ Just a little moment…", "🌸  →  💫  →  🎀\n\nCUTIE is saving your changes, please wait a second 💗")
+    loading = role_embed("⏳ Just a little moment…", "🌸  →  💫  →  🎀\n\nLOVE is saving your changes, please wait a second 💗")
     await i.response.send_message(embed=loading, ephemeral=True)
     message = await i.original_response()
     await asyncio.sleep(0.35)
@@ -100,19 +100,19 @@ class RoleReactHome(discord.ui.View):
 
     async def interaction_check(self, i):
         if i.guild_id != self.guild_id or not has_role_react_access(i):
-            await i.response.send_message("Role React Manager role or Manage Server permission is needed for CUTIE Role Studio 💗", ephemeral=True)
+            await i.response.send_message("Role React Manager role or Manage Server permission is needed for LOVE Role Studio 💗", ephemeral=True)
             return False
         return True
 
     @discord.ui.button(label="Button Studio", emoji="🔘", style=discord.ButtonStyle.primary, row=0)
     async def button_studio(self, i, b):
-        await i.response.edit_message(embed=role_embed("🎀 CUTIE • Button Studio",
+        await i.response.edit_message(embed=role_embed("🎀 LOVE • Button Studio",
             "Create role panels with clickable buttons, then publish them in a server channel 🌷"),
             view=StudioPanel(self.guild_id, "button"))
 
     @discord.ui.button(label="React Studio", emoji="🌸", style=discord.ButtonStyle.secondary, row=0)
     async def react_studio(self, i, b):
-        await i.response.edit_message(embed=role_embed("🌸 CUTIE • React Studio",
+        await i.response.edit_message(embed=role_embed("🌸 LOVE • React Studio",
             "Create emoji reaction role panels. Members react to receive a role and remove their reaction to give it back 💗"),
             view=StudioPanel(self.guild_id, "reaction"))
 
@@ -123,7 +123,7 @@ class RoleReactHome(discord.ui.View):
         if not rows:
             return await i.response.send_message("No role panels yet 🌷 Create one in Button Studio or React Studio first.", ephemeral=True)
         options = [discord.SelectOption(label=f"#{r['panel_id']} • {r['title'][:80]}", value=str(r["panel_id"]), description=f"{r['panel_type'].title()} panel in channel {r['channel_id']}") for r in rows]
-        await i.response.send_message(embed=role_embed("🗂️ CUTIE • Role Panel Manager", "Select an existing panel below to view its details or remove it 💗"),
+        await i.response.send_message(embed=role_embed("🗂️ LOVE • Role Panel Manager", "Select an existing panel below to view its details or remove it 💗"),
             view=PanelManagerView(self.guild_id, options), ephemeral=True)
 
     @discord.ui.button(label="Role Permission Studio", emoji="🔐", style=discord.ButtonStyle.primary, row=2)
@@ -131,8 +131,8 @@ class RoleReactHome(discord.ui.View):
         with db_session() as db:
             row = db.execute("SELECT role_id FROM role_react_manager_roles WHERE guild_id=?", (self.guild_id,)).fetchone()
         current = i.guild.get_role(row["role_id"]) if row and i.guild else None
-        description = f"**Current Manager Role:** {current.mention if current else 'Not configured'}\n\nChoose a server role below to grant access to CUTIE Role Setup. Only Manage Server admins can change this permission.\nChanges save automatically 💗"
-        await i.response.send_message(embed=role_embed("🔐 CUTIE • Role Permission Studio", description),
+        description = f"**Current Manager Role:** {current.mention if current else 'Not configured'}\n\nChoose a server role below to grant access to LOVE Role Setup. Only Manage Server admins can change this permission.\nChanges save automatically 💗"
+        await i.response.send_message(embed=role_embed("🔐 LOVE • Role Permission Studio", description),
             view=RolePermissionStudio(self.guild_id), ephemeral=True)
 
     @discord.ui.button(label="Home", emoji="🏠", style=discord.ButtonStyle.secondary, row=4)
@@ -271,7 +271,7 @@ class StudioPanel(discord.ui.View):
 
     @discord.ui.button(label="Refresh", emoji="🔄", style=discord.ButtonStyle.secondary, row=4)
     async def refresh(self, i, b):
-        title = "🎀 CUTIE • Button Studio" if self.panel_type == "button" else "🌸 CUTIE • React Studio"
+        title = "🎀 LOVE • Button Studio" if self.panel_type == "button" else "🌸 LOVE • React Studio"
         await i.response.edit_message(embed=role_embed(title, "Panel refreshed. Choose Create Panel to make a new role panel 💗"), view=self)
 
 
@@ -327,25 +327,25 @@ class RolePanelBuilder(discord.ui.View):
             try:
                 channel = await guild.fetch_channel(self.channel.id)
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                return await i.response.send_message("I couldn't access that channel. Please select a text channel where CUTIE has permission 💗", ephemeral=True)
+                return await i.response.send_message("I couldn't access that channel. Please select a text channel where LOVE has permission 💗", ephemeral=True)
         if not isinstance(channel, discord.TextChannel):
             return await i.response.send_message("Choose a text channel for the role panel 💗", ephemeral=True)
         me = guild.me
         if me is None:
-            return await i.response.send_message("CUTIE could not verify its server role. Please try again after the bot reconnects 💗", ephemeral=True)
+            return await i.response.send_message("LOVE could not verify its server role. Please try again after the bot reconnects 💗", ephemeral=True)
         if not me.guild_permissions.manage_roles:
-            return await i.response.send_message("CUTIE needs the Manage Roles permission to publish role panels 💗", ephemeral=True)
+            return await i.response.send_message("LOVE needs the Manage Roles permission to publish role panels 💗", ephemeral=True)
         valid = [r for r in self.roles if not r.is_default() and not r.managed and r < me.top_role]
         if not valid:
-            return await i.response.send_message("None of the selected roles can be managed by CUTIE. Move CUTIE's bot role above them and try again 💗", ephemeral=True)
+            return await i.response.send_message("None of the selected roles can be managed by LOVE. Move LOVE's bot role above them and try again 💗", ephemeral=True)
         if len(valid) != len(self.roles):
-            return await i.response.send_message("Some selected roles are above CUTIE or managed by integrations. Move CUTIE's role higher or remove those roles from your selection, then publish again 🌷", ephemeral=True)
+            return await i.response.send_message("Some selected roles are above LOVE or managed by integrations. Move LOVE's role higher or remove those roles from your selection, then publish again 🌷", ephemeral=True)
         perms = channel.permissions_for(me)
         if not perms.send_messages or not perms.embed_links or (self.panel_type == "reaction" and not perms.add_reactions):
-            return await i.response.send_message("CUTIE needs Send Messages and Embed Links; React Studio also needs Add Reactions in the selected channel 💗", ephemeral=True)
+            return await i.response.send_message("LOVE needs Send Messages and Embed Links; React Studio also needs Add Reactions in the selected channel 💗", ephemeral=True)
         items = [(r.id, r.name[:80], ROLE_EMOJIS[n]) for n, r in enumerate(valid)]
         embed = discord.Embed(title=self.title, description=self.description or "Choose your roles below 💗", color=discord.Color(ACCENT))
-        embed.set_footer(text="Choose what feels like you • CUTIE 🎀")
+        embed.set_footer(text="Choose what feels like you • LOVE 🎀")
         log.info(
             "Role panel publish started: guild=%s channel=%s type=%s creator=%s roles=%s",
             guild.id, channel.id, self.panel_type, i.user.id, len(items),
@@ -371,7 +371,7 @@ class RolePanelBuilder(discord.ui.View):
                 except discord.HTTPException:
                     log.exception("Could not remove incomplete role panel message=%s", msg.id)
             return await i.followup.send(
-                "CUTIE couldn't send or add reactions in that channel. Check View Channel, Send Messages, "
+                "LOVE couldn't send or add reactions in that channel. Check View Channel, Send Messages, "
                 "Embed Links, and for React Studio, Add Reactions permissions 💗",
                 ephemeral=True,
             )
@@ -402,7 +402,7 @@ class RolePanelBuilder(discord.ui.View):
                     log.exception("Could not remove incomplete role panel message=%s", msg.id)
             return await i.followup.send(
                 f"Discord rejected the panel publish request (HTTP {exc.status}, code {exc.code}). "
-                "The full error is recorded in CUTIE's hosting console; please check it and try again 🌷",
+                "The full error is recorded in LOVE's hosting console; please check it and try again 🌷",
                 ephemeral=True,
             )
         log.info(
@@ -425,10 +425,10 @@ class RolePanelBuilder(discord.ui.View):
             except discord.HTTPException:
                 log.exception("Failed to clean up orphan role panel message %s", msg.id)
             log.exception("Failed to save role panel %s to SQLite", msg.id)
-            return await i.followup.send("The panel was sent, but CUTIE couldn't save its setup. I removed the public message; please try again 💗", ephemeral=True)
-        success_msg = await i.followup.send(embed=role_embed("⏳ Publishing complete…", "🌸  →  💫  →  🎀\n\nCUTIE is finishing the panel setup 💗"), ephemeral=True, wait=True)
+            return await i.followup.send("The panel was sent, but LOVE couldn't save its setup. I removed the public message; please try again 💗", ephemeral=True)
+        success_msg = await i.followup.send(embed=role_embed("⏳ Publishing complete…", "🌸  →  💫  →  🎀\n\nLOVE is finishing the panel setup 💗"), ephemeral=True, wait=True)
         await asyncio.sleep(0.35)
-        await success_msg.edit(embed=role_success_embed(f"{self.panel_type.title()} Role Panel Published", f"Published in {channel.mention}!\nPanel ID: `{panel_id}`\nCUTIE will now manage role selections 💗"))
+        await success_msg.edit(embed=role_success_embed(f"{self.panel_type.title()} Role Panel Published", f"Published in {channel.mention}!\nPanel ID: `{panel_id}`\nLOVE will now manage role selections 💗"))
 
 
 class RoleMultiSelect(discord.ui.RoleSelect):
@@ -466,12 +466,12 @@ class ButtonRole(discord.ui.Button):
             return await i.response.send_message("This role is no longer available. Please contact a server admin 🌷", ephemeral=True)
         me = i.guild.me
         if me is None or not me.guild_permissions.manage_roles:
-            return await i.response.send_message("CUTIE needs the Manage Roles permission to assign roles 💗", ephemeral=True)
+            return await i.response.send_message("LOVE needs the Manage Roles permission to assign roles 💗", ephemeral=True)
         if role.is_default() or role.managed or role >= me.top_role:
-            return await i.response.send_message("CUTIE can't manage this role. Move the bot role above it in Server Settings 💗", ephemeral=True)
+            return await i.response.send_message("LOVE can't manage this role. Move the bot role above it in Server Settings 💗", ephemeral=True)
         try:
             if role in i.user.roles:
-                await i.user.remove_roles(role, reason="CUTIE button role toggle")
+                await i.user.remove_roles(role, reason="LOVE button role toggle")
                 text = f"Role removed: {role.mention} 🌷"
             else:
                 with db_session() as db:
@@ -481,8 +481,8 @@ class ButtonRole(discord.ui.Button):
                 old_roles = [i.guild.get_role(rid) for rid in self.panel_role_ids] if exclusive else []
                 old_roles = [r for r in old_roles if r and r in i.user.roles and not r.managed and r < me.top_role]
                 if old_roles:
-                    await i.user.remove_roles(*old_roles, reason="CUTIE exclusive role panel: replace previous choice")
-                await i.user.add_roles(role, reason="CUTIE button role toggle")
+                    await i.user.remove_roles(*old_roles, reason="LOVE exclusive role panel: replace previous choice")
+                await i.user.add_roles(role, reason="LOVE button role toggle")
                 text = f"Role added: {role.mention} 🎀\nPrevious role from this panel removed automatically." if old_roles else f"Role added: {role.mention} 🎀"
             await animate_role_success(i, "Role Updated", text)
         except discord.Forbidden:
@@ -537,10 +537,10 @@ async def handle_raw_reaction(bot, payload, adding):
             other_roles = [guild.get_role(x["role_id"]) for x in panel_roles if x["role_id"] != role.id] if exclusive else []
             other_roles = [r for r in other_roles if r and r in member.roles and not r.managed and r < me.top_role]
             if other_roles:
-                await member.remove_roles(*other_roles, reason="CUTIE exclusive reaction panel: replace previous choice")
-            await member.add_roles(role, reason="CUTIE reaction role")
+                await member.remove_roles(*other_roles, reason="LOVE exclusive reaction panel: replace previous choice")
+            await member.add_roles(role, reason="LOVE reaction role")
         else:
-            await member.remove_roles(role, reason="CUTIE reaction role removed")
+            await member.remove_roles(role, reason="LOVE reaction role removed")
     except discord.Forbidden:
         log.warning("Missing role permission for reaction role in guild %s", guild.id)
 
@@ -548,11 +548,11 @@ async def handle_raw_reaction(bot, payload, adding):
 class RoleReactCog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
-    @app_commands.command(name="role-setup", description="Open CUTIE Role Setup control panel")
+    @app_commands.command(name="role-setup", description="Open LOVE Role Setup control panel")
     @app_commands.guild_only()
     async def role_react(self, i: discord.Interaction):
         if not has_role_react_access(i):
-            return await i.response.send_message("You need Manage Server permission or the configured CUTIE Role React Manager role 💗", ephemeral=True)
+            return await i.response.send_message("You need Manage Server permission or the configured LOVE Role React Manager role 💗", ephemeral=True)
         await i.response.send_message(embed=role_embed(), view=RoleReactHome(i.guild_id), ephemeral=True)
 
 

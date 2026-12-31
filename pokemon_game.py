@@ -611,12 +611,23 @@ class PokemonGame:
     async def setup(self):
         await init_db()
         async with aiosqlite.connect(DB_PATH) as db:
-            cur = await db.execute("SELECT guild_id,pokemon_name,message_id,expires_at FROM pokemon_wild")
+            cur = await db.execute("SELECT guild_id,pokemon_name,message_id,channel_id,expires_at FROM pokemon_wild")
             active_wild = await cur.fetchall()
-        for guild_id, pokemon_name, message_id, expires_at in active_wild:
+        for guild_id, pokemon_name, message_id, channel_id, expires_at in active_wild:
             if message_id and expires_at > time.time():
                 view = WildCatchView(guild_id, pokemon_name)
                 self.bot.add_view(view, message_id=message_id)
+                channel = self.bot.get_channel(channel_id) if channel_id else None
+                if channel is None and channel_id:
+                    try:
+                        channel = await self.bot.fetch_channel(channel_id)
+                    except (discord.HTTPException, discord.NotFound, discord.Forbidden):
+                        channel = None
+                if isinstance(channel, discord.TextChannel):
+                    try:
+                        view.spawn_message = await channel.fetch_message(message_id)
+                    except (discord.HTTPException, discord.NotFound, discord.Forbidden):
+                        log.warning("Could not restore active wild catch message %s in guild %s", message_id, guild_id)
         self.bot.tree.add_command(pokemon_panel)
         self.bot.tree.add_command(pokemon_leaderboard)
         # Explicit wrapper callbacks give discord.py a clean command signature.

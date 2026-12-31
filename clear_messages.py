@@ -1,6 +1,6 @@
-"""Permission-checked C.clear moderation command with explicit confirmation.
+"""Permission-checked L.clear moderation command with explicit confirmation.
 
-C.clear clears the current channel. C.clear @member clears only messages by
+L.clear clears the current channel. L.clear @member clears only messages by
 that member in the current channel. Discord bulk deletion is limited to messages
 younger than 14 days; older messages are removed individually.
 """
@@ -81,17 +81,17 @@ class ClearConfirmView(discord.ui.View):
             batch = recent[start:start + BULK_LIMIT]
             try:
                 if len(batch) == 1:
-                    await batch[0].delete(reason=f"C.clear by {ctx.author} ({ctx.author.id})")
+                    await batch[0].delete(reason=f"L.clear by {ctx.author} ({ctx.author.id})")
                 elif batch:
                     await channel.delete_messages(
-                        batch, reason=f"C.clear by {ctx.author} ({ctx.author.id})"
+                        batch, reason=f"L.clear by {ctx.author} ({ctx.author.id})"
                     )
                 deleted += len(batch)
             except discord.HTTPException:
                 # Retry individually so one stale/invalid message doesn't block the rest.
                 for message in batch:
                     try:
-                        await message.delete(reason=f"C.clear by {ctx.author} ({ctx.author.id})")
+                        await message.delete(reason=f"L.clear by {ctx.author} ({ctx.author.id})")
                         deleted += 1
                     except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                         failed += 1
@@ -99,7 +99,7 @@ class ClearConfirmView(discord.ui.View):
         # Messages older than 14 days cannot be bulk-deleted by Discord.
         for message in older:
             try:
-                await message.delete(reason=f"C.clear (older message) by {ctx.author} ({ctx.author.id})")
+                await message.delete(reason=f"L.clear (older message) by {ctx.author} ({ctx.author.id})")
                 deleted += 1
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                 failed += 1
@@ -133,11 +133,11 @@ class ClearConfirmView(discord.ui.View):
 
 
 @commands.guild_only()
-@commands.command(name="clear", help="C.clear [@member] — clear this channel or one member's messages")
+@commands.command(name="clear", help="L.clear [@member] — clear this channel or one member's messages")
 async def clear_command(ctx, member: discord.Member = None):
     if not ctx.channel.permissions_for(ctx.author).manage_messages:
         return await ctx.reply(
-            "🔐 You need **Manage Messages** permission in this channel to use C.clear.",
+            "🔐 You need **Manage Messages** permission in this channel to use L.clear.",
             mention_author=False,
         )
     bot_member = ctx.guild.me

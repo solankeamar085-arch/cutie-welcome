@@ -462,6 +462,10 @@ class PokemonPanel(discord.ui.View):
         await save_config(self.guild_id, level_channel_id=channel.id)
         await animate_interaction_success(interaction, "Level-Up Channel Saved!", f"Level-up notices will be sent to {channel.mention}. ✨", 0xA7D8F4, "📍  ✧  ⭐  ✧  💗")
 
+    @discord.ui.button(label="More Channels", emoji="🧾", style=discord.ButtonStyle.secondary, row=2)
+    async def more_channels(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_message("Choose catch logs and leaderboard channels:", view=PokemonExtraChannelsView(self.guild_id), ephemeral=True)
+
     @discord.ui.button(label="Set Spawn Timer", emoji="⏱️", style=discord.ButtonStyle.secondary, row=2)
     async def timer(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.send_modal(SpawnTimerModal(self.guild_id))
@@ -476,6 +480,36 @@ class PokemonPanel(discord.ui.View):
     @discord.ui.button(label="Leaderboard", emoji="🏆", style=discord.ButtonStyle.primary, row=3)
     async def ranks(self, interaction: discord.Interaction, button: discord.ui.Button):
         await send_leaderboard(interaction)
+
+
+class PokemonExtraChannelsView(discord.ui.View):
+    def __init__(self, guild_id: int):
+        super().__init__(timeout=180)
+        self.guild_id = guild_id
+
+    async def interaction_check(self, interaction: discord.Interaction):
+        if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message("Manage Server permission is required. 🎀", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.select(cls=discord.ui.ChannelSelect, placeholder="🔎 Select catch/claim log channel", channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=0)
+    async def logs(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect):
+        channel = select.values[0]
+        await save_config(self.guild_id, catch_log_channel_id=channel.id)
+        await animate_interaction_success(interaction, "Pokémon Catch Logs Saved!", f"Catch and claim reports will be sent to {channel.mention}. 🌿", 0xA7D8F4, "🧾  ✧  🌿  ✧  💗")
+
+    @discord.ui.select(cls=discord.ui.ChannelSelect, placeholder="🔎 Select trainer leaderboard channel", channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=1)
+    async def leaderboard(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect):
+        channel = select.values[0]
+        await save_config(self.guild_id, leaderboard_channel_id=channel.id)
+        await animate_interaction_success(interaction, "Pokémon Leaderboard Channel Saved!", f"Trainer leaderboard will post in {channel.mention}. 🏆", 0xA7D8F4, "🏆  ✧  🌿  ✧  💗")
+
+    @discord.ui.select(cls=discord.ui.ChannelSelect, placeholder="🔎 Select weekly Top 10 channel", channel_types=[discord.ChannelType.text], min_values=1, max_values=1, row=2)
+    async def weekly(self, interaction: discord.Interaction, select: discord.ui.ChannelSelect):
+        channel = select.values[0]
+        await save_config(self.guild_id, weekly_leaderboard_channel_id=channel.id, weekly_leaderboard_next_at=time.time() + 7 * 86400)
+        await animate_interaction_success(interaction, "Weekly Pokémon Top 10 Saved!", f"Weekly trainer Top 10 will post in {channel.mention} every 7 days. 🏆", 0xA7D8F4, "📅  ✧  🌿  ✧  💗")
 
 
 async def send_leaderboard(interaction: discord.Interaction):

@@ -84,10 +84,10 @@ def success_embed(title: str, description: str):
     """Consistent cute success confirmation for successful studio actions."""
     embed = discord.Embed(
         title=f"✨ {title} ✨",
-        description=f"🎉 {description}\n\n୨୧ **CUTIE • Completed successfully** 💗",
+        description=f"🎉 {description}\n\n୨୧ **LOVE • Completed successfully** 💗",
         color=discord.Color(0xECA9D2),
     )
-    embed.set_footer(text="Everything is saved • CUTIE ♡")
+    embed.set_footer(text="Everything is saved • LOVE ♡")
     return embed
 
 
@@ -113,12 +113,12 @@ def make_embed(cfg):
         embed.set_image(url="attachment://embed-banner" + Path(path).suffix.lower())
     elif cfg.get("banner_url", "").startswith(("https://", "http://")):
         embed.set_image(url=cfg["banner_url"])
-    embed.set_footer(text=(cfg.get("footer") or "CUTIE • Custom Embed")[:2048])
+    embed.set_footer(text=(cfg.get("footer") or "LOVE • Custom Embed")[:2048])
     return embed
 
 
 def panel_embed(cfg, guild):
-    e = discord.Embed(title="🎀 CUTIE • Embed Message Studio",
+    e = discord.Embed(title="🎀 LOVE • Embed Message Studio",
         description="Customize your embed, banner, color, fields, channel and Yes/No role buttons. Changes save automatically.",
         color=discord.Color(ACCENT))
     e.add_field(name="📝 Content", value=f"**Title:** {discord.utils.escape_markdown(cfg['title'])}\n{discord.utils.escape_markdown(cfg['description'][:350])}", inline=False)
@@ -130,11 +130,11 @@ def panel_embed(cfg, guild):
     no = guild.get_role(cfg.get("no_role_id")) if cfg.get("no_role_id") else None
     e.add_field(name="🔘 Responses", value=f"**{cfg['yes_label']} ✅** → {yes.mention if yes else 'No role'}\n**{cfg['no_label']} ❌** → {no.mention if no else 'No role'}", inline=False)
     e.add_field(name="🔎 Fields", value=f"{len((cfg.get('fields') or '').splitlines())} configured", inline=True)
-    e.set_footer(text="Private admin panel • CUTIE ♡")
+    e.set_footer(text="Private admin panel • LOVE ♡")
     return e
 
 
-class EmbedEditorModal(discord.ui.Modal, title="CUTIE • Edit Embed Content"):
+class EmbedEditorModal(discord.ui.Modal, title="LOVE • Edit Embed Content"):
     title_text = discord.ui.TextInput(label="Embed Title", max_length=256, required=False)
     description_text = discord.ui.TextInput(label="Description / Message", style=discord.TextStyle.paragraph, max_length=4000, required=False)
     author_text = discord.ui.TextInput(label="Author (optional)", max_length=256, required=False)
@@ -161,7 +161,7 @@ class EmbedEditorModal(discord.ui.Modal, title="CUTIE • Edit Embed Content"):
         await animate_interaction_success(i, "Embed Updated!", "Your content and color have been saved.", ACCENT, "📝  ✧  🎨  ✧  💗")
 
 
-class EmbedFieldsModal(discord.ui.Modal, title="CUTIE • Embed Fields"):
+class EmbedFieldsModal(discord.ui.Modal, title="LOVE • Embed Fields"):
     fields_text = discord.ui.TextInput(
         label="One field per line: Name | Value | Inline",
         style=discord.TextStyle.paragraph, required=False, max_length=4000,
@@ -180,7 +180,7 @@ class EmbedFieldsModal(discord.ui.Modal, title="CUTIE • Embed Fields"):
         await animate_interaction_success(i, "Embed Fields Saved!", f"{len(lines)} embed field(s) saved.", ACCENT, "📑  ✧  ✨  ✧  💗")
 
 
-class EmbedBannerModal(discord.ui.Modal, title="CUTIE • Banner Image URL"):
+class EmbedBannerModal(discord.ui.Modal, title="LOVE • Banner Image URL"):
     url = discord.ui.TextInput(label="Direct HTTP(S) image URL", max_length=500, required=False)
 
     def __init__(self, guild_id):
@@ -242,7 +242,7 @@ class EmbedStudioView(discord.ui.View):
         try:
             msg = await channel.send(embed=make_embed(cfg), file=file, view=EmbedResponseView() if cfg["button_enabled"] else None)
         except discord.Forbidden:
-            return await i.response.send_message("CUTIE needs Send Messages, Embed Links and Attach Files permission in that channel.", ephemeral=True)
+            return await i.response.send_message("LOVE needs Send Messages, Embed Links and Attach Files permission in that channel.", ephemeral=True)
         await i.response.send_message(embed=success_embed("Embed Published", f"Posted in {channel.mention}\n[Jump to message]({msg.jump_url})"), ephemeral=True)
 
     @discord.ui.button(label="Response Role Setup", emoji="🎭", style=discord.ButtonStyle.secondary, row=3)
@@ -268,13 +268,13 @@ class EmbedResponseView(discord.ui.View):
             if opposite_id:
                 role = i.guild.get_role(opposite_id)
                 if role and role in i.user.roles:
-                    await i.user.remove_roles(role, reason="CUTIE custom embed response changed")
+                    await i.user.remove_roles(role, reason="LOVE custom embed response changed")
             if role_id:
                 role = i.guild.get_role(role_id)
                 if role and role not in i.user.roles:
-                    await i.user.add_roles(role, reason="CUTIE custom embed response")
+                    await i.user.add_roles(role, reason="LOVE custom embed response")
         except discord.Forbidden:
-            return await i.response.send_message("CUTIE needs Manage Roles and its bot role must be above the selected response roles.", ephemeral=True)
+            return await i.response.send_message("LOVE needs Manage Roles and its bot role must be above the selected response roles.", ephemeral=True)
         with connect() as con:
             con.execute("""INSERT INTO cutie_embed_responses(guild_id,message_id,member_id,choice)
                 VALUES(?,?,?,?) ON CONFLICT(guild_id,message_id,member_id)
@@ -352,7 +352,7 @@ class EmbedRoleConfigView(discord.ui.View):
 
 @app_commands.guild_only()
 @app_commands.default_permissions(manage_guild=True)
-@app_commands.command(name="embedmessage", description="Open CUTIE's fully customizable embed message studio")
+@app_commands.command(name="embedmessage", description="Open LOVE's fully customizable embed message studio")
 @app_commands.describe(banner="Optional banner image upload from your phone")
 async def embedmessage(interaction: discord.Interaction, banner: discord.Attachment = None):
     if not interaction.user.guild_permissions.manage_guild:

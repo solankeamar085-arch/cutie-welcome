@@ -166,7 +166,7 @@ class LevelingTests(unittest.TestCase):
             cfg = await leveling.get_config(123)
             self.assertEqual(cfg["leaderboard_title"], "🏆 Level Leaderboard")
             self.assertEqual(cfg["leaderboard_description"], "Top members by total XP")
-            self.assertEqual(cfg["leaderboard_footer"], "CUTIE • Level & Ranked")
+            self.assertEqual(cfg["leaderboard_footer"], "LOVE • Level & Ranked")
             self.assertIsNone(cfg["leaderboard_banner_url"])
         asyncio.run(run())
 
@@ -239,7 +239,7 @@ class LevelingTests(unittest.TestCase):
         class FakeMember:
             display_name = "CHHAVA"
             display_avatar = FakeAvatar()
-        cfg = {"rank_footer": "CUTIE • Level & Ranked", "rank_banner_url": None}
+        cfg = {"rank_footer": "LOVE • Level & Ranked", "rank_banner_url": None}
         embed = leveling.level_up_announcement_embed(
             FakeMember(), 1, "Bronze", 123, "🎉 CHHAVA reached Level 1!", cfg
         )

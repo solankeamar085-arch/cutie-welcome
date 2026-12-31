@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import re
+from types import SimpleNamespace
 
 import aiosqlite
 from success_messages import animate_prefix_success

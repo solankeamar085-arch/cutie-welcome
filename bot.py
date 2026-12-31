@@ -40,7 +40,7 @@ intents = discord.Intents.default()
 intents.members = True  # Enable Server Members Intent in the Developer Portal.
 intents.message_content = True  # Enable Message Content Intent in the Developer Portal for XP.
 
-class CutieBot(commands.Bot):
+class LoveBot(commands.Bot):
     async def setup_hook(self):
         await init_db()
         await cutie_ai.init_db()
@@ -83,7 +83,7 @@ class CutieBot(commands.Bot):
                 len(local_roots), len(synced),
             )
 
-bot = CutieBot(command_prefix=["!", "C."], case_insensitive=True, intents=intents)
+bot = LoveBot(command_prefix=["!", "L."], case_insensitive=True, intents=intents)
 BOT_STARTED_AT = time.monotonic()
 # Run legacy guild-command cleanup once per process only. Later reconnects must
 # preserve guild-scoped command overrides installed by signature-mismatch recovery.
@@ -91,11 +91,11 @@ GUILD_COMMAND_CLEANUP_DONE = False
 
 @bot.event
 async def on_ready():
-    log.info("CUTIE is online as %s (ID: %s)", bot.user, bot.user.id if bot.user else "?")
+    log.info("LOVE is online as %s (ID: %s)", bot.user, bot.user.id if bot.user else "?")
     try:
         await music.restore_247(bot)
     except Exception:
-        log.exception("CUTIE Music 24/7 restore failed")
+        log.exception("LOVE Music 24/7 restore failed")
     global GUILD_COMMAND_CLEANUP_DONE
     if GUILD_COMMAND_CLEANUP_DONE:
         log.info("Skipping legacy guild-command cleanup on reconnect; preserving current guild overrides.")
@@ -122,32 +122,32 @@ async def on_message(message: discord.Message):
             if handled:
                 return
     except Exception:
-        log.exception("CUTIE Music mention command failed")
+        log.exception("LOVE Music mention command failed")
     try:
         await cutie_ai.handle_message(message)
     except Exception:
-        log.exception("CUTIE Gemini AI message handler failed")
+        log.exception("LOVE Gemini AI message handler failed")
     try:
         await threat_questions.handle_message(message)
     except Exception:
-        log.exception("CUTIE Threat question auto-thread handler failed")
+        log.exception("LOVE Threat question auto-thread handler failed")
     try:
         await trigger_system.handle_message(message)
     except Exception:
-        log.exception('CUTIE trigger handler failed')
+        log.exception('LOVE trigger handler failed')
     try:
         await channel_guard.handle_message(message)
     except Exception:
-        log.exception('CUTIE ChannelGuard message handler failed')
+        log.exception('LOVE ChannelGuard message handler failed')
     try:
         await leveling.handle_message(message)
     except Exception:
-        log.exception("CUTIE leveling message handler failed")
+        log.exception("LOVE leveling message handler failed")
     await bot.process_commands(message)
 
 @bot.event
 async def on_guild_join(guild: discord.Guild):
-    """Welcome a server when CUTIE is newly added; reconnects do not retrigger this event."""
+    """Welcome a server when LOVE is newly added; reconnects do not retrigger this event."""
     try:
         await send_bot_added_welcome(guild)
     except Exception:
@@ -207,18 +207,18 @@ async def on_raw_reaction_add(payload: discord.RawReactionActionEvent):
     try:
         await role_react.handle_raw_reaction(bot, payload, True)
     except Exception:
-        log.exception("CUTIE reaction-role add handler failed")
+        log.exception("LOVE reaction-role add handler failed")
 
 @bot.event
 async def on_raw_reaction_remove(payload: discord.RawReactionActionEvent):
     try:
         await role_react.handle_raw_reaction(bot, payload, False)
     except Exception:
-        log.exception("CUTIE reaction-role remove handler failed")
+        log.exception("LOVE reaction-role remove handler failed")
 
-cute_group = app_commands.Group(name="cute", description="CUTIE bot utilities")
+cute_group = app_commands.Group(name="love", description="LOVE bot utilities")
 
-@cute_group.command(name="help", description="Open CUTIE's compact, paginated command guide")
+@cute_group.command(name="help", description="Open LOVE's compact, paginated command guide")
 @app_commands.guild_only()
 async def cute_help(interaction: discord.Interaction):
     """Show every registered slash command in a compact, button-paged guide."""
@@ -230,10 +230,10 @@ async def cute_help(interaction: discord.Interaction):
         elif path.startswith(("setup", "welcome", "goodbye", "hex", "embedmessage", "thumbnail")):
             category = "🌸 Welcome & server setup"
         elif path.startswith(("cute", "trigger", "music", "threat", "clear", "overview")):
-            category = "✨ CUTIE & utilities"
+            category = "✨ LOVE & utilities"
         else:
             category = "♡ Other commands"
-        description = (getattr(command, "description", "") or "CUTIE command").strip()
+        description = (getattr(command, "description", "") or "LOVE command").strip()
         if len(description) > 48:
             description = description[:45].rstrip() + "…"
         command_rows.append((category, "/" + path, description))
@@ -256,7 +256,7 @@ async def cute_help(interaction: discord.Interaction):
 
         def build_embed(self):
             embed = discord.Embed(
-                title="୨୧ CUTIE • COMMAND GUIDE ♡",
+                title="୨୧ LOVE • COMMAND GUIDE ♡",
                 description=(
                     "૮ ˶ᵔ ᵕ ᵔ˶ ა **Your compact command directory**\n"
                     "Use / to find slash commands, or type the prefix command shown.\n"
@@ -277,7 +277,7 @@ async def cute_help(interaction: discord.Interaction):
                 value="\n".join(lines) if lines else "No commands are currently registered.",
                 inline=False,
             )
-            embed.set_footer(text="♡ CUTIE • " + str(len(command_rows)) + " commands • Browse with buttons")
+            embed.set_footer(text="♡ LOVE • " + str(len(command_rows)) + " commands • Browse with buttons")
             return embed
 
         @discord.ui.button(label="Previous", style=discord.ButtonStyle.secondary, emoji="◀", row=0)
@@ -296,7 +296,7 @@ async def cute_help(interaction: discord.Interaction):
     await interaction.response.send_message(embed=view.build_embed(), view=view, ephemeral=True)
 
 
-@cute_group.command(name="ping", description="Check CUTIE health, gateway, response, uptime and server stats")
+@cute_group.command(name="ping", description="Check LOVE health, gateway, response, uptime and server stats")
 @app_commands.guild_only()
 async def cute_ping(interaction: discord.Interaction):
     started = time.monotonic()
@@ -304,7 +304,7 @@ async def cute_ping(interaction: discord.Interaction):
     member_total = sum((guild.member_count or 0) for guild in bot.guilds)
 
     embed = discord.Embed(
-        title="୨୧  CUTIE • LIVE STATUS",
+        title="୨୧  LOVE • LIVE STATUS",
         description=(
             "୨୧ **I'm awake & ready to help!**\n"
             "╰・🌷 **Status**  `ONLINE`  ·  All systems purring\n\n"
@@ -319,8 +319,8 @@ async def cute_ping(interaction: discord.Interaction):
         color=discord.Color(0xF4B8D7),
         timestamp=discord.utils.utcnow(),
     )
-    embed.set_author(name="CUTIE SYSTEM ୨୧", icon_url=avatar)
-    embed.set_footer(text="♡ CUTIE • Live diagnostics", icon_url=avatar)
+    embed.set_author(name="LOVE SYSTEM ୨୧", icon_url=avatar)
+    embed.set_footer(text="♡ LOVE • Live diagnostics", icon_url=avatar)
     await interaction.response.send_message(embed=embed)
 
     response_ms = (time.monotonic() - started) * 1000
@@ -360,23 +360,23 @@ async def cute_ping(interaction: discord.Interaction):
 bot.tree.add_command(cute_group)
 
 
-hex_group = app_commands.Group(name="hex", description="CUTIE welcome and goodbye card color controls")
+hex_group = app_commands.Group(name="hex", description="LOVE welcome and goodbye card color controls")
 
 @hex_group.command(name="set", description="Open the private color palette for welcome/goodbye cards")
 @app_commands.guild_only()
 @app_commands.checks.has_permissions(manage_guild=True)
 async def hex_set(interaction: discord.Interaction):
     embed = discord.Embed(
-        title="🎨 CUTIE • Color Studio",
+        title="🎨 LOVE • Color Studio",
         description="Choose Welcome or Goodbye card from the menu, then pick a preset or Custom HEX. Changes save automatically 💗",
         color=discord.Color(0xECA9D2),
     )
     await interaction.response.send_message(embed=embed, view=ColorStudioPanel(interaction.guild_id), ephemeral=True)
 
 bot.tree.add_command(hex_group)
-bot.tree.add_command(app_commands.Command(name="overview", description="Show CUTIE module and system overview", callback=overview.overview_command))
+bot.tree.add_command(app_commands.Command(name="overview", description="Show LOVE module and system overview", callback=overview.overview_command))
 
-@bot.tree.command(name="setup", description="Open CUTIE server setup control panel")
+@bot.tree.command(name="setup", description="Open LOVE server setup control panel")
 @app_commands.guild_only()
 @app_commands.checks.has_permissions(manage_guild=True)
 async def setup_panel(interaction: discord.Interaction):
@@ -390,7 +390,7 @@ async def setup_panel(interaction: discord.Interaction):
 @bot.tree.error
 async def on_app_command_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
     if isinstance(error, app_commands.MissingPermissions):
-        message = "You need the Manage Server permission to configure CUTIE."
+        message = "You need the Manage Server permission to configure LOVE."
     elif isinstance(error, app_commands.NoPrivateMessage):
         message = "This command can only be used inside a Discord server."
     elif isinstance(error, app_commands.CommandSignatureMismatch):
@@ -416,7 +416,7 @@ async def on_app_command_error(interaction: discord.Interaction, error: app_comm
                     len(synced),
                 )
                 await interaction.followup.send(
-                    "CUTIE refreshed the Level/Rank command definition for this server. Please run the command again now. 💗",
+                    "LOVE refreshed the Level/Rank command definition for this server. Please run the command again now. 💗",
                     ephemeral=True,
                 )
             else:
@@ -429,9 +429,9 @@ async def on_app_command_error(interaction: discord.Interaction, error: app_comm
             log.exception("Automatic command signature mismatch recovery failed")
             try:
                 if interaction.response.is_done():
-                    await interaction.followup.send("Command refresh failed. Please restart CUTIE and check the host logs.", ephemeral=True)
+                    await interaction.followup.send("Command refresh failed. Please restart LOVE and check the host logs.", ephemeral=True)
                 else:
-                    await interaction.response.send_message("Command refresh failed. Please restart CUTIE and check the host logs.", ephemeral=True)
+                    await interaction.response.send_message("Command refresh failed. Please restart LOVE and check the host logs.", ephemeral=True)
             except discord.HTTPException:
                 pass
         return

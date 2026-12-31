@@ -102,6 +102,32 @@ class PokemonGamePersistenceTests(unittest.TestCase):
             pokemon_game.pokemon_power({"level": 1, "pokemon_id": 25}),
         )
 
+    def test_all_nine_regions_have_three_correct_starters(self):
+        expected = {
+            "Kanto": (("Bulbasaur", 1), ("Charmander", 4), ("Squirtle", 7)),
+            "Johto": (("Chikorita", 152), ("Cyndaquil", 155), ("Totodile", 158)),
+            "Hoenn": (("Treecko", 252), ("Torchic", 255), ("Mudkip", 258)),
+            "Sinnoh": (("Turtwig", 387), ("Chimchar", 390), ("Piplup", 393)),
+            "Unova": (("Snivy", 495), ("Tepig", 498), ("Oshawott", 501)),
+            "Kalos": (("Chespin", 650), ("Fennekin", 653), ("Froakie", 656)),
+            "Alola": (("Rowlet", 722), ("Litten", 725), ("Popplio", 728)),
+            "Galar": (("Grookey", 810), ("Scorbunny", 813), ("Sobble", 816)),
+            "Paldea": (("Sprigatito", 906), ("Fuecoco", 909), ("Quaxly", 912)),
+        }
+        self.assertEqual(pokemon_game.REGION_STARTERS, expected)
+        self.assertTrue(all(len(starters) == 3 for starters in pokemon_game.REGION_STARTERS.values()))
+
+    def test_journey_starts_from_wild_catch_button_not_prefix_command(self):
+        catch_view = inspect.getsource(pokemon_game.WildCatchView.catch_button)
+        self.assertIn("JourneyStartView(self.guild_id, interaction.user.id)", catch_view)
+        self.assertIn("Start Journey", inspect.getsource(pokemon_game.JourneyStartView))
+        region_view = inspect.getsource(pokemon_game.RegionSelectView)
+        self.assertIn("First Select • Choose your Pokémon Region", region_view)
+        self.assertIn("StarterChoiceView", region_view)
+        setup_source = inspect.getsource(pokemon_game.PokemonGame.setup)
+        self.assertNotIn('name="cstart"', setup_source)
+        self.assertNotIn("self.start_command(ctx)", setup_source)
+
     def test_catch_button_is_one_click_and_does_not_open_name_modal(self):
         source = inspect.getsource(pokemon_game.WildCatchView.catch_button)
         self.assertIn("catch_wild(self.guild_id, interaction.user.id, self.pokemon_name)", source)

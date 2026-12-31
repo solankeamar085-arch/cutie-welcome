@@ -1,4 +1,4 @@
-"""CUTIE customizable server poll system with persistent voting controls."""
+"""LOVE customizable server poll system with persistent voting controls."""
 import asyncio
 import json
 import logging
@@ -150,7 +150,7 @@ def poll_embed(poll: dict, closed: bool | None = None):
         bar = "█" * min(10, round(percent / 10)) + "░" * (10 - min(10, round(percent / 10)))
         description.append(f"{emoji} **{discord.utils.escape_markdown(option)}**\n{bar}  **{count}** vote(s) · {percent:.1f}%")
     embed = discord.Embed(
-        title=f"୨୧ CUTIE • {discord.utils.escape_markdown(poll['question'])}",
+        title=f"୨୧ LOVE • {discord.utils.escape_markdown(poll['question'])}",
         description="\n\n".join(description),
         color=discord.Color(PINK),
         timestamp=discord.utils.utcnow(),
@@ -163,7 +163,7 @@ def poll_embed(poll: dict, closed: bool | None = None):
     if poll.get("closes_at"):
         remaining = max(0, int(poll["closes_at"] - time.time()))
         embed.add_field(name="Closes", value="Closed" if is_closed or remaining <= 0 else f"<t:{int(poll['closes_at'])}:R>", inline=True)
-    embed.set_footer(text="CUTIE Polls • Choose an option below ♡" if not is_closed else "CUTIE Polls • This poll is closed ♡")
+    embed.set_footer(text="LOVE Polls • Choose an option below ♡" if not is_closed else "LOVE Polls • This poll is closed ♡")
     return embed
 
 
@@ -302,7 +302,7 @@ def parse_emojis(raw: str, count: int, defaults: list[str]):
     return values
 
 
-class NewPollModal(discord.ui.Modal, title="୨୧ CUTIE • Create a Poll"):
+class NewPollModal(discord.ui.Modal, title="୨୧ LOVE • Create a Poll"):
     question = discord.ui.TextInput(label="Poll question", placeholder="What should the server decide?", min_length=3, max_length=220)
     options = discord.ui.TextInput(label="Options (separate with |)", placeholder="Yes | No | Maybe", style=discord.TextStyle.paragraph, min_length=3, max_length=1000)
     emojis = discord.ui.TextInput(label="Option emojis (comma-separated)", placeholder="Leave blank for defaults or use server emojis", required=False, max_length=500)
@@ -344,7 +344,7 @@ class NewPollModal(discord.ui.Modal, title="୨୧ CUTIE • Create a Poll"):
         except (discord.Forbidden, discord.HTTPException):
             close_poll(poll_id)
             log.exception("Failed to publish poll %s in guild %s", poll_id, self.guild_id)
-            return await interaction.response.send_message("Couldn't post the poll. Check CUTIE's View Channel, Send Messages and Embed Links permissions. ♡", ephemeral=True)
+            return await interaction.response.send_message("Couldn't post the poll. Check LOVE's View Channel, Send Messages and Embed Links permissions. ♡", ephemeral=True)
         await animate_interaction_success(interaction, "Poll Created! 🌸", f"Your customized poll is live in {channel.mention}.", PINK, "📊  ✧  🌸  ✧  💗")
 
 
@@ -397,8 +397,8 @@ class PollPanelView(discord.ui.View):
             if len(row["question"]) > 160:
                 question += "…"
             lines.append(status + " • **" + question + "**\n<#"+str(row["channel_id"])+"> · [Open poll]("+link+")")
-        embed = discord.Embed(title="୨୧ CUTIE • PUBLISHED POLLS 📬", description="\n\n".join(lines), color=discord.Color(PINK))
-        embed.set_footer(text="Showing your 10 most recent polls • CUTIE ♡")
+        embed = discord.Embed(title="୨୧ LOVE • PUBLISHED POLLS 📬", description="\n\n".join(lines), color=discord.Color(PINK))
+        embed.set_footer(text="Showing your 10 most recent polls • LOVE ♡")
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
@@ -432,7 +432,7 @@ class PollSettingsView(discord.ui.View):
         await animate_interaction_success(interaction, "Poll Privacy Updated!", f"New polls are now **{'anonymous' if value else 'public'}**. 🌸", PINK, "🕊️  ✧  📊  ✧  💗")
 
 
-class PollEmojiModal(discord.ui.Modal, title="🌸 CUTIE • Default Poll Emojis"):
+class PollEmojiModal(discord.ui.Modal, title="🌸 LOVE • Default Poll Emojis"):
     emojis = discord.ui.TextInput(label="Emoji list (comma-separated)", placeholder="📊, 🌸, 💗, ✨, 🎀", max_length=500)
     def __init__(self, guild_id: int):
         super().__init__(timeout=180)
@@ -455,25 +455,25 @@ def panel_embed(guild_id: int):
     channel = f"<#{cfg['channel_id']}>" if cfg["channel_id"] else "Not set"
     emojis = ", ".join(json.loads(cfg["emojis"]))
     embed = discord.Embed(
-        title="୨୧ CUTIE • POLL SYSTEM CONTROL CENTER ♡",
+        title="୨୧ LOVE • POLL SYSTEM CONTROL CENTER ♡",
         description=(
             "Create beautiful server polls with custom questions, options, emoji choices and live vote results.\n\n"
             f"**Poll Channel:** {channel}\n"
             f"**Default Emojis:** {emojis}\n"
             f"**Voting Mode:** {'Multiple choices' if cfg['multi_vote'] else 'One choice'}\n"
             f"**Privacy:** {'Anonymous' if cfg['anonymous'] else 'Public'}\n\n"
-            "Choose a channel above, then press **New Poll**. Settings save per server and remain after CUTIE restarts."
+            "Choose a channel above, then press **New Poll**. Settings save per server and remain after LOVE restarts."
         ),
         color=discord.Color(PINK),
     )
-    embed.set_footer(text="CUTIE Polls • Customized for your community ♡")
+    embed.set_footer(text="LOVE Polls • Customized for your community ♡")
     return embed
 
 
 def register_command(bot: commands.Bot):
-    poll_group = app_commands.Group(name="poll", description="CUTIE customizable server poll system")
+    poll_group = app_commands.Group(name="poll", description="LOVE customizable server poll system")
 
-    @poll_group.command(name="system", description="Open CUTIE Poll System control panel")
+    @poll_group.command(name="system", description="Open LOVE Poll System control panel")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)
     async def system(interaction: discord.Interaction):

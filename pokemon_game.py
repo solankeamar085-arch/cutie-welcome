@@ -391,7 +391,7 @@ def pokemon_embed(name: str, sprite: str, description: str, title: str = "🌿 A
     else:
         embed.set_image(url=sprite)
     embed.set_thumbnail(url=sprite)
-    embed.set_footer(text="♡ CUTIE Pokémon • Catch it with the command above • Gotta catch 'em all! ♡")
+    embed.set_footer(text="♡ LOVE Pokémon • Catch it with the command above • Gotta catch 'em all! ♡")
     return embed
 
 
@@ -501,7 +501,7 @@ async def send_leaderboard(interaction: discord.Interaction):
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
-@app_commands.command(name="pokemon", description="Open CUTIE Pokémon game control panel")
+@app_commands.command(name="pokemon", description="Open LOVE Pokémon game control panel")
 @app_commands.guild_only()
 async def pokemon_panel(interaction: discord.Interaction):
     if not interaction.guild or not interaction.user.guild_permissions.manage_guild:
@@ -510,7 +510,7 @@ async def pokemon_panel(interaction: discord.Interaction):
     spawn_channel = interaction.guild.get_channel(config.get("spawn_channel_id"))
     level_channel = interaction.guild.get_channel(config.get("level_channel_id"))
     embed = discord.Embed(
-        title="🌿 CUTIE Pokémon • Control Panel",
+        title="🌿 LOVE Pokémon • Control Panel",
         description=(
             "Configure wild spawns, timer, level-up notices and leaderboard.\n\n"
             f"**Spawn channel:** {spawn_channel.mention if spawn_channel else 'Not set'}\n"
@@ -521,7 +521,7 @@ async def pokemon_panel(interaction: discord.Interaction):
         ),
         color=discord.Color(0xA7D8F4),
     )
-    embed.set_footer(text="Admin panel • CUTIE Pokémon ♡")
+    embed.set_footer(text="Admin panel • LOVE Pokémon ♡")
     await interaction.response.send_message(embed=embed, view=PokemonPanel(interaction.guild.id), ephemeral=True)
 
 
@@ -583,7 +583,7 @@ class PokemonGame:
         if profile.get("started"):
             return await ctx.send("Your Pokémon journey already started! Use C.pokemon to see your collection. 🎀")
         embed = discord.Embed(
-            title="🌿 CUTIE Pokémon • Trainer Rules",
+            title="🌿 LOVE Pokémon • Trainer Rules",
             description="Welcome, Trainer!\n\n• Choose one starter Pokémon below.\n• Wild Pokémon spawn in the configured server channel.\n• Catch them with C.catch pokemon-name before they disappear.\n• Battle other trainers with C.battle @member.\n• Pokémon gain levels and strength from battles.\n• Be kind, play fair, and have fun! 💗\n\n**Choose your first Pokémon:**",
             color=discord.Color(0xA7D8F4),
         )
@@ -601,7 +601,7 @@ class PokemonGame:
             embed.description = "Your collection is empty. Catch a wild Pokémon to begin!"
         else:
             embed.description = "\n".join(f"**{p['pokemon_name']}** — Level {p['level']} • Power {pokemon_power(p)} • {'Starter' if p['is_starter'] else 'Caught'}" for p in collection[:20])
-            embed.set_footer(text=f"Pokémon owned: {len(collection)} • CUTIE Pokémon ♡")
+            embed.set_footer(text=f"Pokémon owned: {len(collection)} • LOVE Pokémon ♡")
             embed.set_thumbnail(url=ANIMATED_SPRITE.format(pokemon_id=collection[0]["pokemon_id"]))
         await ctx.send(embed=embed)
 

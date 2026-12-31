@@ -1,4 +1,4 @@
-"""CUTIE Anime Card collection: timed anime-character spawns and button/modal collecting."""
+"""LOVE Anime Card collection: timed anime-character spawns and button/modal collecting."""
 import asyncio
 import logging
 import random
@@ -154,8 +154,8 @@ async def fetch_character_art(character_name):
 
     timeout = aiohttp.ClientTimeout(total=9, connect=4, sock_connect=4, sock_read=6)
     try:
-        # Identify CUTIE clearly to public APIs and request JSON responses.
-        headers = {"User-Agent": "CUTIE Discord Bot/1.0 (anime card artwork)", "Accept": "application/json"}
+        # Identify LOVE clearly to public APIs and request JSON responses.
+        headers = {"User-Agent": "LOVE Discord Bot/1.0 (anime card artwork)", "Accept": "application/json"}
         async with aiohttp.ClientSession(timeout=timeout, headers=headers) as session:
             # Jikan lookup: accept exact canonical name, nickname or kanji only.
             try:
@@ -224,7 +224,7 @@ async def fetch_character_art(character_name):
                                 return image_url
                     else:
                         # Keep upstream 404/429/5xx failures from looking like a
-                        # CUTIE crash; spawn_card already handles missing art safely.
+                        # LOVE crash; spawn_card already handles missing art safely.
                         log.info("AniList artwork lookup unavailable (HTTP %s).", response.status)
             except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
                 log.warning("AniList art lookup failed/timed out.")
@@ -256,7 +256,7 @@ def build_spawn_embed(name, series, art_url=None):
             "⏳ Quick, before they disappear! ♡"
         )
         embed.add_field(name="Artwork", value="Temporarily unavailable • Spawn still active", inline=True)
-    embed.set_footer(text="CUTIE Anime Cards • Guess & collect ♡")
+    embed.set_footer(text="LOVE Anime Cards • Guess & collect ♡")
     return embed
 
 
@@ -572,7 +572,7 @@ async def leaderboard_embed(guild_id):
     embed = discord.Embed(title="🏆 Anime Card Leaderboard", color=PINK)
     embed.description = "\n".join(f"**#{i}** <@{uid}> — **{unique}** unique cards · {total} total"
                                    for i, (uid, unique, total) in enumerate(rows, 1)) or "No anime cards collected yet!"
-    embed.set_footer(text="CUTIE Anime Cards • Collect them all ♡")
+    embed.set_footer(text="LOVE Anime Cards • Collect them all ♡")
     return embed
 
 
@@ -663,9 +663,9 @@ def register_commands(bot):
             timestamp=discord.utils.utcnow(),
         )
         if len(rows) > 35:
-            embed.set_footer(text=f"Showing 35 of {len(rows)} unique cards • CUTIE Anime Cards ♡")
+            embed.set_footer(text=f"Showing 35 of {len(rows)} unique cards • LOVE Anime Cards ♡")
         else:
-            embed.set_footer(text="CUTIE Anime Cards • Collect them all ♡")
+            embed.set_footer(text="LOVE Anime Cards • Collect them all ♡")
         embed.set_thumbnail(url=target.display_avatar.url)
         await ctx.reply(embed=embed, mention_author=False)
 
@@ -675,7 +675,7 @@ def register_commands(bot):
     async def panel(interaction):
         cfg = await get_config(interaction.guild_id)
         embed = discord.Embed(
-            title="୨୧ CUTIE • ANIME CARDS",
+            title="୨୧ LOVE • ANIME CARDS",
             description=(
                 "Collect anime characters from all kinds of anime—boys, girls and everyone! ✨\n\n"
                 "Use the buttons to set spawn/leaderboard channels, choose the timer, test a card, "

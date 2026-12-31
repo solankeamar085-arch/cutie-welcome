@@ -379,9 +379,18 @@ async def post_pokemon_leaderboard(bot, guild_id: int, weekly: bool = False):
             channel = None
     if not isinstance(channel, discord.TextChannel):
         return False
-    rows = await leaderboard(guild_id, limit=10)
+    if weekly:
+        async with aiosqlite.connect(DB_PATH) as db:
+            db.row_factory = aiosqlite.Row
+            cur = await db.execute("SELECT user_id,COUNT(*) AS caught_count,MAX(level) AS highest_level,SUM(level) AS total_levels FROM pokemon_owned WHERE guild_id=? AND caught_at>=? GROUP BY user_id ORDER BY caught_count DESC,highest_level DESC,total_levels DESC LIMIT 10", (guild_id, time.time() - 7 * 86400))
+            rows = [dict(row) for row in await cur.fetchall()]
+    else:
+        rows = await leaderboard(guild_id, limit=10)
     embed = discord.Embed(title=("📅 Weekly Pokémon Trainer Top 10" if weekly else "🏆 Pokémon Trainer Leaderboard"), color=discord.Color(0xA7D8F4), timestamp=discord.utils.utcnow())
-    embed.description = "\n".join(f"**#{rank}** <@{row['user_id']}> — highest Lv. {row['highest_level']} · caught {row['caught_count']} · total levels {row['total_levels']}" for rank, row in enumerate(rows, 1)) or "No trainers yet. Start your journey and catch Pokémon! 🌱"
+    if weekly:
+        embed.description = "\n".join(f"**#{rank}** <@{row['user_id']}> — caught {row['caught_count']} this week · highest Lv. {row['highest_level']}" for rank, row in enumerate(rows, 1)) or "No Pokémon caught this week yet! 🌱"
+    else:
+        embed.description = "\n".join(f"**#{rank}** <@{row['user_id']}> — highest Lv. {row['highest_level']} · caught {row['caught_count']} · total levels {row['total_levels']}" for rank, row in enumerate(rows, 1)) or "No trainers yet. Start your journey and catch Pokémon! 🌱"
     embed.set_footer(text="LOVE Pokémon • Trainer rankings ♡")
     try:
         await channel.send(embed=embed)

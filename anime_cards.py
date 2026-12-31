@@ -702,6 +702,8 @@ def register_commands(bot):
                 "view collections and rankings, or toggle automatic spawns.\n\n"
                 f"**Spawn channel:** {format_channel_setting(cfg['spawn_channel_id'])}\n"
                 f"**Leaderboard:** {format_channel_setting(cfg['leaderboard_channel_id'])}\n"
+                f"**Claim logs:** {format_channel_setting(cfg.get('catch_log_channel_id'))}\n"
+                f"**Weekly Top 10:** {format_channel_setting(cfg.get('weekly_leaderboard_channel_id'))}\n"
                 f"**Timer:** {cfg['interval_seconds'] // 60} minutes\n"
                 f"**Auto spawn:** {'ON' if cfg['enabled'] else 'OFF'}"
             ),

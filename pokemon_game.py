@@ -22,6 +22,17 @@ STATIC_SPRITE = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprite
 DEFAULT_SPAWN_INTERVAL = 2 * 60 * 60
 DEFAULT_DESPAWN_SECONDS = 2 * 60 * 60
 STARTER_CHOICES = {"bulbasaur": 1, "charmander": 4, "squirtle": 7}
+REGION_STARTERS = {
+    "Kanto": (("Bulbasaur", 1), ("Charmander", 4), ("Squirtle", 7)),
+    "Johto": (("Chikorita", 152), ("Cyndaquil", 155), ("Totodile", 158)),
+    "Hoenn": (("Treecko", 252), ("Torchic", 255), ("Mudkip", 258)),
+    "Sinnoh": (("Turtwig", 387), ("Chimchar", 390), ("Piplup", 393)),
+    "Unova": (("Snivy", 495), ("Tepig", 498), ("Oshawott", 501)),
+    "Kalos": (("Chespin", 650), ("Fennekin", 653), ("Froakie", 656)),
+    "Alola": (("Rowlet", 722), ("Litten", 725), ("Popplio", 728)),
+    "Galar": (("Grookey", 810), ("Scorbunny", 813), ("Sobble", 816)),
+    "Paldea": (("Sprigatito", 906), ("Fuecoco", 909), ("Quaxly", 912)),
+}
 
 
 async def init_db():
@@ -436,38 +447,89 @@ async def log_pokemon_catch(bot, guild_id: int, member, pokemon_name: str):
     await post_pokemon_leaderboard(bot, guild_id)
 
 
-class StarterView(discord.ui.View):
+class RegionSelectView(discord.ui.View):
+    """First step of the journey: trainer chooses a region before its starters appear."""
     def __init__(self, guild_id: int, user_id: int):
         super().__init__(timeout=180)
         self.guild_id, self.user_id = guild_id, user_id
+        options = [
+            discord.SelectOption(label=region, value=region, description=f"Choose the original {region} starter trio")
+            for region in REGION_STARTERS
+        ]
+        select = discord.ui.Select(
+            placeholder="🌍 First Select • Choose your Pokémon Region",
+            min_values=1, max_values=1, options=options, row=0,
+        )
+        select.callback = self.region_selected
+        self.add_item(select)
+
+    async def interaction_check(self, interaction: discord.Interaction):
+        if interaction.user.id != self.user_id:
+            await interaction.response.send_message("This journey setup belongs to the trainer who started it. 🌱", ephemeral=True)
+            return False
+        if interaction.guild_id != self.guild_id:
+            await interaction.response.send_message("Choose your region in the server where your journey began. 🌿", ephemeral=True)
+            return False
+        return True
+
+    async def region_selected(self, interaction: discord.Interaction):
+        region = interaction.data.get("values", [None])[0]
+        starters = REGION_STARTERS.get(region)
+        if not starters:
+            return await interaction.response.send_message("That region is not available. Please choose again. 🌍", ephemeral=True)
+        embed = discord.Embed(
+            title=f"🌱 LOVE Pokémon • {region} Starter Selection",
+            description=(
+                f"You chose **{region}**!\n\n"
+                "Here are this region's original three starter Pokémon. "
+                "Choose **one** to begin your journey. Your choice is permanent. 💗"
+            ),
+            color=discord.Color(0xA7D8F4),
+        )
+        for name, pokemon_id in starters:
+            embed.add_field(name=name, value=f"Pokémon #{pokemon_id:03d}", inline=True)
+            embed.set_thumbnail(url=STATIC_SPRITE.format(pokemon_id=pokemon_id))
+        embed.set_footer(text="Choose carefully, Trainer • LOVE Pokémon ♡")
+        await interaction.response.edit_message(embed=embed, view=StarterChoiceView(self.guild_id, self.user_id, region, starters))
+
+
+class StarterChoiceView(discord.ui.View):
+    """Displays exactly the three starters for the selected region."""
+    def __init__(self, guild_id: int, user_id: int, region: str, starters):
+        super().__init__(timeout=180)
+        self.guild_id, self.user_id, self.region = guild_id, user_id, region
+        styles = (discord.ButtonStyle.success, discord.ButtonStyle.danger, discord.ButtonStyle.primary)
+        emojis = ("🌿", "🔥", "💧")
+        for index, (name, pokemon_id) in enumerate(starters):
+            button = discord.ui.Button(label=name, emoji=emojis[index], style=styles[index], row=0)
+            async def callback(interaction: discord.Interaction, starter_name=name, starter_id=pokemon_id):
+                await self.select(interaction, starter_name, starter_id)
+            button.callback = callback
+            self.add_item(button)
 
     async def interaction_check(self, interaction: discord.Interaction):
         if interaction.user.id != self.user_id:
             await interaction.response.send_message("This starter selection belongs to the trainer who started it. 🌱", ephemeral=True)
             return False
+        if interaction.guild_id != self.guild_id:
+            await interaction.response.send_message("Choose your starter in the server where your journey began. 🌿", ephemeral=True)
+            return False
         return True
 
-    async def select(self, interaction: discord.Interaction, name: str):
-        pokemon_id = STARTER_CHOICES[name]
-        ok = await choose_starter(self.guild_id, self.user_id, name.title(), pokemon_id)
+    async def select(self, interaction: discord.Interaction, name: str, pokemon_id: int):
+        ok = await choose_starter(self.guild_id, self.user_id, name, pokemon_id)
         if not ok:
             await interaction.response.edit_message(content="Your Pokémon journey has already started! Use L.pokemon to view your collection.", embed=None, view=None)
             return
         sprite = ANIMATED_SPRITE.format(pokemon_id=pokemon_id)
-        embed = pokemon_embed(name.title(), sprite, f"**{discord.utils.escape_markdown(interaction.user.display_name)}**, your journey begins with **{name.title()}**!\n\nClick the Catch Pokémon button when a wild Pokémon appears, and use L.battle @member to challenge another trainer.", "🎉 Starter chosen!")
+        embed = pokemon_embed(
+            name, sprite,
+            f"**{discord.utils.escape_markdown(interaction.user.display_name)}**, your **{self.region}** journey begins with **{name}**!\n\n"
+            "Click the Catch Pokémon button when a wild Pokémon appears, and use L.battle @member to challenge another trainer.",
+            "🎉 Starter chosen!",
+        )
+        embed.set_footer(text=f"🌍 {self.region} Journey • LOVE Pokémon ♡")
         await interaction.response.edit_message(embed=embed, content=None, view=None)
-
-    @discord.ui.button(label="Bulbasaur", emoji="🌱", style=discord.ButtonStyle.success)
-    async def bulbasaur(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await self.select(interaction, "bulbasaur")
-
-    @discord.ui.button(label="Charmander", emoji="🔥", style=discord.ButtonStyle.danger)
-    async def charmander(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await self.select(interaction, "charmander")
-
-    @discord.ui.button(label="Squirtle", emoji="💧", style=discord.ButtonStyle.primary)
-    async def squirtle(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await self.select(interaction, "squirtle")
 
 
 class SpawnTimerModal(discord.ui.Modal, title="⏱️ Pokémon spawn timer"):
@@ -680,11 +742,17 @@ class PokemonGame:
         if profile.get("started"):
             return await ctx.send("Your Pokémon journey already started! Use L.pokemon to see your collection. 🎀")
         embed = discord.Embed(
-            title="🌿 LOVE Pokémon • Trainer Rules",
-            description="Welcome, Trainer!\n\n• Choose one starter Pokémon below.\n• Wild Pokémon spawn in the configured server channel.\n• Catch them with L.catch pokemon-name before they disappear.\n• Battle other trainers with L.battle @member.\n• Pokémon gain levels and strength from battles.\n• Be kind, play fair, and have fun! 💗\n\n**Choose your first Pokémon:**",
+            title="🌿 LOVE Pokémon • Begin Your Journey",
+            description=(
+                "Welcome, Trainer! 🌱\n\n"
+                "First, choose the Pokémon **Region / Place** you want to begin in. "
+                "Then you will see that region's original three starter Pokémon and choose one.\n\n"
+                "Your starter choice is permanent, so choose your partner carefully! 💗"
+            ),
             color=discord.Color(0xA7D8F4),
         )
-        await ctx.send(embed=embed, view=StarterView(ctx.guild.id, ctx.author.id))
+        embed.set_footer(text="Step 1 of 2 • Choose your region ♡")
+        await ctx.send(embed=embed, view=RegionSelectView(ctx.guild.id, ctx.author.id))
 
     async def collection_command(self, ctx: commands.Context):
         if not ctx.guild:

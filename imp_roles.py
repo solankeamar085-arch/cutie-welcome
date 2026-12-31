@@ -1,4 +1,4 @@
-"""Owner-locked studio for creating and assigning CUTIE's 14 role presets.
+"""Owner-locked studio for creating and assigning LOVE's 14 role presets.
 
 The panel intentionally does not mass-apply channel overwrites: those can replace
 existing custom permission rules. Configure the Mute Role per channel manually.
@@ -30,7 +30,7 @@ OWNER_ONLY_NAMES = {"👑 Owner", "🏛️ Founder", "🤝 Co-Founder", "🛡️
 
 def role_embed():
     embed = discord.Embed(
-        title="୨୧ CUTIE • Important Roles Studio",
+        title="୨୧ LOVE • Important Roles Studio",
         description=(
             "Create all 14 role presets with one click, then select a member and role below to assign.\n"
             "♡ Matching existing roles are reused, not duplicated.\n"
@@ -40,7 +40,7 @@ def role_embed():
         color=discord.Color(ACCENT),
     )
     embed.add_field(name="🧩 14 Role Presets", value="\n".join(f"{name} — " + ("Full Administrator" if perms.administrator else "Server / role management" if perms.manage_guild or perms.manage_roles else "Channel management" if perms.manage_channels else "Moderation" if perms.kick_members or perms.ban_members or perms.moderate_members else "Support / basic staff" if name != "🔇 Mute Role" else "Restricted chat (configure per channel)") for name, perms in ROLE_DEFINITIONS), inline=False)
-    embed.set_footer(text="CUTIE • Owner-locked role setup • Discord role hierarchy applies ♡")
+    embed.set_footer(text="LOVE • Owner-locked role setup • Discord role hierarchy applies ♡")
     return embed
 
 
@@ -55,7 +55,7 @@ class MemberPicker(discord.ui.UserSelect):
 
 class RolePicker(discord.ui.RoleSelect):
     def __init__(self):
-        super().__init__(placeholder="🔎 Search CUTIE preset role…", min_values=1, max_values=1, custom_id="cutie:imp_roles:role")
+        super().__init__(placeholder="🔎 Search LOVE preset role…", min_values=1, max_values=1, custom_id="cutie:imp_roles:role")
 
     async def callback(self, interaction):
         self.view.selected_role_id = self.values[0].id
@@ -86,7 +86,7 @@ class ImportantRolesView(discord.ui.View):
         if interaction.user.id != guild.owner_id:
             return await interaction.response.send_message("Only the server owner can create these permission presets. 🔐", ephemeral=True)
         if not guild.me.guild_permissions.manage_roles:
-            return await interaction.response.send_message("CUTIE needs Manage Roles permission first.", ephemeral=True)
+            return await interaction.response.send_message("LOVE needs Manage Roles permission first.", ephemeral=True)
         await interaction.response.defer(ephemeral=True, thinking=True)
         created, reused, failed = [], [], []
         for name, permissions in ROLE_DEFINITIONS:
@@ -100,7 +100,7 @@ class ImportantRolesView(discord.ui.View):
                     permissions=permissions,
                     mentionable=False,
                     hoist=name in {"👑 Owner", "🏛️ Founder", "🤝 Co-Founder", "🛡️ Admin", "🔨 Head Moderator"},
-                    reason=f"CUTIE Important Roles panel used by server owner {interaction.user}",
+                    reason=f"LOVE Important Roles panel used by server owner {interaction.user}",
                 )
                 created.append(name)
             except discord.Forbidden:
@@ -121,7 +121,7 @@ class ImportantRolesView(discord.ui.View):
             return await interaction.response.send_message("First select a member and a role from the menus above. 💗", ephemeral=True)
         role = interaction.guild.get_role(self.selected_role_id)
         if role is None or role.name not in ROLE_NAMES:
-            return await interaction.response.send_message("Only existing CUTIE preset roles can be assigned here.", ephemeral=True)
+            return await interaction.response.send_message("Only existing LOVE preset roles can be assigned here.", ephemeral=True)
         member = interaction.guild.get_member(self.selected_member_id)
         if member is None:
             try:
@@ -131,13 +131,13 @@ class ImportantRolesView(discord.ui.View):
             except discord.HTTPException:
                 return await interaction.response.send_message("Could not fetch that member. Please retry.", ephemeral=True)
         if role >= interaction.guild.me.top_role:
-            return await interaction.response.send_message("Move CUTIE's bot role above this role in Server Settings → Roles, then retry.", ephemeral=True)
+            return await interaction.response.send_message("Move LOVE's bot role above this role in Server Settings → Roles, then retry.", ephemeral=True)
         if member.id == interaction.guild.owner_id:
             return await interaction.response.send_message("The server owner already has full control; this panel won't modify the owner's roles.", ephemeral=True)
         if member.top_role >= interaction.guild.me.top_role:
-            return await interaction.response.send_message("CUTIE cannot manage this member because their highest role is above or equal to the bot's role.", ephemeral=True)
+            return await interaction.response.send_message("LOVE cannot manage this member because their highest role is above or equal to the bot's role.", ephemeral=True)
         try:
-            await member.add_roles(role, reason=f"CUTIE Important Roles panel used by server owner {interaction.user}")
+            await member.add_roles(role, reason=f"LOVE Important Roles panel used by server owner {interaction.user}")
             await animate_interaction_success(interaction, "Role Assigned Successfully! 🎁", f"{role.mention} has been assigned to {member.mention}.", 0xBFE8D0, "🎁  ✧  🛡️  ✧  💗")
         except discord.Forbidden:
             await interaction.response.send_message("Discord blocked the role change. Check Manage Roles and role hierarchy.", ephemeral=True)
@@ -154,5 +154,5 @@ async def imp_roles_command(interaction):
 
 def register_command(bot):
     group = app_commands.Group(name="imp", description="Important server roles panel")
-    group.add_command(app_commands.Command(name="roles", description="Create and assign CUTIE's 14 important role presets", callback=imp_roles_command))
+    group.add_command(app_commands.Command(name="roles", description="Create and assign LOVE's 14 important role presets", callback=imp_roles_command))
     bot.tree.add_command(group)

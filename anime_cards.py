@@ -348,9 +348,9 @@ async def claim_anime_card(guild_id: int, user_id: int, expected_name: str, anim
     status = "expired"
     async with DB_LOCK:
         async with aiosqlite.connect(DB_PATH) as db:
-            cur = await db.execute("SELECT expires_at,message_id FROM anime_active_spawn WHERE guild_id=?", (guild_id,))
+            cur = await db.execute("SELECT expires_at,message_id,character_name,anime_title FROM anime_active_spawn WHERE guild_id=?", (guild_id,))
             row = await cur.fetchone()
-            if row and row[0] >= time.time() and row[1] == message_id:
+            if row and row[0] >= time.time() and row[1] == message_id and row[2] == expected_name and row[3] == anime_title:
                 try:
                     await db.execute("INSERT INTO anime_spawn_claims(guild_id,user_id,message_id,claimed_at) VALUES(?,?,?,?)",
                         (guild_id, user_id, message_id, time.time()))

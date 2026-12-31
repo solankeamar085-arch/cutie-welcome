@@ -82,7 +82,8 @@ async def init_db():
             guild_id INTEGER PRIMARY KEY, spawn_channel_id INTEGER,
             leaderboard_channel_id INTEGER, interval_seconds INTEGER NOT NULL DEFAULT 7200,
             enabled INTEGER NOT NULL DEFAULT 0, next_spawn_at REAL NOT NULL DEFAULT 0,
-            leaderboard_message_id INTEGER
+            leaderboard_message_id INTEGER, catch_log_channel_id INTEGER,
+            weekly_leaderboard_channel_id INTEGER, weekly_leaderboard_next_at REAL NOT NULL DEFAULT 0
         )""")
         await db.execute("""CREATE TABLE IF NOT EXISTS anime_active_spawn (
             guild_id INTEGER PRIMARY KEY, character_name TEXT NOT NULL,
@@ -102,6 +103,12 @@ async def init_db():
         columns = await (await db.execute("PRAGMA table_info(anime_guild_config)")).fetchall()
         if "leaderboard_message_id" not in {column[1] for column in columns}:
             await db.execute("ALTER TABLE anime_guild_config ADD COLUMN leaderboard_message_id INTEGER")
+        if "catch_log_channel_id" not in {column[1] for column in columns}:
+            await db.execute("ALTER TABLE anime_guild_config ADD COLUMN catch_log_channel_id INTEGER")
+        if "weekly_leaderboard_next_at" not in {column[1] for column in columns}:
+            await db.execute("ALTER TABLE anime_guild_config ADD COLUMN weekly_leaderboard_next_at REAL NOT NULL DEFAULT 0")
+        if "weekly_leaderboard_channel_id" not in {column[1] for column in columns}:
+            await db.execute("ALTER TABLE anime_guild_config ADD COLUMN weekly_leaderboard_channel_id INTEGER")
         await db.execute("""CREATE TABLE IF NOT EXISTS anime_spawn_claims (
             guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
             message_id INTEGER NOT NULL, claimed_at REAL NOT NULL,
@@ -121,11 +128,11 @@ async def get_config(guild_id):
         await db.execute("INSERT OR IGNORE INTO anime_guild_config(guild_id) VALUES(?)", (guild_id,))
         await db.commit()
     return {"guild_id": guild_id, "spawn_channel_id": None, "leaderboard_channel_id": None,
-            "interval_seconds": 7200, "enabled": 0, "next_spawn_at": 0, "leaderboard_message_id": None}
+            "interval_seconds": 7200, "enabled": 0, "next_spawn_at": 0, "leaderboard_message_id": None, "catch_log_channel_id": None, "weekly_leaderboard_channel_id": None, "weekly_leaderboard_next_at": 0}
 
 
 async def update_config(guild_id, **values):
-    allowed = {"spawn_channel_id", "leaderboard_channel_id", "interval_seconds", "enabled", "next_spawn_at", "leaderboard_message_id"}
+    allowed = {"spawn_channel_id", "leaderboard_channel_id", "catch_log_channel_id", "weekly_leaderboard_channel_id", "weekly_leaderboard_next_at", "interval_seconds", "enabled", "next_spawn_at", "leaderboard_message_id"}
     values = {k: v for k, v in values.items() if k in allowed}
     await get_config(guild_id)
     if not values:
@@ -337,63 +344,26 @@ async def _spawn_card_locked(bot, guild_id, test=False):
     return True, "Anime card spawned."
 
 
-class CollectAnimeModal(discord.ui.Modal, title="Collect Anime Card"):
-    character_name = discord.ui.TextInput(
-        label="Guess the character name", placeholder="Who is this anime character?",
-        max_length=80, required=True,
-    )
-
-    def __init__(self, guild_id, expected_name, anime_title, message_id):
-        super().__init__()
-        self.guild_id, self.expected_name, self.anime_title, self.message_id = guild_id, expected_name, anime_title, message_id
-
-    async def on_submit(self, interaction: discord.Interaction):
-        entered = " ".join(self.character_name.value.casefold().split())
-        expected = " ".join(self.expected_name.casefold().split())
-        status = "expired"
-        async with DB_LOCK:
-            async with aiosqlite.connect(DB_PATH) as db:
-                cur = await db.execute(
-                    "SELECT expires_at,message_id FROM anime_active_spawn WHERE guild_id=? AND character_name=?",
-                    (self.guild_id, self.expected_name),
-                )
-                row = await cur.fetchone()
-                if row and row[0] >= time.time() and row[1] == self.message_id:
-                    if entered != expected:
-                        status = "wrong"
-                    else:
-                        try:
-                            await db.execute(
-                                "INSERT INTO anime_spawn_claims(guild_id,user_id,message_id,claimed_at) VALUES(?,?,?,?)",
-                                (self.guild_id, interaction.user.id, self.message_id, time.time()),
-                            )
-                            await db.execute("""INSERT INTO anime_collection
-                                (guild_id,user_id,character_name,anime_title,collected_at,count)
-                                VALUES(?,?,?,?,?,1) ON CONFLICT(guild_id,user_id,character_name)
-                                DO UPDATE SET count=count+1,collected_at=excluded.collected_at""",
-                                (self.guild_id, interaction.user.id, self.expected_name, self.anime_title, time.time()))
-                            await db.commit()
-                            status = "correct"
-                        except aiosqlite.IntegrityError:
-                            status = "duplicate"
-        if status == "expired":
-            return await interaction.response.send_message(
-                "This anime card has expired. Wait for the next spawn! 🌸", ephemeral=True)
-        if status == "wrong":
-            return await interaction.response.send_message(
-                "Not quite! Try another character name. 💗", ephemeral=True)
-        if status == "duplicate":
-            return await interaction.response.send_message(
-                "You already collected this card! 💗 Wait for the next spawn to collect another copy.",
-                ephemeral=True,
-            )
-        art_url = await fetch_character_art(self.expected_name)
-        await animate_interaction_success(
-            interaction, f"{self.expected_name} Collected! 🎴",
-            f"**{self.expected_name}** — *{self.anime_title}*\n\nAdded to your collection successfully! 💗",
-            PINK, "🎴  ✧  🌸  ✧  💗", image_url=art_url,
-        )
-        await post_leaderboard(interaction.client, self.guild_id)
+async def claim_anime_card(guild_id: int, user_id: int, expected_name: str, anime_title: str, message_id: int):
+    status = "expired"
+    async with DB_LOCK:
+        async with aiosqlite.connect(DB_PATH) as db:
+            cur = await db.execute("SELECT expires_at,message_id,character_name,anime_title FROM anime_active_spawn WHERE guild_id=?", (guild_id,))
+            row = await cur.fetchone()
+            if row and row[0] >= time.time() and row[1] == message_id and row[2] == expected_name and row[3] == anime_title:
+                try:
+                    await db.execute("INSERT INTO anime_spawn_claims(guild_id,user_id,message_id,claimed_at) VALUES(?,?,?,?)",
+                        (guild_id, user_id, message_id, time.time()))
+                    await db.execute("""INSERT INTO anime_collection
+                        (guild_id,user_id,character_name,anime_title,collected_at,count)
+                        VALUES(?,?,?,?,?,1) ON CONFLICT(guild_id,user_id,character_name)
+                        DO UPDATE SET count=count+1,collected_at=excluded.collected_at""",
+                        (guild_id, user_id, expected_name, anime_title, time.time()))
+                    await db.commit()
+                    status = "claimed"
+                except aiosqlite.IntegrityError:
+                    status = "duplicate"
+    return status
 
 
 class SpawnCardView(discord.ui.View):
@@ -401,24 +371,45 @@ class SpawnCardView(discord.ui.View):
         super().__init__(timeout=None)
         self.guild_id, self.name, self.series, self.message_id = guild_id, name, series, message_id
 
-    @discord.ui.button(label="Collect Card", emoji="💗", style=discord.ButtonStyle.primary, custom_id="anime:collect")
+    @discord.ui.button(label="Claim Card", emoji="💗", style=discord.ButtonStyle.primary, custom_id="anime:collect")
     async def collect(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if not interaction.guild:
-            return await interaction.response.send_message("Use this inside a server.", ephemeral=True)
-        # Reject expired/replaced cards before opening a modal; modal submission
-        # repeats this check to protect against expiry while the modal is open.
-        async with aiosqlite.connect(DB_PATH) as db:
-            cur = await db.execute(
-                "SELECT expires_at,message_id FROM anime_active_spawn WHERE guild_id=?",
-                (self.guild_id,),
-            )
-            active = await cur.fetchone()
-        if not active or active[0] <= time.time() or active[1] != self.message_id:
-            return await interaction.response.send_message(
-                "This Anime Card has expired or been replaced. Wait for the next spawn! 🌸",
-                ephemeral=True,
-            )
-        await interaction.response.send_modal(CollectAnimeModal(self.guild_id, self.name, self.series, self.message_id))
+        if not interaction.guild or interaction.guild.id != self.guild_id:
+            return await interaction.response.send_message("Use this inside the server where the card spawned. 🌸", ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        status = await claim_anime_card(self.guild_id, interaction.user.id, self.name, self.series, self.message_id)
+        if status == "expired":
+            return await interaction.followup.send("This Anime Card has expired or been replaced. Wait for the next spawn! 🌸", ephemeral=True)
+        if status == "duplicate":
+            return await interaction.followup.send("You already claimed this Anime Card! 💗", ephemeral=True)
+        await animate_interaction_success(interaction, f"{self.name} Claimed! 🎴",
+            f"**{self.name}** — *{self.series}*\n\nAdded to your collection successfully! 💗",
+            PINK, "🎴  ✧  🌸  ✧  💗", ephemeral=True)
+        await log_anime_claim(interaction.client, self.guild_id, interaction.user, self.name, self.series)
+        await post_leaderboard(interaction.client, self.guild_id)
+
+
+
+
+async def log_anime_claim(bot, guild_id, member, character_name, anime_title):
+    cfg = await get_config(guild_id)
+    channel_id = cfg.get("catch_log_channel_id")
+    channel = bot.get_channel(channel_id) if channel_id else None
+    if channel_id and not isinstance(channel, discord.TextChannel):
+        try:
+            channel = await bot.fetch_channel(channel_id)
+        except (discord.HTTPException, discord.NotFound, discord.Forbidden):
+            channel = None
+    if not isinstance(channel, discord.TextChannel):
+        return
+    embed = discord.Embed(title="🎴 Anime Card Claim Log", color=PINK,
+        description=f"**Member:** {member.mention} ({discord.utils.escape_markdown(member.display_name)})\n**Card:** {discord.utils.escape_markdown(character_name)}\n**Anime:** {discord.utils.escape_markdown(anime_title)}",
+        timestamp=discord.utils.utcnow())
+    embed.set_thumbnail(url=member.display_avatar.url)
+    embed.set_footer(text="LOVE Anime Cards • Claim activity ♡")
+    try:
+        await channel.send(embed=embed)
+    except discord.HTTPException:
+        log.exception("Could not post Anime claim log in guild %s", guild_id)
 
 
 class ChannelConfigView(discord.ui.View):
@@ -448,6 +439,20 @@ class ChannelConfigView(discord.ui.View):
         channel = select.values[0]
         await update_config(self.guild_id, leaderboard_channel_id=channel.id)
         await animate_interaction_success(interaction, "Anime Leaderboard Channel Saved!", f"The Anime leaderboard will use {channel.mention} 🏆", PINK, "🏆  ✧  📚  ✧  💗")
+
+    @discord.ui.select(cls=discord.ui.ChannelSelect, channel_types=[discord.ChannelType.text],
+                       placeholder="🔎 Search Anime Claim Logs Channel", min_values=1, max_values=1, row=2)
+    async def catch_log_channel(self, interaction, select):
+        channel = select.values[0]
+        await update_config(self.guild_id, catch_log_channel_id=channel.id)
+        await animate_interaction_success(interaction, "Anime Claim Logs Saved!", f"Card claim reports will be sent to {channel.mention} 🌸", PINK, "🧾  ✧  🎴  ✧  💗")
+
+    @discord.ui.select(cls=discord.ui.ChannelSelect, channel_types=[discord.ChannelType.text],
+                       placeholder="🔎 Search Weekly Anime Top 10 Channel", min_values=1, max_values=1, row=3)
+    async def weekly_leaderboard_channel(self, interaction, select):
+        channel = select.values[0]
+        await update_config(self.guild_id, weekly_leaderboard_channel_id=channel.id, weekly_leaderboard_next_at=time.time() + 7 * 86400)
+        await animate_interaction_success(interaction, "Weekly Anime Top 10 Saved!", f"Weekly Anime Top 10 will post in {channel.mention} every 7 days. 🏆", PINK, "📅  ✧  🎴  ✧  💗")
 
 
 class TimerConfigView(discord.ui.View):
@@ -576,6 +581,17 @@ async def leaderboard_embed(guild_id):
     return embed
 
 
+async def weekly_leaderboard_embed(guild_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("SELECT user_id,COUNT(*) AS claims FROM anime_spawn_claims WHERE guild_id=? AND claimed_at>=? GROUP BY user_id ORDER BY claims DESC,user_id ASC LIMIT 10",
+            (guild_id, time.time() - 7 * 86400))
+        rows = await cur.fetchall()
+    embed = discord.Embed(title="📅 Weekly Anime Card Top 10", color=PINK, timestamp=discord.utils.utcnow())
+    embed.description = "\n".join(f"**#{rank}** <@{user_id}> — **{claims}** cards claimed this week" for rank, (user_id, claims) in enumerate(rows, 1)) or "No Anime Cards claimed this week yet! 🎴"
+    embed.set_footer(text="LOVE Anime Cards • Last 7 days ♡")
+    return embed
+
+
 async def post_leaderboard(bot, guild_id):
     cfg = await get_config(guild_id)
     channel_id = cfg.get("leaderboard_channel_id")
@@ -618,10 +634,28 @@ async def run_spawn_scheduler(bot, now=None):
     """
     now = time.time() if now is None else now
     async with aiosqlite.connect(DB_PATH) as db:
-        cur = await db.execute("SELECT guild_id,next_spawn_at FROM anime_guild_config WHERE enabled=1")
+        cur = await db.execute("SELECT guild_id,next_spawn_at,weekly_leaderboard_next_at,enabled FROM anime_guild_config WHERE enabled=1 OR weekly_leaderboard_next_at>0")
         due = await cur.fetchall()
-    for guild_id, next_spawn_at in due:
-        if is_spawn_due(next_spawn_at, now):
+    for guild_id, next_spawn_at, weekly_next_at, enabled in due:
+        if weekly_next_at and weekly_next_at <= now:
+            cfg = await get_config(guild_id)
+            channel_id = cfg.get("weekly_leaderboard_channel_id")
+            channel = bot.get_channel(channel_id) if channel_id else None
+            if channel_id and not isinstance(channel, discord.TextChannel):
+                try:
+                    channel = await bot.fetch_channel(channel_id)
+                except (discord.HTTPException, discord.NotFound, discord.Forbidden):
+                    channel = None
+            if isinstance(channel, discord.TextChannel):
+                try:
+                    await channel.send(embed=await weekly_leaderboard_embed(guild_id))
+                    await update_config(guild_id, weekly_leaderboard_next_at=now + 7 * 86400)
+                except discord.HTTPException:
+                    log.exception("Anime weekly leaderboard post failed for guild %s", guild_id)
+                    await update_config(guild_id, weekly_leaderboard_next_at=now + 300)
+            elif channel_id:
+                await update_config(guild_id, weekly_leaderboard_next_at=now + 300)
+        if enabled and is_spawn_due(next_spawn_at, now):
             try:
                 ok, message = await spawn_card(bot, guild_id)
                 if not ok:
@@ -682,6 +716,8 @@ def register_commands(bot):
                 "view collections and rankings, or toggle automatic spawns.\n\n"
                 f"**Spawn channel:** {format_channel_setting(cfg['spawn_channel_id'])}\n"
                 f"**Leaderboard:** {format_channel_setting(cfg['leaderboard_channel_id'])}\n"
+                f"**Claim logs:** {format_channel_setting(cfg.get('catch_log_channel_id'))}\n"
+                f"**Weekly Top 10:** {format_channel_setting(cfg.get('weekly_leaderboard_channel_id'))}\n"
                 f"**Timer:** {cfg['interval_seconds'] // 60} minutes\n"
                 f"**Auto spawn:** {'ON' if cfg['enabled'] else 'OFF'}"
             ),

@@ -1,6 +1,7 @@
 import asyncio
 import tempfile
 import unittest
+import inspect
 from pathlib import Path
 
 import pokemon_game
@@ -100,6 +101,23 @@ class PokemonGamePersistenceTests(unittest.TestCase):
             pokemon_game.pokemon_power({"level": 5, "pokemon_id": 25}),
             pokemon_game.pokemon_power({"level": 1, "pokemon_id": 25}),
         )
+
+    def test_catch_button_is_one_click_and_does_not_open_name_modal(self):
+        source = inspect.getsource(pokemon_game.WildCatchView.catch_button)
+        self.assertIn("catch_wild(self.guild_id, interaction.user.id, self.pokemon_name)", source)
+        self.assertNotIn("send_modal", source)
+        self.assertNotIn("WildCatchNameModal", inspect.getsource(pokemon_game))
+
+    def test_new_log_and_leaderboard_channel_settings_persist(self):
+        async def run():
+            await pokemon_game.save_config(5, catch_log_channel_id=101, leaderboard_channel_id=102,
+                weekly_leaderboard_channel_id=103, weekly_leaderboard_next_at=999)
+            cfg = await pokemon_game.get_config(5)
+            self.assertEqual(cfg["catch_log_channel_id"], 101)
+            self.assertEqual(cfg["leaderboard_channel_id"], 102)
+            self.assertEqual(cfg["weekly_leaderboard_channel_id"], 103)
+            self.assertEqual(cfg["weekly_leaderboard_next_at"], 999)
+        asyncio.run(run())
 
 
 if __name__ == "__main__":

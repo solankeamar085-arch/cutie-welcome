@@ -411,6 +411,28 @@ class SpawnCardView(discord.ui.View):
         await interaction.response.send_modal(CollectAnimeModal(self.guild_id, self.name, self.series, self.message_id))
 
 
+async def log_anime_claim(bot, guild_id, member, character_name, anime_title):
+    cfg = await get_config(guild_id)
+    channel_id = cfg.get("catch_log_channel_id")
+    channel = bot.get_channel(channel_id) if channel_id else None
+    if channel_id and not isinstance(channel, discord.TextChannel):
+        try:
+            channel = await bot.fetch_channel(channel_id)
+        except (discord.HTTPException, discord.NotFound, discord.Forbidden):
+            channel = None
+    if not isinstance(channel, discord.TextChannel):
+        return
+    embed = discord.Embed(title="🎴 Anime Card Claim Log", color=PINK,
+        description=f"**Member:** {member.mention} ({discord.utils.escape_markdown(member.display_name)})\n**Card:** {discord.utils.escape_markdown(character_name)}\n**Anime:** {discord.utils.escape_markdown(anime_title)}",
+        timestamp=discord.utils.utcnow())
+    embed.set_thumbnail(url=member.display_avatar.url)
+    embed.set_footer(text="LOVE Anime Cards • Claim activity ♡")
+    try:
+        await channel.send(embed=embed)
+    except discord.HTTPException:
+        log.exception("Could not post Anime claim log in guild %s", guild_id)
+
+
 class ChannelConfigView(discord.ui.View):
     async def interaction_check(self, interaction: discord.Interaction):
         if interaction.guild_id != self.guild_id or not interaction.user.guild_permissions.manage_guild:
@@ -438,6 +460,20 @@ class ChannelConfigView(discord.ui.View):
         channel = select.values[0]
         await update_config(self.guild_id, leaderboard_channel_id=channel.id)
         await animate_interaction_success(interaction, "Anime Leaderboard Channel Saved!", f"The Anime leaderboard will use {channel.mention} 🏆", PINK, "🏆  ✧  📚  ✧  💗")
+
+    @discord.ui.select(cls=discord.ui.ChannelSelect, channel_types=[discord.ChannelType.text],
+                       placeholder="🔎 Search Anime Claim Logs Channel", min_values=1, max_values=1, row=2)
+    async def catch_log_channel(self, interaction, select):
+        channel = select.values[0]
+        await update_config(self.guild_id, catch_log_channel_id=channel.id)
+        await animate_interaction_success(interaction, "Anime Claim Logs Saved!", f"Card claim reports will be sent to {channel.mention} 🌸", PINK, "🧾  ✧  🎴  ✧  💗")
+
+    @discord.ui.select(cls=discord.ui.ChannelSelect, channel_types=[discord.ChannelType.text],
+                       placeholder="🔎 Search Weekly Anime Top 10 Channel", min_values=1, max_values=1, row=3)
+    async def weekly_leaderboard_channel(self, interaction, select):
+        channel = select.values[0]
+        await update_config(self.guild_id, leaderboard_channel_id=channel.id, weekly_leaderboard_next_at=time.time() + 7 * 86400)
+        await animate_interaction_success(interaction, "Weekly Anime Top 10 Saved!", f"Weekly Anime Top 10 will post in {channel.mention} every 7 days. 🏆", PINK, "📅  ✧  🎴  ✧  💗")
 
 
 class TimerConfigView(discord.ui.View):

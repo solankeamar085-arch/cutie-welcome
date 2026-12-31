@@ -81,13 +81,13 @@ def make_interaction_command(command_name: str, api_action: str, caption_key: st
             gif_url = await fetch_gif(api_action)
             caption = build_caption(command_name, ctx.author.mention, user.mention)
             embed = discord.Embed(
-                title=f"୨୧ CUTIE • {caption_key.upper()} ♡",
+                title=f"୨୧ LOVE • {caption_key.upper()} ♡",
                 description=caption,
                 color=discord.Color(0xF4B8D7),
                 timestamp=discord.utils.utcnow(),
             )
             embed.set_image(url=gif_url)
-            embed.set_footer(text="୨୧ CUTIE • cute moments, kind vibes ♡")
+            embed.set_footer(text="୨୧ LOVE • cute moments, kind vibes ♡")
             sent = await ctx.send(embed=embed, allowed_mentions=discord.AllowedMentions(users=[ctx.author, user], roles=False, everyone=False))
             try:
                 await ctx.message.delete()
@@ -102,6 +102,6 @@ def make_interaction_command(command_name: str, api_action: str, caption_key: st
 
 
 def register_commands(bot: commands.Bot):
-    """Register message-prefix commands such as C.kiss @member, not slash commands."""
+    """Register message-prefix commands such as L.kiss @member, not slash commands."""
     for command_name, (api_action, caption_key, _message) in GIF_ACTIONS.items():
         bot.add_command(make_interaction_command(command_name, api_action, caption_key))

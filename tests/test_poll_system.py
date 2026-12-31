@@ -1,4 +1,4 @@
-"""Tests for CUTIE Poll System configuration, validation and persistent UI."""
+"""Tests for LOVE Poll System configuration, validation and persistent UI."""
 import asyncio
 import json
 import tempfile

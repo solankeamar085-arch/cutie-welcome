@@ -239,7 +239,7 @@ async def cute_help(interaction: discord.Interaction):
         command_rows.append((category, "/" + path, description))
 
     for action in sorted(cute_interactions.GIF_ACTIONS):
-        command_rows.append(("💞 Prefix GIF interactions", "L." + action[1:] + " @member, "Cute GIF interaction"))
+        command_rows.append(("💞 Prefix GIF interactions", "L." + action[1:] + " @member", "Cute GIF interaction"))
 
     page_size = 7
     pages = [command_rows[index:index + page_size] for index in range(0, len(command_rows), page_size)] or [[]]

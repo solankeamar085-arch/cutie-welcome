@@ -388,29 +388,6 @@ class SpawnCardView(discord.ui.View):
         await post_leaderboard(interaction.client, self.guild_id)
 
 
-class SpawnCardView(discord.ui.View):
-    def __init__(self, guild_id, name, series, message_id=None):
-        super().__init__(timeout=None)
-        self.guild_id, self.name, self.series, self.message_id = guild_id, name, series, message_id
-
-    @discord.ui.button(label="Collect Card", emoji="💗", style=discord.ButtonStyle.primary, custom_id="anime:collect")
-    async def collect(self, interaction: discord.Interaction, button: discord.ui.Button):
-        if not interaction.guild:
-            return await interaction.response.send_message("Use this inside a server.", ephemeral=True)
-        # Reject expired/replaced cards before opening a modal; modal submission
-        # repeats this check to protect against expiry while the modal is open.
-        async with aiosqlite.connect(DB_PATH) as db:
-            cur = await db.execute(
-                "SELECT expires_at,message_id FROM anime_active_spawn WHERE guild_id=?",
-                (self.guild_id,),
-            )
-            active = await cur.fetchone()
-        if not active or active[0] <= time.time() or active[1] != self.message_id:
-            return await interaction.response.send_message(
-                "This Anime Card has expired or been replaced. Wait for the next spawn! 🌸",
-                ephemeral=True,
-            )
-        await interaction.response.send_modal(CollectAnimeModal(self.guild_id, self.name, self.series, self.message_id))
 
 
 async def log_anime_claim(bot, guild_id, member, character_name, anime_title):

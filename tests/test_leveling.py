@@ -275,6 +275,14 @@ class LevelingTests(unittest.TestCase):
             self.assertEqual(cfg["weekly_leaderboard_last_post"], "2026-12-20")
         asyncio.run(run())
 
+    def test_all_level_and_ranked_saved_upload_actions_use_animation(self):
+        source = Path(leveling.__file__).read_text(encoding="utf-8")
+        for marker in ("Level-Up Channel Saved!", "Level Reward Saved!", "Level Reward Removed!",
+                       "Leaderboard Design Saved!", "Leaderboard Banner Saved!", "Ranked Card Banner Saved!"):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, source)
+        self.assertIn("await animate_interaction_success", source)
+
     def test_leaderboard_success_actions_use_animated_success_helper(self):
         source = Path(leveling.__file__).read_text(encoding="utf-8")
         studio = source[source.index("class LeaderboardChannelSelect"):source.index("async def leaderboard_embed")]

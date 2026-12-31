@@ -139,9 +139,9 @@ def panel_embed(cfg: dict) -> discord.Embed:
         return f"{state} • {channel}"
 
     embed = discord.Embed(
-        title="୨୧ CUTIE • ChannelGuard",
+        title="୨୧ LOVE • ChannelGuard",
         description=(
-            "Set up three purpose-only channels. CUTIE automatically removes messages "
+            "Set up three purpose-only channels. LOVE automatically removes messages "
             "that don't match the selected channel's rules. Choose a channel below, "
             "then use the ON/OFF buttons. 💗"
         ),
@@ -152,7 +152,7 @@ def panel_embed(cfg: dict) -> discord.Embed:
     embed.add_field(name="🔢 Counting", value=channel_line(cfg["count_channel_id"], cfg["count_enabled"]), inline=False)
     embed.add_field(name="Next count", value=str(cfg["count_next"]), inline=True)
     embed.add_field(name="Last counter", value=f"<@{cfg['count_last_user']}>" if cfg["count_last_user"] else "None yet", inline=True)
-    embed.set_footer(text="CUTIE • ChannelGuard settings are saved per server")
+    embed.set_footer(text="LOVE • ChannelGuard settings are saved per server")
     return embed
 
 
@@ -282,7 +282,7 @@ async def handle_message(message: discord.Message):
             except discord.HTTPException:
                 log.debug("Could not add count success reaction to message %s", message.id)
             success_embed = discord.Embed(
-                title="୨୧ CUTIE • Count Accepted! ✨",
+                title="୨୧ LOVE • Count Accepted! ✨",
                 description=(
                     f"Thanks, **{message.author.display_name}**! 💗\n\n"
                     f"**{expected}** ･ﾟ✧\n"
@@ -314,7 +314,7 @@ async def handle_message(message: discord.Message):
 
 async def setup(bot):
     await init_db()
-    group = app_commands.Group(name="channelguard", description="CUTIE purpose-only channel controls")
+    group = app_commands.Group(name="channelguard", description="LOVE purpose-only channel controls")
 
     @group.command(name="setup", description="Open the three-channel ChannelGuard control panel")
     @app_commands.guild_only()

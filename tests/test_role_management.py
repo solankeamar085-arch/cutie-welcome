@@ -1,4 +1,4 @@
-"""Unit tests for CUTIE's protected role-management panel helpers."""
+"""Unit tests for LOVE's protected role-management panel helpers."""
 import unittest
 import discord
 import role_management as roles

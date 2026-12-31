@@ -484,7 +484,7 @@ class RewardRoleSelect(discord.ui.RoleSelect):
                 f"{role.mention} is already assigned to another level. Remove/change that reward first 💗",
                 ephemeral=True
             )
-        await animate_interaction_success(i, "Level Reward Saved!", f"Reward role: {role.mention} at **Level {self.view.level}** 🎁\\nUse **Add Another Role** in the studio to configure more levels.", 0xBFE8D0, "🎁  ✧  ⭐  ✧  💗")
+        await animate_interaction_success(i, "Level Reward Saved!", f"Reward role: {role.mention} at **Level {self.view.level}** 🎁\nUse **Add Another Role** in the studio to configure more levels.", 0xBFE8D0, "🎁  ✧  ⭐  ✧  💗")
 
 
 class RemoveRewardModal(discord.ui.Modal, title="🧹 Remove Level Reward"):

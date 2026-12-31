@@ -142,16 +142,16 @@ async def clear_command(ctx, member: discord.Member = None):
         )
     bot_member = ctx.guild.me
     if bot_member is None:
-        return await ctx.reply("⚠️ CUTIE couldn't resolve its server member permissions.", mention_author=False)
+        return await ctx.reply("⚠️ LOVE couldn't resolve its server member permissions.", mention_author=False)
     bot_permissions = ctx.channel.permissions_for(bot_member)
     if not bot_permissions.view_channel or not bot_permissions.read_message_history:
         return await ctx.reply(
-            "⚠️ CUTIE needs **View Channel** and **Read Message History** permissions in this channel.",
+            "⚠️ LOVE needs **View Channel** and **Read Message History** permissions in this channel.",
             mention_author=False,
         )
     if not bot_permissions.manage_messages:
         return await ctx.reply(
-            "⚠️ CUTIE needs **Manage Messages** permission in this channel.",
+            "⚠️ LOVE needs **Manage Messages** permission in this channel.",
             mention_author=False,
         )
     if member is not None and member.bot:
@@ -159,7 +159,7 @@ async def clear_command(ctx, member: discord.Member = None):
 
     scope = f"only messages sent by {member.mention}" if member else "all messages in this channel"
     embed = discord.Embed(
-        title="୨୧ CUTIE • Clear Messages",
+        title="୨୧ LOVE • Clear Messages",
         description=(
             f"Are you sure you want to delete **{scope}**?\n\n"
             "📍 This affects only the current channel.\n"

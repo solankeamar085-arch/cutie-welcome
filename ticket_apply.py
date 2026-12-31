@@ -764,7 +764,7 @@ class TicketControls(discord.ui.View):
                 return await i.response.send_message("This ticket is already closed 🌷",ephemeral=True)
             claimed=i.guild.get_member(current["claimed_by"]) if current["claimed_by"] else None
             return await i.response.send_message(f"Already claimed by {claimed.mention if claimed else 'another staff member'} 💗",ephemeral=True)
-        await i.response.send_message(embed=embed("🙋 Ticket Claimed",f"{i.user.mention} is handling this ticket 💗",color=PURPLE))
+        await animate_interaction_success(i, "Ticket Claimed!", f"{i.user.mention} is handling this ticket 💗", 0xECA9D2, "🙋  ✧  🎫  ✧  💗")
     @discord.ui.button(label="Close & Transcript",emoji="🔒",style=discord.ButtonStyle.danger,custom_id="cutie:ticket:close")
     async def close(self,i,b):
         row=await self.ticket_row(i)
@@ -846,7 +846,7 @@ class TicketControls(discord.ui.View):
         if not final_message_sent: details.append("close notice could not be posted")
         if not transcript_sent: details.append("transcript delivery failed or no log channel is set")
         if details: await i.followup.send("Ticket status is closed in LOVE's database, but: "+", ".join(details)+". Please check bot permissions and host logs 🌷",ephemeral=True)
-        else: await i.followup.send("Ticket closed, channel locked, and transcript sent to the configured log channel 💗",ephemeral=True)
+        else: await animated_success(i, "Ticket Closed Successfully!", "Ticket status saved, channel locked, and transcript sent to the configured log channel 💗")
 
 
 class ApplyOpenView(discord.ui.View):

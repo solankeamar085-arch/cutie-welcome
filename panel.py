@@ -124,7 +124,7 @@ class BasePanel(discord.ui.View):
             b.disabled=False
             b.label="Refresh"
             await i.message.edit(embed=section_embed(i.guild,s,self.section),view=self)
-            await i.followup.send("✨ Refreshed successfully! Your LOVE panel is all fresh and ready 💗",ephemeral=True)
+            await send_followup_success(i, "Panel Refreshed!", "Your LOVE setup panel is up to date and ready 💗", 0xECA9D2, "🔄  ✧  🌸  ✧  💗")
         except Exception:
             # Restore the button and show a clear error instead of leaving
             # users staring at a permanent loading panel.

@@ -173,7 +173,7 @@ async def catch_wild(guild_id: int, user_id: int, pokemon_name: str) -> Optional
         profile = await cur.fetchone()
         if not profile or not profile["started"]:
             await db.rollback()
-            raise PermissionError("Start your journey first with C.start and choose a starter Pokémon. 🌱")
+            raise PermissionError("Start your journey first with L.start and choose a starter Pokémon. 🌱")
         await db.execute("""
             INSERT INTO pokemon_owned(guild_id,user_id,pokemon_name,pokemon_id,level,xp,caught_at,is_starter)
             VALUES(?,?,?,?,1,0,?,0)
@@ -410,10 +410,10 @@ class StarterView(discord.ui.View):
         pokemon_id = STARTER_CHOICES[name]
         ok = await choose_starter(self.guild_id, self.user_id, name.title(), pokemon_id)
         if not ok:
-            await interaction.response.edit_message(content="Your Pokémon journey has already started! Use C.pokemon to view your collection.", embed=None, view=None)
+            await interaction.response.edit_message(content="Your Pokémon journey has already started! Use L.pokemon to view your collection.", embed=None, view=None)
             return
         sprite = ANIMATED_SPRITE.format(pokemon_id=pokemon_id)
-        embed = pokemon_embed(name.title(), sprite, f"**{discord.utils.escape_markdown(interaction.user.display_name)}**, your journey begins with **{name.title()}**!\n\nUse C.catch pokemon-name when a wild Pokémon appears, and C.battle @member to challenge another trainer.", "🎉 Starter chosen!")
+        embed = pokemon_embed(name.title(), sprite, f"**{discord.utils.escape_markdown(interaction.user.display_name)}**, your journey begins with **{name.title()}**!\n\nUse L.catch pokemon-name when a wild Pokémon appears, and L.battle @member to challenge another trainer.", "🎉 Starter chosen!")
         await interaction.response.edit_message(embed=embed, content=None, view=None)
 
     @discord.ui.button(label="Bulbasaur", emoji="🌱", style=discord.ButtonStyle.success)
@@ -490,7 +490,7 @@ async def send_leaderboard(interaction: discord.Interaction):
     rows = await leaderboard(interaction.guild.id)
     embed = discord.Embed(title="🏆 Pokémon Trainer Leaderboard", color=discord.Color(0xF4B8D7))
     if not rows:
-        embed.description = "No trainers yet. Use C.start to begin your journey! 🌱"
+        embed.description = "No trainers yet. Use L.start to begin your journey! 🌱"
     else:
         lines = []
         for rank, row in enumerate(rows, 1):
@@ -581,10 +581,10 @@ class PokemonGame:
             return await ctx.send("Start your Pokémon journey inside a server. 🌱")
         profile = await get_profile(ctx.guild.id, ctx.author.id)
         if profile.get("started"):
-            return await ctx.send("Your Pokémon journey already started! Use C.pokemon to see your collection. 🎀")
+            return await ctx.send("Your Pokémon journey already started! Use L.pokemon to see your collection. 🎀")
         embed = discord.Embed(
             title="🌿 LOVE Pokémon • Trainer Rules",
-            description="Welcome, Trainer!\n\n• Choose one starter Pokémon below.\n• Wild Pokémon spawn in the configured server channel.\n• Catch them with C.catch pokemon-name before they disappear.\n• Battle other trainers with C.battle @member.\n• Pokémon gain levels and strength from battles.\n• Be kind, play fair, and have fun! 💗\n\n**Choose your first Pokémon:**",
+            description="Welcome, Trainer!\n\n• Choose one starter Pokémon below.\n• Wild Pokémon spawn in the configured server channel.\n• Catch them with L.catch pokemon-name before they disappear.\n• Battle other trainers with L.battle @member.\n• Pokémon gain levels and strength from battles.\n• Be kind, play fair, and have fun! 💗\n\n**Choose your first Pokémon:**",
             color=discord.Color(0xA7D8F4),
         )
         await ctx.send(embed=embed, view=StarterView(ctx.guild.id, ctx.author.id))
@@ -594,7 +594,7 @@ class PokemonGame:
             return await ctx.send("Use this inside a server. 🌿")
         profile = await get_profile(ctx.guild.id, ctx.author.id)
         if not profile.get("started"):
-            return await ctx.send("Start first with C.start and choose your starter Pokémon! 🌱")
+            return await ctx.send("Start first with L.start and choose your starter Pokémon! 🌱")
         collection = await get_collection(ctx.guild.id, ctx.author.id)
         embed = discord.Embed(title=f"🎒 {discord.utils.escape_markdown(ctx.author.display_name)} • Pokémon Collection", color=discord.Color(0xA7D8F4))
         if not collection:
@@ -609,11 +609,11 @@ class PokemonGame:
         if not ctx.guild:
             return await ctx.send("Trainer battles work inside a server only. ⚔️")
         if not opponent or opponent.bot or opponent.id == ctx.author.id:
-            return await ctx.send("Challenge another trainer with C.battle @member. ⚔️")
+            return await ctx.send("Challenge another trainer with L.battle @member. ⚔️")
         challenger = await get_collection(ctx.guild.id, ctx.author.id)
         defender = await get_collection(ctx.guild.id, opponent.id)
         if not challenger or not defender:
-            return await ctx.send("Both trainers need to start with C.start and own at least one Pokémon.")
+            return await ctx.send("Both trainers need to start with L.start and own at least one Pokémon.")
         remaining = await claim_battle_cooldown(ctx.guild.id, [ctx.author.id, opponent.id], 60)
         if remaining:
             return await ctx.send(f"Both trainers need to wait **{remaining}s** before another battle. ⚔️")

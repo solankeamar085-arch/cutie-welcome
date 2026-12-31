@@ -6,7 +6,7 @@ import success_messages
 
 
 class SuccessMessageTests(unittest.TestCase):
-    def test_success_embed_contains_feature_result_and_cutie_footer(self):
+    def test_success_embed_contains_feature_result_and_love_footer(self):
         embed = success_messages.success_embed(
             "Role Created!",
             "The Moderator role is ready.",

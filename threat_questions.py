@@ -1,4 +1,4 @@
-"""CUTIE Threat/Question system: per-guild channel, role and reaction setup."""
+"""LOVE Threat/Question system: per-guild channel, role and reaction setup."""
 import asyncio
 import logging
 import re
@@ -81,8 +81,8 @@ def panel_embed(guild_id):
         f"**Reaction Emojis:** {cfg['reaction_emojis']}",
         f"**Status:** {'Enabled' if cfg['enabled'] else 'Disabled'}",
     ])
-    e = discord.Embed(title="୨୧ CUTIE • THREAT / QUESTION STUDIO ♡", description=description, color=discord.Color(PINK))
-    e.set_footer(text="CUTIE • Threat & Questions • Settings persist after restart ♡")
+    e = discord.Embed(title="୨୧ LOVE • THREAT / QUESTION STUDIO ♡", description=description, color=discord.Color(PINK))
+    e.set_footer(text="LOVE • Threat & Questions • Settings persist after restart ♡")
     return e
 
 
@@ -178,7 +178,7 @@ class StaffRoleSelect(BaseRoleSelect):
     config_key, label = "staff_role_id", "Threat Staff Role"
 
 
-class EmojiModal(discord.ui.Modal, title="🌸 CUTIE • Reaction Emojis"):
+class EmojiModal(discord.ui.Modal, title="🌸 LOVE • Reaction Emojis"):
     emojis = discord.ui.TextInput(
         label="Emoji list (comma-separated)",
         placeholder="💗, 🌸, ✨ or custom server emojis",
@@ -202,7 +202,7 @@ class EmojiModal(discord.ui.Modal, title="🌸 CUTIE • Reaction Emojis"):
         await animate_interaction_success(i, "Reaction Emojis Saved!", f"Saved {len(values)} reaction emoji(s). They'll be added to new question posts. 🌸", PINK, "🌸  ✧  💗  ✧  ✨")
 
 
-class QuestionModal(discord.ui.Modal, title="୨୧ CUTIE • Submit a Question"):
+class QuestionModal(discord.ui.Modal, title="୨୧ LOVE • Submit a Question"):
     question = discord.ui.TextInput(label="Your question", placeholder="Write a clear question for the server…",
                                     style=discord.TextStyle.paragraph, min_length=5, max_length=1800)
     def __init__(self, guild_id):
@@ -226,7 +226,7 @@ class QuestionModal(discord.ui.Modal, title="୨୧ CUTIE • Submit a Question"
         question_text = self.question.value.strip()
         card = discord.Embed(title="୨୧ Community Question ♡", description=question_text, color=discord.Color(PINK))
         card.add_field(name="Asked by", value=i.user.mention, inline=True)
-        card.set_footer(text=f"CUTIE • Questions • User ID {i.user.id}")
+        card.set_footer(text=f"LOVE • Questions • User ID {i.user.id}")
         try:
             starter = await thread_channel.send(
                 embed=discord.Embed(title="💬 Discussion thread", description=question_text[:4000], color=discord.Color(PINK)),
@@ -243,7 +243,7 @@ class QuestionModal(discord.ui.Modal, title="୨୧ CUTIE • Submit a Question"
             await i.followup.send(f"Your question was posted! 💗\nQuestion: {published.jump_url}\nDiscussion: {thread.jump_url}", ephemeral=True)
         except (discord.Forbidden, discord.HTTPException):
             log.exception("Threat question publishing failed for guild %s", i.guild_id)
-            await i.followup.send("I couldn't publish this question. Check CUTIE's Send Messages, Embed Links, Create Public Threads and Send Messages in Threads permissions in both channels. ♡", ephemeral=True)
+            await i.followup.send("I couldn't publish this question. Check LOVE's Send Messages, Embed Links, Create Public Threads and Send Messages in Threads permissions in both channels. ♡", ephemeral=True)
 
 
 
@@ -266,7 +266,7 @@ async def handle_message(message: discord.Message):
         try:
             await message.delete()
             reminder = await message.channel.send(
-                f"୨୧ **CUTIE • Question Reminder** ♡\n{message.author.mention} Please add a question mark **(?)** at the end of your question so it can be accepted. 💗",
+                f"୨୧ **LOVE • Question Reminder** ♡\n{message.author.mention} Please add a question mark **(?)** at the end of your question so it can be accepted. 💗",
                 allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False),
             )
             await asyncio.sleep(5)
@@ -308,9 +308,9 @@ async def handle_message(message: discord.Message):
         log.exception("Automatic Threat thread creation failed for message %s in channel %s (guild %s)", message.id, message.channel.id, message.guild.id)
 
 def register_commands(bot: commands.Bot):
-    group = app_commands.Group(name="threat", description="CUTIE question and discussion thread tools")
+    group = app_commands.Group(name="threat", description="LOVE question and discussion thread tools")
 
-    @group.command(name="setup", description="Open CUTIE Threat / Question configuration")
+    @group.command(name="setup", description="Open LOVE Threat / Question configuration")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)
     async def threat_setup(i: discord.Interaction):

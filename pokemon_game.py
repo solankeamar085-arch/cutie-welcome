@@ -403,9 +403,11 @@ async def log_pokemon_catch(bot, guild_id: int, member, pokemon_name: str):
         except (discord.HTTPException, discord.NotFound, discord.Forbidden):
             channel = None
     if isinstance(channel, discord.TextChannel):
-        embed = discord.Embed(title="🎉 Pokémon Catch Log", color=discord.Color(0xA7D8F4), description=f"**Trainer:** {member.mention} ({discord.utils.escape_markdown(member.display_name)})\n**Caught:** {discord.utils.escape_markdown(pokemon_name)}", timestamp=discord.utils.utcnow())
-    embed.set_thumbnail(url=member.display_avatar.url)
-    embed.set_footer(text="LOVE Pokémon • Catch activity ♡")
+        embed = discord.Embed(title="🎉 Pokémon Catch Log", color=discord.Color(0xA7D8F4),
+            description=f"**Trainer:** {member.mention} ({discord.utils.escape_markdown(member.display_name)})\n**Caught:** {discord.utils.escape_markdown(pokemon_name)}",
+            timestamp=discord.utils.utcnow())
+        embed.set_thumbnail(url=member.display_avatar.url)
+        embed.set_footer(text="LOVE Pokémon • Catch activity ♡")
         try:
             await channel.send(embed=embed)
         except discord.HTTPException:

@@ -333,7 +333,7 @@ class HomePanel(discord.ui.View):
             b.disabled=False
             b.label="Refresh"
             await i.message.edit(embed=home_embed(i.guild,s),view=self)
-            await i.followup.send("✨ Refreshed successfully! Your LOVE panel is all fresh and ready 💗",ephemeral=True)
+            await send_followup_success(i, "Panel Refreshed!", "Your LOVE setup panel is up to date and ready 💗", 0xECA9D2, "🔄  ✧  🌸  ✧  💗")
         except Exception:
             # Keep the local view usable even if refreshing settings or editing
             # the message fails. The interaction may already have expired.

@@ -523,7 +523,7 @@ class LeaderboardModal(discord.ui.Modal, title="🏆 Customize Leaderboard"):
                           leaderboard_description=self.description.value.strip(),
                           leaderboard_footer=self.footer.value.strip(),
                           leaderboard_banner_url=url or None)
-        await i.response.send_message("Leaderboard design saved 🎨", ephemeral=True)
+        await animate_interaction_success(i, "Leaderboard Design Saved!", "Title, description, footer and layout preferences are saved. 🎨", 0xBFE8D0, "🎨  ✧  🏆  ✧  💗")
 
 
 class LeaderboardBannerUploadModal(discord.ui.Modal, title='🖼️ Upload Leaderboard Banner'):
@@ -542,7 +542,7 @@ class LeaderboardBannerUploadModal(discord.ui.Modal, title='🖼️ Upload Leade
         except (discord.HTTPException, IndexError):
             log.exception('Leaderboard banner upload failed in guild %s', self.guild_id)
             return await i.response.send_message('Banner upload failed. Check bot permissions and try again 💗', ephemeral=True)
-        await i.response.send_message('Leaderboard banner uploaded and saved! 🎀', ephemeral=True)
+        await animate_interaction_success(i, "Leaderboard Banner Saved!", "Uploaded banner is saved and ready for the leaderboard preview. 🎀", 0xBFE8D0, "🖼️  ✧  🏆  ✧  💗")
 
 
 class LeaderboardChannelSelect(discord.ui.ChannelSelect):
@@ -650,7 +650,7 @@ class RankedBannerUploadModal(discord.ui.Modal, title="🖼️ Upload Ranked Car
         except (discord.HTTPException, IndexError):
             log.exception("Failed to upload/save ranked card banner for guild %s", self.guild_id)
             return await i.response.send_message("Banner upload failed. Check bot permissions and try again 💗", ephemeral=True)
-        await i.response.send_message("Ranked Card banner uploaded and saved! 🎨 Image is posted in this channel for persistent storage. Use Preview My Card to check it.", ephemeral=True)
+        await animate_interaction_success(i, "Ranked Card Banner Saved!", "Image uploaded and saved for persistent storage. Use Preview My Card to check it. 🎨", 0xBFE8D0, "🖼️  ✧  🏆  ✧  💗")
 
 
 class RankedStudio(discord.ui.View):

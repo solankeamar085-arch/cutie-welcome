@@ -363,7 +363,7 @@ def pokemon_embed(name: str, sprite: str, description: str, title: str = "🌿 A
     else:
         embed.set_image(url=sprite)
     embed.set_thumbnail(url=sprite)
-    embed.set_footer(text="♡ LOVE Pokémon • Catch it with the command above • Gotta catch 'em all! ♡")
+    embed.set_footer(text="♡ LOVE Pokémon • Catch it with the button below • Gotta catch 'em all! ♡")
     return embed
 
 
@@ -433,7 +433,7 @@ class StarterView(discord.ui.View):
             await interaction.response.edit_message(content="Your Pokémon journey has already started! Use L.pokemon to view your collection.", embed=None, view=None)
             return
         sprite = ANIMATED_SPRITE.format(pokemon_id=pokemon_id)
-        embed = pokemon_embed(name.title(), sprite, f"**{discord.utils.escape_markdown(interaction.user.display_name)}**, your journey begins with **{name.title()}**!\n\nUse L.catch pokemon-name when a wild Pokémon appears, and L.battle @member to challenge another trainer.", "🎉 Starter chosen!")
+        embed = pokemon_embed(name.title(), sprite, f"**{discord.utils.escape_markdown(interaction.user.display_name)}**, your journey begins with **{name.title()}**!\n\nClick the Catch Pokémon button when a wild Pokémon appears, and use L.battle @member to challenge another trainer.", "🎉 Starter chosen!")
         await interaction.response.edit_message(embed=embed, content=None, view=None)
 
     @discord.ui.button(label="Bulbasaur", emoji="🌱", style=discord.ButtonStyle.success)
@@ -731,7 +731,7 @@ class PokemonGame:
                         continue
                     message = (
                         f"୨୧ **A wild {discord.utils.escape_markdown(pokemon['name'])} appeared!** 🌿\n\n"
-                        f"💞 **Catch:** **POKEMON**\n"
+                        f"💞 **Catch:** Click the **Catch Pokémon** button below!\n"
                         "*Quick, before it escapes! ⏳*"
                     )
                     embed = pokemon_embed(

@@ -172,6 +172,14 @@ class TicketApplyTests(unittest.TestCase):
         labels = {item.label for item in studio.children if hasattr(item, "label")}
         self.assertTrue({"Remove Ticket Banner", "Remove Apply Banner"}.issubset(labels))
 
+    def test_ticket_and_application_saved_results_use_animated_success(self):
+        source = Path(ticket_apply.__file__).read_text(encoding="utf-8")
+        for marker in ("Ticket Category Saved!", "Application Questions Saved!",
+                       "Application Decision Saved!", "Ticket Claimed!", "Ticket Closed Successfully!"):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, source)
+        self.assertIn("await animate_interaction_success", source)
+
     def test_ticket_close_state_is_recovered_after_restart(self):
         with ticket_apply.connect() as con:
             con.execute(

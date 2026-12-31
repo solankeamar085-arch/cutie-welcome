@@ -43,6 +43,13 @@ class ChannelGuardValidationTests(unittest.TestCase):
         self.assertTrue(moderator_bypass_allowed("media", False, True))
         self.assertFalse(moderator_bypass_allowed("link", False, False))
 
+    def test_accepted_count_notice_uses_staged_success_animation(self):
+        from pathlib import Path
+        import channel_guard
+        source = Path(channel_guard.__file__).read_text(encoding="utf-8")
+        self.assertIn("Count Accepted!", source)
+        self.assertIn("animate_prefix_success", source)
+
     def test_counting_requires_next_integer_and_different_user(self):
         self.assertTrue(valid_count_message("1", 0, 1, None, 101))
         self.assertTrue(valid_count_message("2", 0, 2, 101, 202))

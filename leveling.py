@@ -18,7 +18,7 @@ ACCENT = 0xECA9D2
 DEFAULT_LEVEL_MESSAGE = "🎉 {user} reached **Level {level}**! Keep chatting and enjoy your time here 💗"
 DEFAULT_RANK_TITLE = "{user} • Ranked Profile"
 DEFAULT_RANK_MESSAGE = "Level **{level}**  •  Rank **{rank}**  •  XP **{xp}**"
-DEFAULT_RANK_FOOTER = "CUTIE • Level & Ranked"
+DEFAULT_RANK_FOOTER = "LOVE • Level & Ranked"
 
 RANK_EMBLEMS = {
     "Unranked": "🌱", "Bronze": "🌼", "Silver": "🕊️",
@@ -66,11 +66,11 @@ async def init_db():
             announce_enabled INTEGER NOT NULL DEFAULT 1,
             rank_title TEXT NOT NULL DEFAULT '{user} • Ranked Profile',
             rank_message TEXT NOT NULL DEFAULT 'Level **{level}**  •  Rank **{rank}**  •  XP **{xp}**',
-            rank_footer TEXT NOT NULL DEFAULT 'CUTIE • Level & Ranked',
+            rank_footer TEXT NOT NULL DEFAULT 'LOVE • Level & Ranked',
             rank_banner_url TEXT,
             leaderboard_title TEXT NOT NULL DEFAULT '🏆 Level Leaderboard',
             leaderboard_description TEXT NOT NULL DEFAULT 'Top members by total XP',
-            leaderboard_footer TEXT NOT NULL DEFAULT 'CUTIE • Level & Ranked',
+            leaderboard_footer TEXT NOT NULL DEFAULT 'LOVE • Level & Ranked',
             leaderboard_banner_url TEXT,
             weekly_leaderboard_channel_id INTEGER,
             weekly_leaderboard_enabled INTEGER NOT NULL DEFAULT 0,
@@ -81,7 +81,7 @@ async def init_db():
         migrations = {
             "leaderboard_title": "TEXT NOT NULL DEFAULT '🏆 Level Leaderboard'",
             "leaderboard_description": "TEXT NOT NULL DEFAULT 'Top members by total XP'",
-            "leaderboard_footer": "TEXT NOT NULL DEFAULT 'CUTIE • Level & Ranked'",
+            "leaderboard_footer": "TEXT NOT NULL DEFAULT 'LOVE • Level & Ranked'",
             "leaderboard_banner_url": "TEXT",
             "weekly_leaderboard_channel_id": "INTEGER",
             "weekly_leaderboard_enabled": "INTEGER NOT NULL DEFAULT 0",
@@ -212,11 +212,11 @@ async def handle_message(message):
             log.warning("Configured level reward role %s is missing/invalid in guild %s", role_id, message.guild.id)
             continue
         if role >= message.guild.me.top_role:
-            log.warning("Cannot grant level reward %s: it is above/equal to CUTIE role in guild %s", role_id, message.guild.id)
+            log.warning("Cannot grant level reward %s: it is above/equal to LOVE role in guild %s", role_id, message.guild.id)
             continue
         try:
             if role not in message.author.roles:
-                await message.author.add_roles(role, reason=f"CUTIE level reward at level {new_level}")
+                await message.author.add_roles(role, reason=f"LOVE level reward at level {new_level}")
         except discord.HTTPException:
             log.exception("Failed to grant level reward %s to member %s", role_id, message.author.id)
     if not cfg.get("announce_enabled", 1):
@@ -283,7 +283,7 @@ def level_embed(member, xp, cfg):
 
 
 def panel_embed(title, description):
-    return discord.Embed(title=f"🎀 CUTIE • {title}", description=description, color=ACCENT)
+    return discord.Embed(title=f"🎀 LOVE • {title}", description=description, color=ACCENT)
 
 
 class LevelMessageModal(discord.ui.Modal, title="💌 Edit Level-Up Message"):
@@ -357,7 +357,7 @@ class LevelStudio(discord.ui.View):
         await i.response.send_message("Select the announcement channel:", view=LevelChannelPicker(self.guild_id), ephemeral=True)
     @discord.ui.button(label="Level Role Rewards", emoji="🎁", style=discord.ButtonStyle.success, row=1)
     async def rewards(self, i, b):
-        await i.response.send_message(embed=panel_embed("Level Role Rewards", "Choose a reward level and a role. CUTIE will award that role when a member reaches the level. Use the Role Reward button below."), view=RewardStudio(self.guild_id), ephemeral=True)
+        await i.response.send_message(embed=panel_embed("Level Role Rewards", "Choose a reward level and a role. LOVE will award that role when a member reaches the level. Use the Role Reward button below."), view=RewardStudio(self.guild_id), ephemeral=True)
     @discord.ui.button(label="XP Settings", emoji="⚙️", style=discord.ButtonStyle.secondary, row=2)
     async def xp_settings(self, i, b):
         await i.response.send_modal(XPSettingsModal(self.guild_id, await get_config(self.guild_id)))
@@ -379,7 +379,7 @@ class LevelStudio(discord.ui.View):
             )
         except discord.HTTPException:
             log.exception("Failed to send level-up test in guild %s", i.guild_id)
-            return await i.response.send_message("Could not send the test. Check CUTIE channel permissions and host logs 💗", ephemeral=True)
+            return await i.response.send_message("Could not send the test. Check LOVE channel permissions and host logs 💗", ephemeral=True)
         await i.response.send_message("Level-up test sent in " + channel.mention + ". You should receive a real mention notification 🧪", ephemeral=True)
     @discord.ui.button(label="Level Announcements", emoji="📣", style=discord.ButtonStyle.secondary, row=3)
     async def announcements(self, i, b):
@@ -474,7 +474,7 @@ class RewardRoleSelect(discord.ui.RoleSelect):
             return await i.response.send_message("Please select a normal, assignable server role 💗", ephemeral=True)
         if me is None or not me.guild_permissions.manage_roles or role >= me.top_role:
             return await i.response.send_message(
-                "CUTIE needs Manage Roles permission and its bot role must be above the selected reward role 💗",
+                "LOVE needs Manage Roles permission and its bot role must be above the selected reward role 💗",
                 ephemeral=True
             )
         try:
@@ -512,7 +512,7 @@ class LeaderboardModal(discord.ui.Modal, title="🏆 Customize Leaderboard"):
         self.guild_id = guild_id
         self.title_text.default = cfg.get("leaderboard_title") or "🏆 Level Leaderboard"
         self.description.default = cfg.get("leaderboard_description") or "Top members by total XP"
-        self.footer.default = cfg.get("leaderboard_footer") or "CUTIE • Level & Ranked"
+        self.footer.default = cfg.get("leaderboard_footer") or "LOVE • Level & Ranked"
         self.banner.default = cfg.get("leaderboard_banner_url") or ""
 
     async def on_submit(self, i):
@@ -537,7 +537,7 @@ class LeaderboardBannerUploadModal(discord.ui.Modal, title='🖼️ Upload Leade
         if attachment.content_type not in {'image/png', 'image/jpeg', 'image/gif', 'image/webp'} or attachment.size > 8 * 1024 * 1024:
             return await i.response.send_message('Upload PNG/JPG/GIF/WEBP under 8 MB 💗', ephemeral=True)
         try:
-            posted = await i.channel.send(content='🖼️ **CUTIE Leaderboard Banner** — uploaded by a server manager.', file=await attachment.to_file())
+            posted = await i.channel.send(content='🖼️ **LOVE Leaderboard Banner** — uploaded by a server manager.', file=await attachment.to_file())
             await save_config(self.guild_id, leaderboard_banner_url=posted.attachments[0].url)
         except (discord.HTTPException, IndexError):
             log.exception('Leaderboard banner upload failed in guild %s', self.guild_id)
@@ -643,7 +643,7 @@ class RankedBannerUploadModal(discord.ui.Modal, title="🖼️ Upload Ranked Car
             return await i.response.send_message("Try banner upload from a server text channel 💗", ephemeral=True)
         try:
             uploaded = await i.channel.send(
-                content="🖼️ **CUTIE Ranked Card Banner** — uploaded by a server manager.",
+                content="🖼️ **LOVE Ranked Card Banner** — uploaded by a server manager.",
                 file=await attachment.to_file()
             )
             await save_config(self.guild_id, rank_banner_url=uploaded.attachments[0].url)
@@ -675,7 +675,7 @@ class RankedStudio(discord.ui.View):
         cfg = await get_config(self.guild_id)
         xp = await get_member_xp(self.guild_id, i.user.id)
         embed = level_embed(i.user, xp, cfg)
-        await i.response.send_message(content="🧪 **CUTIE Ranked Card Test** — preview using your current level and XP.", embed=embed)
+        await i.response.send_message(content="🧪 **LOVE Ranked Card Test** — preview using your current level and XP.", embed=embed)
     @discord.ui.button(label="Home", emoji="🏠", style=discord.ButtonStyle.secondary, row=4)
     async def home(self, i, b):
         await i.response.edit_message(embed=level_home_embed(await get_config(self.guild_id)), view=LevelHome(self.guild_id))
@@ -708,7 +708,7 @@ class LevelHome(discord.ui.View):
         await i.response.edit_message(embed=level_home_embed(await get_config(self.guild_id)), view=self)
 
 
-level_group = app_commands.Group(name="levelranked", description="CUTIE Level, Ranked & Leaderboard Control Center")
+level_group = app_commands.Group(name="levelranked", description="LOVE Level, Ranked & Leaderboard Control Center")
 
 
 @level_group.command(name="setup", description="Open the all-in-one Level, Ranked & Leaderboard Control Center")
@@ -722,7 +722,7 @@ async def level_setup(interaction: discord.Interaction):
     await interaction.response.send_message(embed=home, view=LevelHome(interaction.guild_id), ephemeral=True)
 
 
-@level_group.command(name="rank", description="Show your or another member's CUTIE rank card")
+@level_group.command(name="rank", description="Show your or another member's LOVE rank card")
 @app_commands.guild_only()
 async def rank(interaction: discord.Interaction, member: discord.Member = None):
     member = member or interaction.user
@@ -731,7 +731,7 @@ async def rank(interaction: discord.Interaction, member: discord.Member = None):
     await interaction.response.send_message(embed=level_embed(member, xp, cfg))
 
 
-@level_group.command(name="leaderboard", description="Show the top 10 CUTIE level members")
+@level_group.command(name="leaderboard", description="Show the top 10 LOVE level members")
 @app_commands.guild_only()
 async def leaderboard(interaction: discord.Interaction):
     await interaction.response.send_message(

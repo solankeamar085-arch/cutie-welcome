@@ -372,6 +372,8 @@ async def embedmessage(interaction: discord.Interaction, banner: discord.Attachm
         cfg = config(interaction.guild_id)
     view = EmbedStudioView(interaction.guild_id)
     await interaction.response.send_message(embed=panel_embed(cfg, interaction.guild), view=view, ephemeral=True)
+    if banner:
+        await animate_interaction_success(interaction, "Embed Banner Saved!", "Your uploaded banner is saved on the host and ready for preview or publishing. 🖼️", ACCENT, "🖼️  ✧  📣  ✧  💗")
 
 
 def register_command(bot: commands.Bot):

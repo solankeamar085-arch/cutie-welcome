@@ -1,4 +1,4 @@
-"""One-time welcome card when CUTIE is added to a Discord server."""
+"""One-time welcome card when LOVE is added to a Discord server."""
 
 import logging
 
@@ -9,11 +9,11 @@ SUPPORT_INVITE = "https://discord.gg/JBsSWHm4vj"
 
 
 def build_bot_added_message(bot_avatar_url: str | None = None) -> tuple[discord.Embed, discord.ui.View]:
-    """Build a compact, polished welcome embed with CUTIE's avatar."""
+    """Build a compact, polished welcome embed with LOVE's avatar."""
     embed = discord.Embed(
-        title="୨୧  CUTIE IS HERE!",
+        title="୨୧  LOVE IS HERE!",
         description=(
-            "Thanks for inviting **CUTIE** to your server ♡\n"
+            "Thanks for inviting **LOVE** to your server ♡\n"
             "Your cute all-in-one companion is ready for welcome cards, community tools, "
             "fun interactions and server protection.\n\n"
             "Need help or want to meet the community?\n"
@@ -22,9 +22,9 @@ def build_bot_added_message(bot_avatar_url: str | None = None) -> tuple[discord.
         color=discord.Color(0xB9A2E8),
     )
     if bot_avatar_url:
-        embed.set_author(name="CUTIE ୨୧", icon_url=bot_avatar_url)
+        embed.set_author(name="LOVE ୨୧", icon_url=bot_avatar_url)
         embed.set_thumbnail(url=bot_avatar_url)
-    embed.set_footer(text="♡ CUTIE • made with care")
+    embed.set_footer(text="♡ LOVE • made with care")
     view = discord.ui.View(timeout=None)
     view.add_item(
         discord.ui.Button(
@@ -40,7 +40,7 @@ async def send_bot_added_welcome(guild: discord.Guild) -> bool:
     """Send the compact welcome card once on guild join, using a safe writable channel."""
     bot_member = guild.me
     if bot_member is None:
-        log.warning("Cannot resolve CUTIE's guild member in guild %s", guild.id)
+        log.warning("Cannot resolve LOVE's guild member in guild %s", guild.id)
         return False
 
     candidates = []

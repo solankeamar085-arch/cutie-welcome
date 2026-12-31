@@ -65,7 +65,7 @@ async def _snapshot(guild):
 
 
 def _utility_commands(bot):
-    expected = [('/setup', 'setup'), ('/cute ping', 'cute ping'), ('/hex set', 'hex set'), ('/overview', 'overview')]
+    expected = [('/setup', 'setup'), ('/love ping', 'love ping'), ('/hex set', 'hex set'), ('/overview', 'overview')]
     if bot is None:
         return [(label, False) for label, _ in expected]
     registered = set()

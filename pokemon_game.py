@@ -390,7 +390,7 @@ async def post_pokemon_leaderboard(bot, guild_id: int, weekly: bool = False):
     if weekly:
         async with aiosqlite.connect(DB_PATH) as db:
             db.row_factory = aiosqlite.Row
-            cur = await db.execute("SELECT user_id,COUNT(*) AS caught_count,MAX(level) AS highest_level,SUM(level) AS total_levels FROM pokemon_owned WHERE guild_id=? AND caught_at>=? GROUP BY user_id ORDER BY caught_count DESC,highest_level DESC,total_levels DESC LIMIT 10", (guild_id, time.time() - 7 * 86400))
+            cur = await db.execute("SELECT user_id,COUNT(*) AS caught_count,MAX(level) AS highest_level,SUM(level) AS total_levels FROM pokemon_owned WHERE guild_id=? AND caught_at>=? AND is_starter=0 GROUP BY user_id ORDER BY caught_count DESC,highest_level DESC,total_levels DESC LIMIT 10", (guild_id, time.time() - 7 * 86400))
             rows = [dict(row) for row in await cur.fetchall()]
     else:
         rows = await leaderboard(guild_id, limit=10)

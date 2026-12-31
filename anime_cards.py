@@ -652,6 +652,9 @@ async def run_spawn_scheduler(bot, now=None):
                     await update_config(guild_id, weekly_leaderboard_next_at=now + 7 * 86400)
                 except discord.HTTPException:
                     log.exception("Anime weekly leaderboard post failed for guild %s", guild_id)
+                    await update_config(guild_id, weekly_leaderboard_next_at=now + 300)
+            elif channel_id:
+                await update_config(guild_id, weekly_leaderboard_next_at=now + 300)
         if enabled and is_spawn_due(next_spawn_at, now):
             try:
                 ok, message = await spawn_card(bot, guild_id)

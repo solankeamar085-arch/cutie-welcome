@@ -10,6 +10,7 @@ from discord.ext import commands
 log = logging.getLogger("cutie.interactions")
 
 GIF_API_BASE = "https://api.gifukai.com/v1"
+GIF_CAPTION_SECONDS = 15
 GIF_ACTIONS = {
     "chug": ("hug", "hug", "૮ ˶ᵔ ᵕ ᵔ˶ ა {target} gets a big, cozy hug from {actor}! ♡"),
     "ckiss": ("kiss", "kiss", "૮₍ ˶ᵔ ᵕ ᵔ˶ ₎ა {actor} sends {target} a sweet little kiss! 💗"),
@@ -93,6 +94,15 @@ def make_interaction_command(command_name: str, api_action: str, caption_key: st
                 await ctx.message.delete()
             except (discord.NotFound, discord.Forbidden):
                 pass
+
+            # Keep the GIF post itself; only clear its text caption after the
+            # short-lived caption window. This avoids deleting the GIF message.
+            await asyncio.sleep(GIF_CAPTION_SECONDS)
+            embed.description = None
+            try:
+                await sent.edit(embed=embed)
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                log.debug("Could not clear timed GIF caption for message %s", sent.id)
         except (aiohttp.ClientError, asyncio.TimeoutError, RuntimeError, ValueError):
             log.exception("GIF interaction failed for command %s", command_name)
             await ctx.reply("૮꒰ ˶• ༝ •˶꒱ The cute GIF is taking a little nap. Please try again soon! 💗", mention_author=False)

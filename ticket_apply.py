@@ -954,6 +954,8 @@ class ReviewView(discord.ui.View):
         except discord.HTTPException: log.exception("Application status saved, but review message update failed")
         if not review_message_updated:
             await i.followup.send(f"Decision saved as **{status}** in LOVE's database, but the review message buttons couldn't be removed. Further clicks will be blocked by the saved status. Please manually update/archive this message 🌷",ephemeral=True)
+        if review_message_updated:
+            await animate_interaction_success(i, "Application Decision Saved!", f"Decision: **{status.title()}**. The review card is updated and further clicks are blocked. 💗", 0xECA9D2, "📋  ✧  ✅  ✧  💗")
         member=i.guild.get_member(row["applicant_id"])
         if member:
             try:

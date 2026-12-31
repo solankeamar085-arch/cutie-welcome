@@ -19,7 +19,7 @@ class SuccessMessageTests(unittest.TestCase):
         self.assertIn("\n\nThe Moderator role is ready.\n\n", embed.description)
         self.assertNotIn("\\n", embed.description)
         self.assertEqual(embed.color.value, 0xBFE8D0)
-        self.assertEqual(embed.footer.text, "CUTIE • Sweet little success 🌷")
+        self.assertEqual(embed.footer.text, "LOVE • Sweet little success 🌷")
 
     def test_loading_embed_is_distinct_from_final_success(self):
         loading = success_messages.loading_embed("Almost ready…")

@@ -1,6 +1,6 @@
-# CUTIE 🎀 — Customizable Discord Welcome Bot
+# LOVE 🎀 — Customizable Discord Welcome Bot
 
-CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners can configure welcome/goodbye cards, button/reaction roles, support tickets, and team applications using private slash-command studios. Settings are stored separately per server.
+LOVE is a lightweight, cute, clean, and customizable Discord bot. Server owners can configure welcome/goodbye cards, button/reaction roles, support tickets, and team applications using private slash-command studios. Settings are stored separately per server.
 
 **Stack:** Python 3.10+ · discord.py 2.x · SQLite  
 **Startup file:** `bot.py`  
@@ -8,7 +8,7 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 
 ## Features
 
-- `C.clear` — confirmation-protected cleanup of the current channel's messages; `C.clear @member` removes only messages from the selected member in the current channel. Requires Manage Messages for the moderator and CUTIE. Newer messages are bulk-deleted in batches of up to 100; messages 14 days old or older are deleted individually because Discord disallows bulk deletion for them. Reports deleted/failed counts privately after confirmation.
+- `C.clear` — confirmation-protected cleanup of the current channel's messages; `C.clear @member` removes only messages from the selected member in the current channel. Requires Manage Messages for the moderator and LOVE. Newer messages are bulk-deleted in batches of up to 100; messages 14 days old or older are deleted individually because Discord disallows bulk deletion for them. Reports deleted/failed counts privately after confirmation.
 
 - `/setup` — private main panel for Welcome, Goodbye, Banner and Refresh
 - `/hex set` — private Welcome/Goodbye Color Studio with pastel presets and custom HEX
@@ -28,18 +28,18 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 - SQLite settings, ticket records and application statuses persist across bot restarts
 - Safe mention defaults; token is loaded from a private environment variable or local `.env`
 
-## CUTIE Gemini AI Assistant
+## LOVE Gemini AI Assistant
 
 - `/cutie ai` — owner-only private Gemini AI Control Panel; select member chat and owner channels, toggle AI/public chat/fun-troll/private owner assistant, choose Administrator or individual permission profile, and run a detailed read-only permission scan with bot permission status, high-risk server role grants, selected role permission details, and sampled channel role-overwrite allow/deny states.
-- Member AI channel: natural Hindi/Hinglish/English chat, friendly banter and playful trolling (not harassment); owner channel responds only to the Discord server owner and provides professional server-admin and Python/discord.py developer assistance. CUTIE's chat identity is provider-neutral and avoids naming Google/Gemini or repeating scripted introductions unless asked.
+- Member AI channel: natural Hindi/Hinglish/English chat, friendly banter and playful trolling (not harassment); owner channel responds only to the Discord server owner and provides professional server-admin and Python/discord.py developer assistance. LOVE's chat identity is provider-neutral and avoids naming Google/Gemini or repeating scripted introductions unless asked.
 - Gemini configuration: set `GEMINI_API_KEY` privately in hosting Environment Variables; optional `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`; a leading `models/` prefix is normalized automatically. AI stays OFF until enabled in its panel.
-- Permission selections are a requested capability profile only. CUTIE cannot grant permissions to its own bot role through the panel; the server owner must grant those in Discord. Permission scan is read-only and reports actual role grants and explicit sampled channel overwrites. A Fix action is separate from scanning and requires a clear owner instruction, proposed change preview, approval and revalidation.
+- Permission selections are a requested capability profile only. LOVE cannot grant permissions to its own bot role through the panel; the server owner must grant those in Discord. Permission scan is read-only and reports actual role grants and explicit sampled channel overwrites. A Fix action is separate from scanning and requires a clear owner instruction, proposed change preview, approval and revalidation.
 - Owner Action • Approval workflow supports creating/deleting roles, creating/deleting text channels, changing selected channel-overwrite permissions, and editing server-wide role permissions using exact typed action syntax. Allow/deny/reset commands are supported (role reset means remove that server-wide grant); every operation requires explicit owner approval. Every action shows a preview, requires an owner Approve button, and rechecks bot permissions, target existence and role hierarchy immediately before execution. New roles receive no elevated permissions by default; deleting a channel is irreversible and shown clearly before approval.
 - Public and owner chat are separate; owner channel accepts messages from the Discord server owner only. AI replies suppress unintended mentions.
 
-## CUTIE Music (mention commands)
+## LOVE Music (mention commands)
 
-- Mention CUTIE in a server text channel: `@Cutie play Ranjha` (Discord mention syntax is handled automatically).
+- Mention LOVE in a server text channel: `@Cutie play Ranjha` (Discord mention syntax is handled automatically).
 - `@Cutie stop`, `pause`, `resume`, `skip`, `next`, `previous`, `queue`, `volume 50`, `loop`, `shuffle`, `remove 2`, `clear`, `nowplaying`, `lyrics Ranjha`, and `24/7` / `24/7 off`.
 - Members must join a voice channel first. Music is isolated per server; the player card shows the matched track, thumbnail, duration, requester and Pause/Resume/Skip/Stop buttons.
 - Search checks up to five YouTube results and rejects titles that do not sufficiently match the requested words instead of silently playing an unrelated result. Use the exact song title or a version label such as DJ Remix / Slowed Reverb for better matching.
@@ -59,14 +59,14 @@ CUTIE is a lightweight, cute, clean, and customizable Discord bot. Server owners
 
 ## Ticket & Apply setup
 
-1. Start CUTIE and run `/ticket setup`.
+1. Start LOVE and run `/ticket setup`.
 2. In **Ticket Role Studio**, select the support staff role.
 3. In **Permission Studio**, set the Ticket Manager and Apply Manager roles separately.
 4. Open **Ticket Studio** and select the public ticket panel channel, optional category, and transcript log channel.
-5. Press **Publish Ticket Panel**. Members use Create Ticket; CUTIE needs Manage Channels, View Channels, Send Messages, Embed Links and Read Message History permissions, plus access to the chosen category. Ticket Manager role is also granted private channel visibility automatically.
+5. Press **Publish Ticket Panel**. Members use Create Ticket; LOVE needs Manage Channels, View Channels, Send Messages, Embed Links and Read Message History permissions, plus access to the chosen category. Ticket Manager role is also granted private channel visibility automatically.
 6. Open **Apply Role Studio** and select the application review staff role.
 7. Open **Apply Studio**, select public panel and review channels, use **Edit Questions**, then **Publish Apply Panel**.
-8. Optional: set `TICKET_PANEL_BANNER` and/or `APPLY_PANEL_BANNER` in the host Environment Variables to direct HTTP(S) image URLs, then restart CUTIE and republish the relevant panel. These env banners take priority over saved uploads. Or upload an image with `/ticket thumbnail`, choose Ticket or Apply and attach it; republish to apply the image.
+8. Optional: set `TICKET_PANEL_BANNER` and/or `APPLY_PANEL_BANNER` in the host Environment Variables to direct HTTP(S) image URLs, then restart LOVE and republish the relevant panel. These env banners take priority over saved uploads. Or upload an image with `/ticket thumbnail`, choose Ticket or Apply and attach it; republish to apply the image.
 9. Review staff use Accept/Reject on the private review-channel application embed. The applicant receives a result DM when possible.
 
 ## Repository structure
@@ -93,16 +93,16 @@ TICKET_PANEL_BANNER=https://your-image-host.example/ticket-banner.png
 APPLY_PANEL_BANNER=https://your-image-host.example/apply-banner.png
 ```
 
-Use a direct publicly reachable HTTP(S) image URL, not a webpage link. Leave a variable blank to use the image saved with `/ticket thumbnail` instead. Environment banners are shown as a wide embed image below the title/description; the panel buttons appear below the embed. Restart CUTIE and re-publish the panel after changing a variable. Do not put secrets in these variables.
+Use a direct publicly reachable HTTP(S) image URL, not a webpage link. Leave a variable blank to use the image saved with `/ticket thumbnail` instead. Environment banners are shown as a wide embed image below the title/description; the panel buttons appear below the embed. Restart LOVE and re-publish the panel after changing a variable. Do not put secrets in these variables.
 
 ## Discord setup
 
 1. Create an application in the Discord Developer Portal.
 2. Add a Bot user and keep its token private. Never add a real token to GitHub, chat or screenshots.
 3. Enable Server Members Intent for join/leave events.
-4. Invite CUTIE with OAuth2 scopes `bot` and `applications.commands`.
-5. Grant View Channels, Send Messages, Embed Links, Attach Files, Read Message History and Manage Channels where features require them. Grant Manage Messages to CUTIE for `C.clear` and moderation cleanup. Grant Manage Roles only if CUTIE is expected to assign roles through its other role tools.
-6. Set the bot role above any roles CUTIE needs to manage.
+4. Invite LOVE with OAuth2 scopes `bot` and `applications.commands`.
+5. Grant View Channels, Send Messages, Embed Links, Attach Files, Read Message History and Manage Channels where features require them. Grant Manage Messages to LOVE for `C.clear` and moderation cleanup. Grant Manage Roles only if LOVE is expected to assign roles through its other role tools.
+6. Set the bot role above any roles LOVE needs to manage.
 7. Install dependencies from `requirements.txt`, set `DISCORD_TOKEN` privately, and use `bot.py` as the startup file.
 8. Run `/setup`, `/role-setup`, or `/ticket setup` in Discord to configure the desired feature.
 
@@ -113,22 +113,22 @@ Use a direct publicly reachable HTTP(S) image URL, not a webpage link. Leave a v
 3. Install dependencies from `requirements.txt` and ensure the host has FFmpeg installed and available in PATH.
 4. Add `DISCORD_TOKEN` in the host's private environment/secrets panel.
 5. Set startup file to `bot.py`.
-6. Ensure writable persistent storage. CUTIE saves data under `data/`; configure `CUTIE_DATA_DIR` if the host has a persistent-data path.
+6. Ensure writable persistent storage. LOVE saves data under `data/`; configure `LOVE_DATA_DIR` if the host has a persistent-data path.
 7. Start the bot and check the host console for errors and the online log.
 8. Run the setup slash commands in Discord.
 
 ## Troubleshooting
 
 - **Slash commands don't appear:** check startup logs, bot invite scopes and command sync; allow Discord a short time to refresh command suggestions.
-- **Ticket creation fails:** CUTIE needs Manage Channels and permission to view the selected category. Check the bot's role and category overwrites.
+- **Ticket creation fails:** LOVE needs Manage Channels and permission to view the selected category. Check the bot's role and category overwrites.
 - **Transcript isn't delivered:** set a Ticket Studio transcript log channel and grant View Channel, Send Messages and Attach Files there.
-- **Applications can't be submitted:** set the Apply Studio review channel and grant CUTIE Send Messages and Embed Links there. For a private review channel, make sure the Apply Review staff and manager roles can view it.
-- **Bot doesn't welcome new members:** confirm Server Members Intent is enabled and CUTIE is online.
+- **Applications can't be submitted:** set the Apply Studio review channel and grant LOVE Send Messages and Embed Links there. For a private review channel, make sure the Apply Review staff and manager roles can view it.
+- **Bot doesn't welcome new members:** confirm Server Members Intent is enabled and LOVE is online.
 - **Bot doesn't start:** verify token environment variable and dependency installation, then inspect host console logs.
 
 ## Privacy, safety, and hosting limits
 
-- CUTIE stores guild IDs, channel/role IDs, configuration text, ticket opener/claim/status records, application statuses and image URLs in SQLite.
+- LOVE stores guild IDs, channel/role IDs, configuration text, ticket opener/claim/status records, application statuses and image URLs in SQLite.
 - Ticket transcripts include messages and attachment URLs from the ticket channel; staff should handle them as private support records.
 - The bot does not need or store member passwords or Discord user tokens.
 - Keep the bot token private and rotate it immediately if exposed.
@@ -139,6 +139,6 @@ Use a direct publicly reachable HTTP(S) image URL, not a webpage link. Leave a v
 
 No license file is included yet. Ask the repository owner before redistributing or reusing this project.
 
-### CUTIE AI Permission Manager (feature branch)
+### LOVE AI Permission Manager (feature branch)
 
-The owner-only CUTIE AI control panel includes a permission audit and a confirmed action workflow. The audit reports CUTIE's actual bot permissions, visible text channels, and server roles with elevated permissions. Owner actions can create/delete roles and channels or set a role's channel overwrite for supported channel permissions using channel/role mentions or IDs. Supported overwrite states are `allow`, `deny`, and `reset` (clear that specific overwrite bit); every action requires explicit owner approval and rechecks the bot's Discord permission and role hierarchy before execution. AI replies use a natural, friendly feminine conversational tone without pretending to be a real human or mentioning its provider unless asked.
+The owner-only LOVE AI control panel includes a permission audit and a confirmed action workflow. The audit reports LOVE's actual bot permissions, visible text channels, and server roles with elevated permissions. Owner actions can create/delete roles and channels or set a role's channel overwrite for supported channel permissions using channel/role mentions or IDs. Supported overwrite states are `allow`, `deny`, and `reset` (clear that specific overwrite bit); every action requires explicit owner approval and rechecks the bot's Discord permission and role hierarchy before execution. AI replies use a natural, friendly feminine conversational tone without pretending to be a real human or mentioning its provider unless asked.

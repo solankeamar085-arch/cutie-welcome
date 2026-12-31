@@ -111,6 +111,12 @@ class PollSystemTests(unittest.TestCase):
         self.assertTrue(any(isinstance(child, discord.ui.Select) for child in view.children))
         self.assertTrue(all(child.custom_id for child in view.children))
 
+    def test_vote_and_close_confirmations_use_staged_animation(self):
+        source = Path(poll_system.__file__).read_text(encoding="utf-8")
+        self.assertIn("Vote Saved!", source)
+        self.assertIn("Poll Closed!", source)
+        self.assertIn("await animate_interaction_success", source)
+
     def test_setup_registers_poll_system_slash_command(self):
         bot = commands.Bot(command_prefix="!", intents=discord.Intents.none())
         asyncio.run(poll_system.setup(bot))

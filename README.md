@@ -8,7 +8,7 @@ LOVE is a lightweight, cute, clean, and customizable Discord bot. Server owners 
 
 ## Features
 
-- `C.clear` — confirmation-protected cleanup of the current channel's messages; `C.clear @member` removes only messages from the selected member in the current channel. Requires Manage Messages for the moderator and LOVE. Newer messages are bulk-deleted in batches of up to 100; messages 14 days old or older are deleted individually because Discord disallows bulk deletion for them. Reports deleted/failed counts privately after confirmation.
+- `L.clear` — confirmation-protected cleanup of the current channel's messages; `L.clear @member` removes only messages from the selected member in the current channel. Requires Manage Messages for the moderator and LOVE. Newer messages are bulk-deleted in batches of up to 100; messages 14 days old or older are deleted individually because Discord disallows bulk deletion for them. Reports deleted/failed counts privately after confirmation.
 
 - `/setup` — private main panel for Welcome, Goodbye, Banner and Refresh
 - `/hex set` — private Welcome/Goodbye Color Studio with pastel presets and custom HEX
@@ -30,7 +30,7 @@ LOVE is a lightweight, cute, clean, and customizable Discord bot. Server owners 
 
 ## LOVE Gemini AI Assistant
 
-- `/cutie ai` — owner-only private Gemini AI Control Panel; select member chat and owner channels, toggle AI/public chat/fun-troll/private owner assistant, choose Administrator or individual permission profile, and run a detailed read-only permission scan with bot permission status, high-risk server role grants, selected role permission details, and sampled channel role-overwrite allow/deny states.
+- `/love-ai ai` — owner-only private Gemini AI Control Panel; select member chat and owner channels, toggle AI/public chat/fun-troll/private owner assistant, choose Administrator or individual permission profile, and run a detailed read-only permission scan with bot permission status, high-risk server role grants, selected role permission details, and sampled channel role-overwrite allow/deny states.
 - Member AI channel: natural Hindi/Hinglish/English chat, friendly banter and playful trolling (not harassment); owner channel responds only to the Discord server owner and provides professional server-admin and Python/discord.py developer assistance. LOVE's chat identity is provider-neutral and avoids naming Google/Gemini or repeating scripted introductions unless asked.
 - Gemini configuration: set `GEMINI_API_KEY` privately in hosting Environment Variables; optional `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`; a leading `models/` prefix is normalized automatically. AI stays OFF until enabled in its panel.
 - Permission selections are a requested capability profile only. LOVE cannot grant permissions to its own bot role through the panel; the server owner must grant those in Discord. Permission scan is read-only and reports actual role grants and explicit sampled channel overwrites. A Fix action is separate from scanning and requires a clear owner instruction, proposed change preview, approval and revalidation.
@@ -39,8 +39,8 @@ LOVE is a lightweight, cute, clean, and customizable Discord bot. Server owners 
 
 ## LOVE Music (mention commands)
 
-- Mention LOVE in a server text channel: `@Cutie play Ranjha` (Discord mention syntax is handled automatically).
-- `@Cutie stop`, `pause`, `resume`, `skip`, `next`, `previous`, `queue`, `volume 50`, `loop`, `shuffle`, `remove 2`, `clear`, `nowplaying`, `lyrics Ranjha`, and `24/7` / `24/7 off`.
+- Mention LOVE in a server text channel: `@LOVE play Ranjha` (Discord mention syntax is handled automatically).
+- `@LOVE stop`, `pause`, `resume`, `skip`, `next`, `previous`, `queue`, `volume 50`, `loop`, `shuffle`, `remove 2`, `clear`, `nowplaying`, `lyrics Ranjha`, and `24/7` / `24/7 off`.
 - Members must join a voice channel first. Music is isolated per server; the player card shows the matched track, thumbnail, duration, requester and Pause/Resume/Skip/Stop buttons.
 - Search checks up to five YouTube results and rejects titles that do not sufficiently match the requested words instead of silently playing an unrelated result. Use the exact song title or a version label such as DJ Remix / Slowed Reverb for better matching.
 - Voice playback requires `PyNaCl`, `yt-dlp`, and system FFmpeg installed on the host. Bot permissions include View Channel, Connect, Speak, Send Messages and Embed Links. Enable Message Content Intent in Discord Developer Portal.
@@ -52,7 +52,7 @@ LOVE is a lightweight, cute, clean, and customizable Discord bot. Server owners 
 |---|---|---|
 | `/setup` | Welcome/Goodbye/Banner control panel | Manage Server |
 | `/hex set` | Welcome/Goodbye Color Studio | Manage Server |
-| `/cutie ai` | Gemini AI Control Panel | Server Owner |
+| `/love-ai ai` | Gemini AI Control Panel | Server Owner |
 | `/role-setup` | Button/Reaction Role studios | Role React Manager or Manage Server |
 | `/ticket setup` | Ticket & Apply Control Center | Manage Server |
 | `/ticket thumbnail panel:image` | Upload Ticket or Apply panel thumbnail | Manage Server |
@@ -101,7 +101,7 @@ Use a direct publicly reachable HTTP(S) image URL, not a webpage link. Leave a v
 2. Add a Bot user and keep its token private. Never add a real token to GitHub, chat or screenshots.
 3. Enable Server Members Intent for join/leave events.
 4. Invite LOVE with OAuth2 scopes `bot` and `applications.commands`.
-5. Grant View Channels, Send Messages, Embed Links, Attach Files, Read Message History and Manage Channels where features require them. Grant Manage Messages to LOVE for `C.clear` and moderation cleanup. Grant Manage Roles only if LOVE is expected to assign roles through its other role tools.
+5. Grant View Channels, Send Messages, Embed Links, Attach Files, Read Message History and Manage Channels where features require them. Grant Manage Messages to LOVE for `L.clear` and moderation cleanup. Grant Manage Roles only if LOVE is expected to assign roles through its other role tools.
 6. Set the bot role above any roles LOVE needs to manage.
 7. Install dependencies from `requirements.txt`, set `DISCORD_TOKEN` privately, and use `bot.py` as the startup file.
 8. Run `/setup`, `/role-setup`, or `/ticket setup` in Discord to configure the desired feature.

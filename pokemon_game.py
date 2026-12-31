@@ -795,7 +795,7 @@ class PokemonGame:
         challenger = await get_collection(ctx.guild.id, ctx.author.id)
         defender = await get_collection(ctx.guild.id, opponent.id)
         if not challenger or not defender:
-            return await ctx.send("Both trainers need to start with L.start and own at least one Pokémon.")
+            return await ctx.send("Both trainers need to start their journey from a wild Pokémon's Start Journey button and own at least one Pokémon.")
         remaining = await claim_battle_cooldown(ctx.guild.id, [ctx.author.id, opponent.id], 60)
         if remaining:
             return await ctx.send(f"Both trainers need to wait **{remaining}s** before another battle. ⚔️")

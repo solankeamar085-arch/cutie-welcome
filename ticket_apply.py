@@ -516,7 +516,7 @@ class ChannelSaveSelect(discord.ui.ChannelSelect):
         super().__init__(channel_types=types,placeholder=placeholder,min_values=1,max_values=1,row=row)
     async def callback(self,i):
         save(self.view.gid,**{self.key:self.values[0].id})
-        await i.response.send_message(f"Saved channel: {self.values[0].mention} 💗",ephemeral=True)
+        await animate_interaction_success(i, "Channel Saved!", f"Selected channel: {self.values[0].mention} 💗", 0xECA9D2, "📍  ✧  🎫  ✧  💗")
 
 
 class TicketPanelChannel(ChannelSaveSelect):
@@ -537,7 +537,7 @@ class TicketCategory(discord.ui.ChannelSelect):
     def __init__(self): super().__init__(channel_types=[discord.ChannelType.category],placeholder="🗂️ Optional ticket category",min_values=1,max_values=1,row=2)
     async def callback(self,i):
         save(self.view.gid,ticket_category=self.values[0].id)
-        await i.response.send_message("Ticket category saved 💗",ephemeral=True)
+        await animate_interaction_success(i, "Ticket Category Saved!", f"Category: {self.values[0].mention} 💗", 0xECA9D2, "📂  ✧  🎫  ✧  💗")
 
 
 class QuestionModal(discord.ui.Modal,title="📝 LOVE • Application Questions"):
@@ -552,7 +552,7 @@ class QuestionModal(discord.ui.Modal,title="📝 LOVE • Application Questions"
             f.default=cfg.get(f"question_{n}") or QUESTIONS[n-1]
     async def on_submit(self,i):
         save(self.gid,**{f"question_{n}":f.value.strip() for n,f in enumerate((self.q1,self.q2,self.q3,self.q4,self.q5),1)})
-        await i.response.send_message("All five application questions saved 💗",ephemeral=True)
+        await animate_interaction_success(i, "Application Questions Saved!", "All five application questions were saved for this server 💗", 0xECA9D2, "📝  ✧  📋  ✧  💗")
 
 
 class TicketOpenView(discord.ui.View):

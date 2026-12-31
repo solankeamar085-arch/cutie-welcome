@@ -1,4 +1,4 @@
-"""Tests for CUTIE Threat / Question setup persistence and command registration."""
+"""Tests for LOVE Threat / Question setup persistence and command registration."""
 import asyncio
 import tempfile
 import unittest
@@ -80,7 +80,7 @@ class ThreatQuestionsTests(unittest.TestCase):
         message.channel = MagicMock(spec=discord.TextChannel)
         message.channel.id = 10
         message.type = discord.MessageType.default
-        message.content = "Why is CUTIE so cute?"
+        message.content = "Why is LOVE so cute?"
         message.attachments = []
         message.add_reaction = AsyncMock()
         post_channel = MagicMock(spec=discord.TextChannel)
@@ -94,7 +94,7 @@ class ThreatQuestionsTests(unittest.TestCase):
         post_channel.send.assert_awaited_once()
         sent = post_channel.send.await_args.args[0]
         self.assertIn("❓ **Question**", sent)
-        self.assertIn("Why is CUTIE so cute?", sent)
+        self.assertIn("Why is LOVE so cute?", sent)
         message.create_thread.assert_not_awaited()
 
     def test_question_channel_message_without_question_mark_is_ignored(self):

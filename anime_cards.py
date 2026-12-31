@@ -83,7 +83,7 @@ async def init_db():
             leaderboard_channel_id INTEGER, interval_seconds INTEGER NOT NULL DEFAULT 7200,
             enabled INTEGER NOT NULL DEFAULT 0, next_spawn_at REAL NOT NULL DEFAULT 0,
             leaderboard_message_id INTEGER, catch_log_channel_id INTEGER,
-            weekly_leaderboard_next_at REAL NOT NULL DEFAULT 0
+            weekly_leaderboard_channel_id INTEGER, weekly_leaderboard_next_at REAL NOT NULL DEFAULT 0
         )""")
         await db.execute("""CREATE TABLE IF NOT EXISTS anime_active_spawn (
             guild_id INTEGER PRIMARY KEY, character_name TEXT NOT NULL,
@@ -107,6 +107,8 @@ async def init_db():
             await db.execute("ALTER TABLE anime_guild_config ADD COLUMN catch_log_channel_id INTEGER")
         if "weekly_leaderboard_next_at" not in {column[1] for column in columns}:
             await db.execute("ALTER TABLE anime_guild_config ADD COLUMN weekly_leaderboard_next_at REAL NOT NULL DEFAULT 0")
+        if "weekly_leaderboard_channel_id" not in {column[1] for column in columns}:
+            await db.execute("ALTER TABLE anime_guild_config ADD COLUMN weekly_leaderboard_channel_id INTEGER")
         await db.execute("""CREATE TABLE IF NOT EXISTS anime_spawn_claims (
             guild_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
             message_id INTEGER NOT NULL, claimed_at REAL NOT NULL,
@@ -126,11 +128,11 @@ async def get_config(guild_id):
         await db.execute("INSERT OR IGNORE INTO anime_guild_config(guild_id) VALUES(?)", (guild_id,))
         await db.commit()
     return {"guild_id": guild_id, "spawn_channel_id": None, "leaderboard_channel_id": None,
-            "interval_seconds": 7200, "enabled": 0, "next_spawn_at": 0, "leaderboard_message_id": None, "catch_log_channel_id": None, "weekly_leaderboard_next_at": 0}
+            "interval_seconds": 7200, "enabled": 0, "next_spawn_at": 0, "leaderboard_message_id": None, "catch_log_channel_id": None, "weekly_leaderboard_channel_id": None, "weekly_leaderboard_next_at": 0}
 
 
 async def update_config(guild_id, **values):
-    allowed = {"spawn_channel_id", "leaderboard_channel_id", "catch_log_channel_id", "weekly_leaderboard_next_at", "interval_seconds", "enabled", "next_spawn_at", "leaderboard_message_id"}
+    allowed = {"spawn_channel_id", "leaderboard_channel_id", "catch_log_channel_id", "weekly_leaderboard_channel_id", "weekly_leaderboard_next_at", "interval_seconds", "enabled", "next_spawn_at", "leaderboard_message_id"}
     values = {k: v for k, v in values.items() if k in allowed}
     await get_config(guild_id)
     if not values:
@@ -472,7 +474,7 @@ class ChannelConfigView(discord.ui.View):
                        placeholder="🔎 Search Weekly Anime Top 10 Channel", min_values=1, max_values=1, row=3)
     async def weekly_leaderboard_channel(self, interaction, select):
         channel = select.values[0]
-        await update_config(self.guild_id, leaderboard_channel_id=channel.id, weekly_leaderboard_next_at=time.time() + 7 * 86400)
+        await update_config(self.guild_id, weekly_leaderboard_channel_id=channel.id, weekly_leaderboard_next_at=time.time() + 7 * 86400)
         await animate_interaction_success(interaction, "Weekly Anime Top 10 Saved!", f"Weekly Anime Top 10 will post in {channel.mention} every 7 days. 🏆", PINK, "📅  ✧  🎴  ✧  💗")
 
 
@@ -644,10 +646,25 @@ async def run_spawn_scheduler(bot, now=None):
     """
     now = time.time() if now is None else now
     async with aiosqlite.connect(DB_PATH) as db:
-        cur = await db.execute("SELECT guild_id,next_spawn_at FROM anime_guild_config WHERE enabled=1")
+        cur = await db.execute("SELECT guild_id,next_spawn_at,weekly_leaderboard_next_at,enabled FROM anime_guild_config WHERE enabled=1 OR weekly_leaderboard_next_at>0")
         due = await cur.fetchall()
-    for guild_id, next_spawn_at in due:
-        if is_spawn_due(next_spawn_at, now):
+    for guild_id, next_spawn_at, weekly_next_at, enabled in due:
+        if weekly_next_at and weekly_next_at <= now:
+            cfg = await get_config(guild_id)
+            channel_id = cfg.get("weekly_leaderboard_channel_id")
+            channel = bot.get_channel(channel_id) if channel_id else None
+            if channel_id and not isinstance(channel, discord.TextChannel):
+                try:
+                    channel = await bot.fetch_channel(channel_id)
+                except (discord.HTTPException, discord.NotFound, discord.Forbidden):
+                    channel = None
+            if isinstance(channel, discord.TextChannel):
+                try:
+                    await channel.send(embed=await leaderboard_embed(guild_id))
+                    await update_config(guild_id, weekly_leaderboard_next_at=now + 7 * 86400)
+                except discord.HTTPException:
+                    log.exception("Anime weekly leaderboard post failed for guild %s", guild_id)
+        if enabled and is_spawn_due(next_spawn_at, now):
             try:
                 ok, message = await spawn_card(bot, guild_id)
                 if not ok:

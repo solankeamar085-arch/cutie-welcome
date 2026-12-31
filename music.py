@@ -1,4 +1,4 @@
-"""CUTIE mention-driven music player (yt-dlp + FFmpeg + discord.py voice)."""
+"""LOVE mention-driven music player (yt-dlp + FFmpeg + discord.py voice)."""
 from __future__ import annotations
 
 import asyncio
@@ -117,7 +117,7 @@ async def _extract(query: str, requester_id: int) -> Track | None:
     """Try YouTube first; only on its bot-check block, search SoundCloud as backup.
 
     Never substitute a loosely related result: each provider must pass the same
-    title-match check before CUTIE queues the audio stream.
+    title-match check before LOVE queues the audio stream.
     """
     is_url = query.startswith(("http://", "https://"))
 
@@ -216,7 +216,7 @@ async def _extract(query: str, requester_id: int) -> Track | None:
 
 def _player_embed(player: GuildPlayer, track: Track) -> discord.Embed:
     embed = discord.Embed(
-        title="୨୧ CUTIE • NOW PLAYING ♡",
+        title="୨୧ LOVE • NOW PLAYING ♡",
         description=f"🎧 **[{discord.utils.escape_markdown(track.title)}]({track.webpage_url})**\n"
                     f"⏱️ { _format_duration(track.duration) }  ·  🔊 {round(player.volume * 100)}%  ·  🎼 {track.source_name}\n"
                     f"💗 Requested by <@{track.requester_id}>",
@@ -224,7 +224,7 @@ def _player_embed(player: GuildPlayer, track: Track) -> discord.Embed:
     )
     if track.thumbnail:
         embed.set_thumbnail(url=track.thumbnail)
-    embed.set_footer(text="CUTIE Music • Smooth playback, sweet vibes ♡")
+    embed.set_footer(text="LOVE Music • Smooth playback, sweet vibes ♡")
     return embed
 
 
@@ -240,7 +240,7 @@ class MusicControls(discord.ui.View):
             return None
         member = interaction.guild.get_member(interaction.user.id) if interaction.guild else None
         if not member or not member.voice or member.voice.channel != player.voice.channel:
-            await interaction.response.send_message("Join CUTIE's voice channel to use music controls. 🎧", ephemeral=True)
+            await interaction.response.send_message("Join LOVE's voice channel to use music controls. 🎧", ephemeral=True)
             return None
         return player
 
@@ -314,14 +314,14 @@ async def _play_next(guild_id: int):
             track = await _extract(query, requester_id)
         except MusicExtractionError as extraction_error:
             if extraction_error.reason == "youtube_verification":
-                message = (f"୨୧ YouTube verification blocked this host, so CUTIE couldn't find an exact match on its backup source. "
+                message = (f"୨୧ YouTube verification blocked this host, so LOVE couldn't find an exact match on its backup source. "
                            f"**{discord.utils.escape_markdown(query)}** was skipped safely; no random song was played. Try later or another title. 💗")
             elif extraction_error.reason == "restricted":
-                message = f"୨୧ YouTube marked **{discord.utils.escape_markdown(query)}** as restricted, so CUTIE skipped it. 💗"
+                message = f"୨୧ YouTube marked **{discord.utils.escape_markdown(query)}** as restricted, so LOVE skipped it. 💗"
             elif extraction_error.reason == "unavailable":
-                message = f"୨୧ **{discord.utils.escape_markdown(query)}** is private or unavailable on YouTube. CUTIE skipped it. 💗"
+                message = f"୨୧ **{discord.utils.escape_markdown(query)}** is private or unavailable on YouTube. LOVE skipped it. 💗"
             else:
-                message = f"୨୧ CUTIE couldn't read **{discord.utils.escape_markdown(query)}** from YouTube. The track was skipped; check the console for details. 💗"
+                message = f"୨୧ LOVE couldn't read **{discord.utils.escape_markdown(query)}** from YouTube. The track was skipped; check the console for details. 💗"
             try:
                 await player.text_channel.send(message)
             except discord.HTTPException:
@@ -352,7 +352,7 @@ async def _play_next(guild_id: int):
         except RuntimeError as ffmpeg_error:
             error = str(ffmpeg_error)
         try:
-            await player.text_channel.send(f"୨୧ CUTIE Music error: {discord.utils.escape_markdown(error)} 💗")
+            await player.text_channel.send(f"୨୧ LOVE Music error: {discord.utils.escape_markdown(error)} 💗")
         except discord.HTTPException:
             pass
 
@@ -368,7 +368,7 @@ def _after_track(guild_id: int, error: Exception | None):
 
 async def _join_member_voice(message: discord.Message) -> GuildPlayer | None:
     if not message.guild or not isinstance(message.author, discord.Member) or not message.author.voice:
-        await message.reply("Pehle voice channel join karo, phir CUTIE ko music command do. 🎧", mention_author=False)
+        await message.reply("Pehle voice channel join karo, phir LOVE ko music command do. 🎧", mention_author=False)
         return None
     channel = message.author.voice.channel
     existing = players.get(message.guild.id)
@@ -379,7 +379,7 @@ async def _join_member_voice(message: discord.Message) -> GuildPlayer | None:
         try:
             voice = await channel.connect(timeout=20, reconnect=True)
         except (discord.ClientException, discord.HTTPException, asyncio.TimeoutError):
-            await message.reply("Voice channel se connect nahi ho paya. CUTIE permissions aur voice support check karo. 💗", mention_author=False)
+            await message.reply("Voice channel se connect nahi ho paya. LOVE permissions aur voice support check karo. 💗", mention_author=False)
             return None
     if existing:
         existing.voice, existing.text_channel = voice, message.channel
@@ -413,7 +413,7 @@ async def setup(bot: commands.Bot):
             )
         """)
         await db.commit()
-    log.info("CUTIE Music initialized. Voice requires PyNaCl and system FFmpeg.")
+    log.info("LOVE Music initialized. Voice requires PyNaCl and system FFmpeg.")
 
 
 async def restore_247(bot: commands.Bot):
@@ -432,7 +432,7 @@ async def restore_247(bot: commands.Bot):
             player = players.get(guild_id) or GuildPlayer(guild_id, voice, guild.system_channel or channel, deque())
             player.voice, player.stay_247 = voice, True
             players[guild_id] = player
-            log.info("Restored CUTIE Music 24/7 voice connection in guild %s", guild_id)
+            log.info("Restored LOVE Music 24/7 voice connection in guild %s", guild_id)
         except Exception:
             log.exception("Could not restore 24/7 voice connection in guild %s", guild_id)
 
@@ -458,7 +458,7 @@ async def handle_mention(message: discord.Message, bot: commands.Bot):
             return True
         player.queue.append((argument, message.author.id))
         if not player.voice.is_playing() and not player.voice.is_paused() and not player.resolving:
-            await message.reply(f"Added **{discord.utils.escape_markdown(argument)}** to CUTIE's music queue. Searching exact match… 💗", mention_author=False)
+            await message.reply(f"Added **{discord.utils.escape_markdown(argument)}** to LOVE's music queue. Searching exact match… 💗", mention_author=False)
             await _play_next(message.guild.id)
         else:
             await message.reply(f"Queued **{discord.utils.escape_markdown(argument)}** • Position **{len(player.queue)}** 🎶", mention_author=False)
@@ -469,7 +469,7 @@ async def handle_mention(message: discord.Message, bot: commands.Bot):
             await _save_247(message.guild.id, False, player.voice.channel.id if player and player.voice.channel else None)
             if player:
                 player.stay_247 = False
-            await message.reply("୨୧ CUTIE 24/7 mode disabled. 💗", mention_author=False)
+            await message.reply("୨୧ LOVE 24/7 mode disabled. 💗", mention_author=False)
             return True
         if not message.author.voice:
             await message.reply("24/7 mode on karne ke liye pehle apne voice channel mein join karo. 🎧", mention_author=False)
@@ -478,7 +478,7 @@ async def handle_mention(message: discord.Message, bot: commands.Bot):
         if player:
             player.stay_247 = True
             await _save_247(message.guild.id, True, player.voice.channel.id)
-            await message.reply("୨୧ CUTIE 24/7 mode ON • Main voice channel mein connected rahungi. 💗", mention_author=False)
+            await message.reply("୨୧ LOVE 24/7 mode ON • Main voice channel mein connected rahungi. 💗", mention_author=False)
         return True
     if not player or not player.voice.is_connected():
         await message.reply("Abhi music player active nahi hai. @Cutie play song use karo. 🎵", mention_author=False)
@@ -511,7 +511,7 @@ async def handle_mention(message: discord.Message, bot: commands.Bot):
     elif command == "queue":
         lines = [f"Now: {discord.utils.escape_markdown(player.current.title)}"] if player.current else ["Now: Nothing playing"]
         lines += [f"{i}. {discord.utils.escape_markdown(q)}" for i, (q, _) in enumerate(list(player.queue)[:10], start=1)]
-        await message.reply(embed=discord.Embed(title="୨୧ CUTIE • MUSIC QUEUE ♡", description="\n".join(lines), color=COLOR), mention_author=False)
+        await message.reply(embed=discord.Embed(title="୨୧ LOVE • MUSIC QUEUE ♡", description="\n".join(lines), color=COLOR), mention_author=False)
     elif command == "volume":
         try:
             value = int(argument)

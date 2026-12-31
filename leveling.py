@@ -380,7 +380,7 @@ class LevelStudio(discord.ui.View):
         except discord.HTTPException:
             log.exception("Failed to send level-up test in guild %s", i.guild_id)
             return await i.response.send_message("Could not send the test. Check LOVE channel permissions and host logs 💗", ephemeral=True)
-        await i.response.send_message("Level-up test sent in " + channel.mention + ". You should receive a real mention notification 🧪", ephemeral=True)
+        await animate_interaction_success(i, "Level-Up Test Sent!", "Test announcement posted in " + channel.mention + ". You should receive a real mention notification 🧪", 0xBFE8D0, "🧪  ✧  ⭐  ✧  💗")
     @discord.ui.button(label="Level Announcements", emoji="📣", style=discord.ButtonStyle.secondary, row=3)
     async def announcements(self, i, b):
         cfg = await get_config(self.guild_id)
@@ -413,7 +413,7 @@ class LevelChannelSelect(discord.ui.ChannelSelect):
     async def callback(self, i):
         channel = i.guild.get_channel(self.values[0].id)
         await save_config(self.view.guild_id, level_channel_id=channel.id)
-        await i.response.send_message(f"Level announcements will go to {channel.mention} 💗", ephemeral=True)
+        await animate_interaction_success(i, "Level-Up Channel Saved!", f"Level announcements will go to {channel.mention} 💗", 0xBFE8D0, "📍  ✧  ⭐  ✧  💗")
 
 class RewardStudio(discord.ui.View):
     def __init__(self, guild_id):
@@ -484,11 +484,7 @@ class RewardRoleSelect(discord.ui.RoleSelect):
                 f"{role.mention} is already assigned to another level. Remove/change that reward first 💗",
                 ephemeral=True
             )
-        await i.response.send_message(
-            f"Reward saved: {role.mention} at **Level {self.view.level}** 🎁\n"
-            "Use **Add Another Role** below to configure the next level.",
-            view=RewardStudio(self.view.guild_id), ephemeral=True
-        )
+        await animate_interaction_success(i, "Level Reward Saved!", f"Reward role: {role.mention} at **Level {self.view.level}** 🎁\\nUse **Add Another Role** in the studio to configure more levels.", 0xBFE8D0, "🎁  ✧  ⭐  ✧  💗")
 
 
 class RemoveRewardModal(discord.ui.Modal, title="🧹 Remove Level Reward"):
@@ -498,7 +494,7 @@ class RemoveRewardModal(discord.ui.Modal, title="🧹 Remove Level Reward"):
         try: level = int(self.level.value)
         except ValueError: return await i.response.send_message("Enter a valid level number 💗", ephemeral=True)
         await remove_reward(self.guild_id, level)
-        await i.response.send_message(f"Reward for Level {level} removed (if it existed) 🧹", ephemeral=True)
+        await animate_interaction_success(i, "Level Reward Removed!", f"Reward for Level {level} was removed if it existed. 🧹", 0xBFE8D0, "🧹  ✧  ⭐  ✧  💗")
 
 
 class LeaderboardModal(discord.ui.Modal, title="🏆 Customize Leaderboard"):

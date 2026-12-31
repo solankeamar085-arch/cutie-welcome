@@ -1,5 +1,6 @@
 import unittest
-from cute_interactions import GIF_ACTIONS, valid_gif_url, build_caption, make_interaction_command
+from pathlib import Path
+from cute_interactions import GIF_ACTIONS, GIF_CAPTION_SECONDS, valid_gif_url, build_caption, make_interaction_command
 
 
 class CuteInteractionsTests(unittest.TestCase):
@@ -26,6 +27,13 @@ class CuteInteractionsTests(unittest.TestCase):
         self.assertIn("<@123>", caption)
         self.assertIn("<@456>", caption)
         self.assertIn("♡", caption)
+
+    def test_timed_caption_cleanup_preserves_the_gif_message(self):
+        source = Path("cute_interactions.py").read_text(encoding="utf-8")
+        self.assertEqual(GIF_CAPTION_SECONDS, 15)
+        self.assertIn("await sent.edit(embed=embed)", source)
+        self.assertIn("embed.description = None", source)
+        self.assertNotIn("await sent.delete()", source)
 
 
 if __name__ == "__main__":

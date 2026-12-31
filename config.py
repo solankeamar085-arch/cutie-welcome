@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 TOKEN = os.getenv("DISCORD_TOKEN", "").strip()
-DATA_DIR = Path(os.getenv("CUTIE_DATA_DIR", "data")).expanduser()
+DATA_DIR = Path(os.getenv("LOVE_DATA_DIR", "data")).expanduser()
 IMAGE_DIR = DATA_DIR / "guild_images"
 DB_PATH = DATA_DIR / "cutie.sqlite3"
 

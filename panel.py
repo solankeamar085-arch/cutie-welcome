@@ -23,21 +23,21 @@ async def send_followup_success(interaction, title, description, color=0xECA9D2,
 
 
 def home_embed(guild, settings):
-    e=discord.Embed(title="🎀 CUTIE • Control Center",
+    e=discord.Embed(title="🎀 LOVE • Control Center",
         description="Your server’s little welcome & goodbye corner 🌷\nChoose a setup below and make every moment feel special ✨",
         color=discord.Color(0xECA9D2))
     e.add_field(name="🌷 Welcome",value=f"{status(settings['enabled'])}  •  {guild.get_channel(settings['channel_id']).mention if settings['channel_id'] and guild.get_channel(settings['channel_id']) else 'Channel not set'}",inline=False)
     e.add_field(name="👋 Goodbye",value=f"{status(settings['goodbye_enabled'])}  •  {guild.get_channel(settings['goodbye_channel_id']).mention if settings['goodbye_channel_id'] and guild.get_channel(settings['goodbye_channel_id']) else 'Channel not set'}",inline=False)
     e.add_field(name="🖼️ Banner",value="🩷 Custom image added" if settings.get("image_path") else "🤍 Member avatar card",inline=False)
-    e.set_footer(text="Private admin controls • CUTIE ♡")
+    e.set_footer(text="Private admin controls • LOVE ♡")
     return e
 
 
 def section_embed(guild, settings, section):
     colors={"welcome":0xF4A7C7,"goodbye":0xB9A7F4,"banner":0xA7D8F4}
     titles={"welcome":"🌷 Welcome Setup","goodbye":"👋 Goodbye Studio","banner":"🖼️ Banner Studio"}
-    e=discord.Embed(title=f"🎀 CUTIE • {titles[section]}",
-        description="A cozy little setup space for your server 🌸\nChanges save automatically, so just pick a setting and make CUTIE yours! 💗",
+    e=discord.Embed(title=f"🎀 LOVE • {titles[section]}",
+        description="A cozy little setup space for your server 🌸\nChanges save automatically, so just pick a setting and make LOVE yours! 💗",
         color=discord.Color(colors[section]))
     if section=="welcome":
         ch=guild.get_channel(settings["channel_id"]) if settings["channel_id"] else None
@@ -54,7 +54,7 @@ def section_embed(guild, settings, section):
         e.add_field(name="🖼️ Card image",value="🩷 Custom banner uploaded" if settings.get("image_path") else "🤍 No banner yet — member avatar is shown",inline=False)
         e.add_field(name="📤 Upload",value="Tap **Upload banner** and choose an image directly from your phone or files (PNG, JPG, JPEG, WEBP or GIF; max 8 MB). It saves automatically 💗",inline=False)
         e.add_field(name="🧹 Remove",value="Tap **Remove banner** to return to the avatar-only card.",inline=False)
-    e.set_footer(text="Made with love for your community • CUTIE ♡")
+    e.set_footer(text="Made with love for your community • LOVE ♡")
     return e
 
 
@@ -124,7 +124,7 @@ class BasePanel(discord.ui.View):
             b.disabled=False
             b.label="Refresh"
             await i.message.edit(embed=section_embed(i.guild,s,self.section),view=self)
-            await i.followup.send("✨ Refreshed successfully! Your CUTIE panel is all fresh and ready 💗",ephemeral=True)
+            await i.followup.send("✨ Refreshed successfully! Your LOVE panel is all fresh and ready 💗",ephemeral=True)
         except Exception:
             # Restore the button and show a clear error instead of leaving
             # users staring at a permanent loading panel.
@@ -333,7 +333,7 @@ class HomePanel(discord.ui.View):
             b.disabled=False
             b.label="Refresh"
             await i.message.edit(embed=home_embed(i.guild,s),view=self)
-            await i.followup.send("✨ Refreshed successfully! Your CUTIE panel is all fresh and ready 💗",ephemeral=True)
+            await i.followup.send("✨ Refreshed successfully! Your LOVE panel is all fresh and ready 💗",ephemeral=True)
         except Exception:
             # Keep the local view usable even if refreshing settings or editing
             # the message fails. The interaction may already have expired.

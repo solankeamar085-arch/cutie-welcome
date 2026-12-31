@@ -41,6 +41,10 @@ async def init_db():
         # Existing rows at 900 seconds were created by the old default.
         await db.execute("UPDATE pokemon_guild_config SET despawn_seconds=7200 WHERE despawn_seconds=900")
         await db.execute("UPDATE pokemon_guild_config SET spawn_interval=7200 WHERE spawn_interval=1800")
+        wild_columns = {row[1] for row in await (await db.execute("PRAGMA table_info(pokemon_wild)")).fetchall()}
+        for column in ("message_id", "channel_id"):
+            if column not in wild_columns:
+                await db.execute(f"ALTER TABLE pokemon_wild ADD COLUMN {column} INTEGER")
         columns = {row[1] for row in await (await db.execute("PRAGMA table_info(pokemon_guild_config)")).fetchall()}
         for column, definition in {"catch_log_channel_id": "INTEGER", "leaderboard_channel_id": "INTEGER", "weekly_leaderboard_channel_id": "INTEGER", "weekly_leaderboard_next_at": "REAL NOT NULL DEFAULT 0"}.items():
             if column not in columns:
@@ -65,7 +69,8 @@ async def init_db():
             CREATE TABLE IF NOT EXISTS pokemon_wild (
                 guild_id INTEGER PRIMARY KEY, pokemon_name TEXT NOT NULL,
                 pokemon_id INTEGER NOT NULL, sprite_url TEXT NOT NULL,
-                spawned_at REAL NOT NULL, expires_at REAL NOT NULL
+                spawned_at REAL NOT NULL, expires_at REAL NOT NULL,
+                message_id INTEGER, channel_id INTEGER
             )
         """)
         await db.execute("""
@@ -156,16 +161,17 @@ async def get_wild(guild_id: int) -> Optional[dict]:
     return dict(row) if row else None
 
 
-async def spawn_wild(guild_id: int, pokemon_name: str, pokemon_id: int, sprite_url: str, despawn_seconds: int):
+async def spawn_wild(guild_id: int, pokemon_name: str, pokemon_id: int, sprite_url: str, despawn_seconds: int, message_id: int = None, channel_id: int = None):
     now = time.time()
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("""
-            INSERT INTO pokemon_wild(guild_id,pokemon_name,pokemon_id,sprite_url,spawned_at,expires_at)
-            VALUES(?,?,?,?,?,?)
+            INSERT INTO pokemon_wild(guild_id,pokemon_name,pokemon_id,sprite_url,spawned_at,expires_at,message_id,channel_id)
+            VALUES(?,?,?,?,?,?,?,?)
             ON CONFLICT(guild_id) DO UPDATE SET pokemon_name=excluded.pokemon_name,
             pokemon_id=excluded.pokemon_id,sprite_url=excluded.sprite_url,
-            spawned_at=excluded.spawned_at,expires_at=excluded.expires_at
-        """, (guild_id, pokemon_name, pokemon_id, sprite_url, now, now + despawn_seconds))
+            spawned_at=excluded.spawned_at,expires_at=excluded.expires_at,
+            message_id=excluded.message_id,channel_id=excluded.channel_id
+        """, (guild_id, pokemon_name, pokemon_id, sprite_url, now, now + despawn_seconds, message_id, channel_id))
         await db.commit()
 
 
@@ -313,7 +319,7 @@ async def fetch_pokemon(pokemon_id: int) -> dict:
 class WildCatchView(discord.ui.View):
     """One-click catch; no manual name entry required."""
     def __init__(self, guild_id: int, pokemon_name: str):
-        super().__init__(timeout=DEFAULT_DESPAWN_SECONDS)
+        super().__init__(timeout=None)
         self.guild_id, self.pokemon_name, self.spawn_message = guild_id, pokemon_name, None
 
     def disable_catch_button(self):
@@ -321,7 +327,7 @@ class WildCatchView(discord.ui.View):
             if isinstance(item, discord.ui.Button):
                 item.disabled = True
 
-    @discord.ui.button(label="Catch Pokémon", emoji="🎀", style=discord.ButtonStyle.success)
+    @discord.ui.button(label="Catch Pokémon", emoji="🎀", style=discord.ButtonStyle.success, custom_id="pokemon:wild_catch")
     async def catch_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not interaction.guild or interaction.guild.id != self.guild_id:
             return await interaction.response.send_message("This wild Pokémon belongs to another server. 🌿", ephemeral=True)
@@ -604,6 +610,13 @@ class PokemonGame:
 
     async def setup(self):
         await init_db()
+        async with aiosqlite.connect(DB_PATH) as db:
+            cur = await db.execute("SELECT guild_id,pokemon_name,message_id,expires_at FROM pokemon_wild")
+            active_wild = await cur.fetchall()
+        for guild_id, pokemon_name, message_id, expires_at in active_wild:
+            if message_id and expires_at > time.time():
+                view = WildCatchView(guild_id, pokemon_name)
+                self.bot.add_view(view, message_id=message_id)
         self.bot.tree.add_command(pokemon_panel)
         self.bot.tree.add_command(pokemon_leaderboard)
         # Explicit wrapper callbacks give discord.py a clean command signature.
@@ -756,7 +769,7 @@ class PokemonGame:
                         log.exception("Pokémon spawn message failed for guild %s; wild spawn not saved", guild.id)
                         continue
                     # Save the wild spawn and advance timer only after Discord confirms the post.
-                    await spawn_wild(guild.id, pokemon["name"], pokemon["id"], pokemon["sprite"], config["despawn_seconds"])
+                    await spawn_wild(guild.id, pokemon["name"], pokemon["id"], pokemon["sprite"], config["despawn_seconds"], spawn_message.id, channel.id)
                     async with aiosqlite.connect(DB_PATH) as db:
                         await db.execute("""
                             INSERT INTO pokemon_spawn_state(guild_id,next_spawn_at) VALUES(?,?)

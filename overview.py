@@ -102,7 +102,7 @@ async def build_category_embed(guild, category, bot=None):
         "utility": ("🧰 Utility", None, "Utility commands are available bot-wide; this category shows command availability, not per-command toggles."),
     }
     title, items, note = groups[category]
-    embed = discord.Embed(title=f"୨୧ CUTIE • {title}", color=discord.Color(ACCENT))
+    embed = discord.Embed(title=f"୨୧ LOVE • {title}", color=discord.Color(ACCENT))
     if category == "utility":
         utility_items = _utility_commands(bot)
         enabled, total, percent = _percent(utility_items)
@@ -110,7 +110,7 @@ async def build_category_embed(guild, category, bot=None):
     else:
         enabled, total, percent = _percent(items)
         embed.description = f"**Category Status: {percent}%** • {enabled}/{total} enabled\n{_progress(percent)}\n\n" + "\n".join(_status_line(name, state) for name, state in items) + f"\n\n{note}"
-    embed.set_footer(text="CUTIE • Category details ♡ | ON means saved/configured, not necessarily a live health probe.")
+    embed.set_footer(text="LOVE • Category details ♡ | ON means saved/configured, not necessarily a live health probe.")
     return embed
 
 
@@ -125,7 +125,7 @@ async def build_overview(guild, bot=None):
     utility_lines = "\n".join(f"{'🩵' if ok else '🩶'} {name}" for name, ok in utility_items)
 
     e = discord.Embed(
-        title="୨୧ CUTIE • System Overview",
+        title="୨୧ LOVE • System Overview",
         description="♡ Live module overview for this server\n> 🌸 **Bot status:** Online • Dashboard refreshed just now",
         color=discord.Color(ACCENT),
     )
@@ -148,7 +148,7 @@ async def build_overview(guild, bot=None):
     e.add_field(name="🗂️ Category Health", value="\n".join(category_summary), inline=False)
     e.add_field(name="📊 Activity Snapshot", value=f"🎫 Tickets: **{tickets}**\n🚨 Reports: **{reports}**\n📝 Applications: **{applications}**\n🎀 Role panels: **{role_panels}**", inline=True)
     e.add_field(name="🏡 Server", value=f"Members: **{guild.member_count or 'Unknown'}**\nModules are counted from saved setup state.", inline=True)
-    e.set_footer(text="CUTIE • Live configuration overview ♡ | Green means configured/enabled.")
+    e.set_footer(text="LOVE • Live configuration overview ♡ | Green means configured/enabled.")
     return e
 
 

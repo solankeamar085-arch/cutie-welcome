@@ -1,4 +1,4 @@
-"""CUTIE Gemini AI assistant: isolated settings, chat routing, control panel and safe audit tools."""
+"""LOVE Gemini AI assistant: isolated settings, chat routing, control panel and safe audit tools."""
 
 from __future__ import annotations
 
@@ -150,7 +150,7 @@ def build_panel_embed(guild: discord.Guild, settings: dict[str, Any]) -> discord
     member_channel = guild.get_channel(settings.get("member_channel_id")) if settings.get("member_channel_id") else None
     owner_channel = guild.get_channel(settings.get("owner_channel_id")) if settings.get("owner_channel_id") else None
     embed = discord.Embed(
-        title="୨୧ CUTIE AI • Gemini Control Center",
+        title="୨୧ LOVE AI • Gemini Control Center",
         description=(
             "Professional AI assistant • Member chat • Owner tools • Permission audit\n"
             "Changes save automatically. Sensitive Discord actions always require owner approval."
@@ -168,12 +168,12 @@ def build_panel_embed(guild: discord.Guild, settings: dict[str, Any]) -> discord
         name="Permission note",
         value=(
             "This panel records the requested permission profile and checks actual bot permissions. "
-            "It cannot grant permissions to CUTIE's own Discord role; an owner must update that role in Discord. "
+            "It cannot grant permissions to LOVE's own Discord role; an owner must update that role in Discord. "
             "Administrator is optional; individual permissions can be selected instead."
         ),
         inline=False,
     )
-    embed.set_footer(text="♡ CUTIE AI • Gemini powered • Owner-only configuration")
+    embed.set_footer(text="♡ LOVE AI • Gemini powered • Owner-only configuration")
     return embed
 
 
@@ -191,7 +191,7 @@ class AIChannelSelect(discord.ui.ChannelSelect):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
-            return await interaction.response.send_message("Only this server's owner can configure CUTIE AI. 🔒", ephemeral=True)
+            return await interaction.response.send_message("Only this server's owner can configure LOVE AI. 🔒", ephemeral=True)
         settings = await get_settings(self.guild_id)
         key = "member_channel_id" if self.target == "member" else "owner_channel_id"
         settings[key] = self.values[0].id if self.values else None
@@ -217,7 +217,7 @@ class AIPermissionSelect(discord.ui.Select):
 
     async def callback(self, interaction: discord.Interaction) -> None:
         if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
-            return await interaction.response.send_message("Only this server's owner can configure CUTIE AI. 🔒", ephemeral=True)
+            return await interaction.response.send_message("Only this server's owner can configure LOVE AI. 🔒", ephemeral=True)
         settings = await get_settings(self.guild_id)
         settings["selected_permissions"] = [value for value in self.values if value in PERMISSION_OPTIONS]
         settings["administrator_requested"] = 0
@@ -360,7 +360,7 @@ def parse_owner_action(raw: str) -> dict[str, Any] | None:
     return None
 
 
-class OwnerActionModal(discord.ui.Modal, title="CUTIE AI • Owner Action Request"):
+class OwnerActionModal(discord.ui.Modal, title="LOVE AI • Owner Action Request"):
     action_text = discord.ui.TextInput(
         label="Action syntax (exact supported commands)",
         placeholder="create role Community Helper",
@@ -384,7 +384,7 @@ class OwnerActionModal(discord.ui.Modal, title="CUTIE AI • Owner Action Reques
                 ephemeral=True,
             )
         embed = discord.Embed(
-            title="୨୧ CUTIE AI • Approval Required",
+            title="୨୧ LOVE AI • Approval Required",
             description="**Proposed action**\n" + action["summary"] + "\n\nNothing has changed yet. Press Approve to execute this exact action.",
             color=discord.Color(0xF5B942),
         )
@@ -409,14 +409,14 @@ class OwnerActionApprovalView(discord.ui.View):
         try:
             if action["kind"] == "create_role":
                 if not me.guild_permissions.manage_roles:
-                    raise PermissionError("CUTIE needs Manage Roles.")
+                    raise PermissionError("LOVE needs Manage Roles.")
                 permissions = discord.Permissions(int(action.get("permissions", 0)))
                 # Defense in depth: never create a role with administrative or server-management flags.
                 if permissions.administrator or permissions.manage_guild or permissions.manage_roles or permissions.manage_channels:
                     raise PermissionError("The requested role profile contains prohibited elevated permissions.")
                 role = await guild.create_role(
                     name=action["name"], permissions=permissions, colour=discord.Color(0xA9C7F7),
-                    reason=f"CUTIE AI action approved by owner {interaction.user.id}",
+                    reason=f"LOVE AI action approved by owner {interaction.user.id}",
                 )
                 actual = role.permissions
                 if actual.value != permissions.value:
@@ -429,8 +429,8 @@ class OwnerActionApprovalView(discord.ui.View):
                 if role.is_default() or role.managed or role >= me.top_role:
                     raise PermissionError("Discord role hierarchy or managed-role protection prevents this deletion.")
                 if not me.guild_permissions.manage_roles:
-                    raise PermissionError("CUTIE needs Manage Roles.")
-                await role.delete(reason=f"CUTIE AI action approved by owner {interaction.user.id}")
+                    raise PermissionError("LOVE needs Manage Roles.")
+                await role.delete(reason=f"LOVE AI action approved by owner {interaction.user.id}")
                 result = f"Deleted role **{discord.utils.escape_markdown(role.name)}**."
             elif action["kind"] == "rename_role":
                 role = guild.get_role(action["role_id"])
@@ -439,45 +439,45 @@ class OwnerActionApprovalView(discord.ui.View):
                 if role.is_default() or role.managed or role >= me.top_role:
                     raise PermissionError("Discord role hierarchy or managed-role protection prevents this edit.")
                 if not me.guild_permissions.manage_roles:
-                    raise PermissionError("CUTIE needs Manage Roles.")
+                    raise PermissionError("LOVE needs Manage Roles.")
                 old_name = role.name
-                await role.edit(name=action["name"], reason=f"CUTIE AI role rename approved by owner {interaction.user.id}")
+                await role.edit(name=action["name"], reason=f"LOVE AI role rename approved by owner {interaction.user.id}")
                 result = f"Renamed role **{discord.utils.escape_markdown(old_name)}** to **{discord.utils.escape_markdown(role.name)}**."
             elif action["kind"] == "create_channel":
                 if not me.guild_permissions.manage_channels:
-                    raise PermissionError("CUTIE needs Manage Channels.")
-                channel = await guild.create_text_channel(action["name"], reason=f"CUTIE AI action approved by owner {interaction.user.id}")
+                    raise PermissionError("LOVE needs Manage Channels.")
+                channel = await guild.create_text_channel(action["name"], reason=f"LOVE AI action approved by owner {interaction.user.id}")
                 result = f"Created channel {channel.mention}."
             elif action["kind"] == "create_category":
                 if not me.guild_permissions.manage_channels:
-                    raise PermissionError("CUTIE needs Manage Channels.")
-                category = await guild.create_category(action["name"], reason=f"CUTIE AI action approved by owner {interaction.user.id}")
+                    raise PermissionError("LOVE needs Manage Channels.")
+                category = await guild.create_category(action["name"], reason=f"LOVE AI action approved by owner {interaction.user.id}")
                 result = f"Created category **{discord.utils.escape_markdown(category.name)}**."
             elif action["kind"] == "delete_category":
                 category = guild.get_channel(action["category_id"])
                 if not isinstance(category, discord.CategoryChannel):
                     raise ValueError("That category was not found.")
                 if not me.guild_permissions.manage_channels:
-                    raise PermissionError("CUTIE needs Manage Channels.")
+                    raise PermissionError("LOVE needs Manage Channels.")
                 child_count = len(category.channels)
-                await category.delete(reason=f"CUTIE AI category delete approved by owner {interaction.user.id}")
+                await category.delete(reason=f"LOVE AI category delete approved by owner {interaction.user.id}")
                 result = f"Deleted category **{discord.utils.escape_markdown(category.name)}**. {child_count} child channel(s) are now uncategorized."
             elif action["kind"] == "delete_channel":
                 channel = guild.get_channel(action["channel_id"])
                 if not channel:
                     raise ValueError("That channel was not found.")
                 if not me.guild_permissions.manage_channels:
-                    raise PermissionError("CUTIE needs Manage Channels.")
-                await channel.delete(reason=f"CUTIE AI action approved by owner {interaction.user.id}")
+                    raise PermissionError("LOVE needs Manage Channels.")
+                await channel.delete(reason=f"LOVE AI action approved by owner {interaction.user.id}")
                 result = f"Deleted channel **{discord.utils.escape_markdown(channel.name)}**."
             elif action["kind"] == "rename_channel":
                 channel = guild.get_channel(action["channel_id"])
                 if not channel or not isinstance(channel, discord.abc.GuildChannel):
                     raise ValueError("That channel was not found.")
                 if not me.guild_permissions.manage_channels:
-                    raise PermissionError("CUTIE needs Manage Channels.")
+                    raise PermissionError("LOVE needs Manage Channels.")
                 old_name = channel.name
-                await channel.edit(name=action["name"], reason=f"CUTIE AI rename approved by owner {interaction.user.id}")
+                await channel.edit(name=action["name"], reason=f"LOVE AI rename approved by owner {interaction.user.id}")
                 result = f"Renamed **{discord.utils.escape_markdown(old_name)}** to **{discord.utils.escape_markdown(channel.name)}**."
             elif action["kind"] == "move_channel":
                 channel = guild.get_channel(action["channel_id"])
@@ -487,8 +487,8 @@ class OwnerActionApprovalView(discord.ui.View):
                 if not isinstance(category, discord.CategoryChannel):
                     raise ValueError("The destination category was not found or is not a category.")
                 if not me.guild_permissions.manage_channels:
-                    raise PermissionError("CUTIE needs Manage Channels.")
-                await channel.edit(category=category, reason=f"CUTIE AI move approved by owner {interaction.user.id}")
+                    raise PermissionError("LOVE needs Manage Channels.")
+                await channel.edit(category=category, reason=f"LOVE AI move approved by owner {interaction.user.id}")
                 result = f"Moved **{discord.utils.escape_markdown(channel.name)}** into **{discord.utils.escape_markdown(category.name)}**."
             elif action["kind"] == "set_role_permission":
                 role = guild.get_role(action["role_id"])
@@ -497,10 +497,10 @@ class OwnerActionApprovalView(discord.ui.View):
                 if role.is_default() or role.managed or role >= me.top_role:
                     raise PermissionError("Discord role hierarchy or managed-role protection prevents this edit.")
                 if not me.guild_permissions.manage_roles:
-                    raise PermissionError("CUTIE needs Manage Roles to edit server-wide role permissions.")
+                    raise PermissionError("LOVE needs Manage Roles to edit server-wide role permissions.")
                 updated_permissions = discord.Permissions(role.permissions.value)
                 setattr(updated_permissions, action["permission"], bool(action["allow"]))
-                await role.edit(permissions=updated_permissions, reason=f"CUTIE AI role permission change approved by owner {interaction.user.id}")
+                await role.edit(permissions=updated_permissions, reason=f"LOVE AI role permission change approved by owner {interaction.user.id}")
                 result = f"Updated server-wide **{PERMISSION_OPTIONS[action['permission']]}** for role **{discord.utils.escape_markdown(role.name)}**."
             elif action["kind"] == "set_channel_permission_profile":
                 channel = guild.get_channel(action["channel_id"])
@@ -510,9 +510,9 @@ class OwnerActionApprovalView(discord.ui.View):
                 if not role:
                     raise ValueError("That role was not found.")
                 if role.is_default() or role.managed or role >= me.top_role:
-                    raise PermissionError("CUTIE cannot edit this role because it is protected or at/above the bot's top role.")
+                    raise PermissionError("LOVE cannot edit this role because it is protected or at/above the bot's top role.")
                 if not me.guild_permissions.manage_channels:
-                    raise PermissionError("CUTIE needs Manage Channels to edit channel overwrites.")
+                    raise PermissionError("LOVE needs Manage Channels to edit channel overwrites.")
                 overwrite = discord.PermissionOverwrite()
                 for key in discord.Permissions.VALID_FLAGS:
                     setattr(overwrite, key, None)
@@ -522,7 +522,7 @@ class OwnerActionApprovalView(discord.ui.View):
                     setattr(overwrite, key, False)
                 await channel.set_permissions(
                     role, overwrite=overwrite,
-                    reason=f"CUTIE AI exact channel permission profile approved by owner {interaction.user.id}",
+                    reason=f"LOVE AI exact channel permission profile approved by owner {interaction.user.id}",
                 )
                 actual = channel.overwrites_for(role)
                 expected = overwrite
@@ -543,13 +543,13 @@ class OwnerActionApprovalView(discord.ui.View):
                 if not role:
                     raise ValueError("That role was not found.")
                 if role.is_default() or role.managed or role >= me.top_role:
-                    raise PermissionError("CUTIE cannot edit this role because it is protected, managed, or at/above the bot's top role.")
+                    raise PermissionError("LOVE cannot edit this role because it is protected, managed, or at/above the bot's top role.")
                 if not me.guild_permissions.manage_channels:
-                    raise PermissionError("CUTIE needs Manage Channels to edit channel overwrites.")
+                    raise PermissionError("LOVE needs Manage Channels to edit channel overwrites.")
                 await channel.set_permissions(
                     role,
                     **{action["permission"]: action["allow"]},
-                    reason=f"CUTIE AI permission change approved by owner {interaction.user.id}",
+                    reason=f"LOVE AI permission change approved by owner {interaction.user.id}",
                 )
                 result = f"Updated **{ACTION_PERMISSION_OPTIONS[action['permission']]}** for **{discord.utils.escape_markdown(role.name)}** in **{discord.utils.escape_markdown(channel.name)}**."
             else:
@@ -584,9 +584,9 @@ class OwnerActionApprovalView(discord.ui.View):
             for item in self.children:
                 item.disabled = True
             await interaction.edit_original_response(view=self)
-            await interaction.followup.send("୨୧ **CUTIE AI • Action completed & verified** ✨\n" + result, ephemeral=True)
+            await interaction.followup.send("୨୧ **LOVE AI • Action completed & verified** ✨\n" + result, ephemeral=True)
         except (discord.HTTPException, ValueError, PermissionError, RuntimeError) as exc:
-            await interaction.followup.send(f"୨୧ **CUTIE AI • Action not completed**\n{discord.utils.escape_markdown(str(exc))}", ephemeral=True)
+            await interaction.followup.send(f"୨୧ **LOVE AI • Action not completed**\n{discord.utils.escape_markdown(str(exc))}", ephemeral=True)
 
     @discord.ui.button(label="Reject", emoji="✖️", style=discord.ButtonStyle.danger)
     async def reject(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -611,7 +611,7 @@ class BulkChannelDeleteApprovalView(discord.ui.View):
         guild = interaction.guild
         me = guild.me
         if not me or not me.guild_permissions.manage_channels:
-            return await interaction.response.send_message("CUTIE needs Manage Channels to delete channels.", ephemeral=True)
+            return await interaction.response.send_message("LOVE needs Manage Channels to delete channels.", ephemeral=True)
         await interaction.response.defer(ephemeral=True, thinking=True)
         deleted, failed, missing = [], [], []
         for channel_id in self.channel_ids:
@@ -621,7 +621,7 @@ class BulkChannelDeleteApprovalView(discord.ui.View):
                 continue
             try:
                 name = channel.name
-                await channel.delete(reason=f"CUTIE AI bulk channel deletion approved by owner {interaction.user.id}")
+                await channel.delete(reason=f"LOVE AI bulk channel deletion approved by owner {interaction.user.id}")
                 deleted.append(name)
             except discord.HTTPException as exc:
                 failed.append(f"{channel.name} ({exc.status})")
@@ -632,7 +632,7 @@ class BulkChannelDeleteApprovalView(discord.ui.View):
         except discord.HTTPException:
             pass
         lines = [
-            "୨୧ **CUTIE AI • Bulk Delete Result**",
+            "୨୧ **LOVE AI • Bulk Delete Result**",
             f"Deleted: **{len(deleted)} / {len(self.channel_ids)}**",
         ]
         if deleted:
@@ -758,7 +758,7 @@ async def handle_owner_discord_tools(message: discord.Message) -> bool:
     action = parse_owner_chat_action(text, guild)
     if action:
         embed = discord.Embed(
-            title="୨୧ CUTIE AI • Owner Approval Required",
+            title="୨୧ LOVE AI • Owner Approval Required",
             description="**Live Discord action proposal**\n" + action["summary"] + "\n\nNo changes have been made. Approve to execute this exact action.",
             color=discord.Color(0xF5B942),
         )
@@ -767,7 +767,7 @@ async def handle_owner_discord_tools(message: discord.Message) -> bool:
         return True
     if is_channel_list_request(text):
         if not bot_member or not bot_member.guild_permissions.view_channel:
-            await message.channel.send("CUTIE doesn't currently have permission to view channels.", allowed_mentions=discord.AllowedMentions.none())
+            await message.channel.send("LOVE doesn't currently have permission to view channels.", allowed_mentions=discord.AllowedMentions.none())
             return True
         channels = guild.text_channels[:15]
         if not channels:
@@ -782,7 +782,7 @@ async def handle_owner_discord_tools(message: discord.Message) -> bool:
         return True
     if is_bulk_channel_delete_request(text):
         if not bot_member or not bot_member.guild_permissions.manage_channels:
-            await message.channel.send("CUTIE needs Manage Channels to carry out a deletion after approval.", allowed_mentions=discord.AllowedMentions.none())
+            await message.channel.send("LOVE needs Manage Channels to carry out a deletion after approval.", allowed_mentions=discord.AllowedMentions.none())
             return True
         channels = guild.text_channels[:15]
         if not channels:
@@ -790,7 +790,7 @@ async def handle_owner_discord_tools(message: discord.Message) -> bool:
             return True
         rows = [f"{index}. **#{discord.utils.escape_markdown(channel.name)}** • ID \`{channel.id}\`" for index, channel in enumerate(channels, 1)]
         embed = discord.Embed(
-            title="୨୧ CUTIE AI • Bulk Delete Approval",
+            title="୨୧ LOVE AI • Bulk Delete Approval",
             description=(
                 f"**Server:** {discord.utils.escape_markdown(guild.name)}\n"
                 f"**Exact target snapshot:** first {len(channels)} text channels by current Discord position\n\n"
@@ -815,7 +815,7 @@ class AIControlPanel(discord.ui.View):
 
     async def _toggle(self, interaction: discord.Interaction, key: str, label: str) -> None:
         if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
-            return await interaction.response.send_message("Only this server's owner can configure CUTIE AI. 🔒", ephemeral=True)
+            return await interaction.response.send_message("Only this server's owner can configure LOVE AI. 🔒", ephemeral=True)
         settings = await get_settings(self.guild_id)
         settings[key] = 0 if settings.get(key) else 1
         settings["updated_by"] = interaction.user.id
@@ -841,7 +841,7 @@ class AIControlPanel(discord.ui.View):
     @discord.ui.button(label="Administrator Permission", emoji="🛡️", style=discord.ButtonStyle.secondary, row=4)
     async def admin_toggle(self, interaction: discord.Interaction, button: discord.ui.Button):
         if not is_guild_owner(interaction) or interaction.guild_id != self.guild_id:
-            return await interaction.response.send_message("Only this server's owner can configure CUTIE AI. 🔒", ephemeral=True)
+            return await interaction.response.send_message("Only this server's owner can configure LOVE AI. 🔒", ephemeral=True)
         settings = await get_settings(self.guild_id)
         settings["administrator_requested"] = 0 if settings.get("administrator_requested") else 1
         if settings["administrator_requested"]:
@@ -869,7 +869,7 @@ class AIControlPanel(discord.ui.View):
 
 async def build_permission_report(guild: discord.Guild, bot_member: discord.Member | None) -> str:
     if bot_member is None:
-        return "CUTIE AI Permission Scan • Could not resolve CUTIE's server member object."
+        return "LOVE AI Permission Scan • Could not resolve LOVE's server member object."
     actual = bot_member.guild_permissions
     wanted = set(discord.Permissions.VALID_FLAGS)
     permission_label = lambda key: PERMISSION_OPTIONS.get(key, key.replace("_", " ").title())
@@ -893,11 +893,11 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
         if enabled_flags:
             detailed_role_rows.append(f"{discord.utils.escape_markdown(role.name)}: {', '.join(enabled_flags[:12])}")
     lines = [
-        "୨୧ **CUTIE AI • Permission Audit**",
+        "୨୧ **LOVE AI • Permission Audit**",
         f"Server: **{discord.utils.escape_markdown(guild.name)}**",
         f"Bot role: **{discord.utils.escape_markdown(bot_member.top_role.name)}**",
         f"Actual Administrator: **{'Yes' if actual.administrator else 'No'}**",
-        f"All Discord permission flags effective for CUTIE: **{len(granted)}/{len(wanted)}**",
+        f"All Discord permission flags effective for LOVE: **{len(granted)}/{len(wanted)}**",
         "Missing: " + (", ".join(missing[:12]) if missing else "None"),
         "Roles with Administrator: " + (", ".join(discord.utils.escape_markdown(name) for name in admin_roles[:15]) or "None"),
         "Roles with elevated permissions: " + ("; ".join(risky_role_rows[:6]) or "None"),
@@ -916,7 +916,7 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
         else:
             hidden.append(channel.name)
     lines.append(f"Channels/active cached threads scanned for visibility (category containers excluded): **{len(auditable_channels)}**")
-    lines.append(f"Visible to CUTIE: **{len(visible)}** • Hidden: **{len(hidden)}**")
+    lines.append(f"Visible to LOVE: **{len(visible)}** • Hidden: **{len(hidden)}**")
     lines.append("Channel overwrite detail (sample):")
     overwrite_rows = []
     overwrite_count = 0
@@ -946,7 +946,7 @@ async def build_permission_report(guild: discord.Guild, bot_member: discord.Memb
 
 def _system_prompt(owner_mode: bool, fun_enabled: bool) -> str:
     base = (
-        "You are CUTIE, the server's own cute, smart and professional assistant. Speak in a warm, natural, feminine conversational style with gentle confidence and a friendly personality; do not sound robotic or like a canned chatbot. You are still an AI assistant, never claim to be a real human, and only explain that when directly relevant or asked. "
+        "You are LOVE, the server's own cute, smart and professional assistant. Speak in a warm, natural, feminine conversational style with gentle confidence and a friendly personality; do not sound robotic or like a canned chatbot. You are still an AI assistant, never claim to be a real human, and only explain that when directly relevant or asked. "
         "Never mention Google, Gemini, any model/provider, API, or backend unless the user explicitly asks "
         "what technology powers you. Do not introduce yourself or repeat a greeting unless the user asks; "
         "respond directly and naturally to the message. Be helpful, concise, warm and clever. "
@@ -970,11 +970,11 @@ def _system_prompt(owner_mode: bool, fun_enabled: bool) -> str:
 
 async def _gemini_reply(prompt: str, history: deque[tuple[str, str]], owner_mode: bool, fun_enabled: bool) -> str:
     if not GEMINI_API_KEY:
-        return "Gemini AI is not configured yet. Server owner: add GEMINI_API_KEY in the host's private Environment Variables, then restart CUTIE. 🔑"
+        return "Gemini AI is not configured yet. Server owner: add GEMINI_API_KEY in the host's private Environment Variables, then restart LOVE. 🔑"
     try:
         from google import genai
     except ImportError:
-        return "Gemini SDK is missing. Please install the new requirements and restart CUTIE."
+        return "Gemini SDK is missing. Please install the new requirements and restart LOVE."
 
     client = genai.Client(api_key=GEMINI_API_KEY)
     context = "\n".join(f"{role}: {content}" for role, content in history)
@@ -1012,20 +1012,20 @@ async def handle_message(message: discord.Message) -> None:
     async with message.channel.typing():
         reply = await _gemini_reply(message.content, history, owner_mode, bool(settings["fun_enabled"]))
     history.append(("User", message.content[:1500]))
-    history.append(("CUTIE", reply[:1500]))
+    history.append(("LOVE", reply[:1500]))
     allowed = discord.AllowedMentions.none()
     for start in range(0, len(reply), 1900):
         await message.channel.send(reply[start:start + 1900], allowed_mentions=allowed)
 
 
 def register_commands(bot: commands.Bot) -> None:
-    group = app_commands.Group(name="cutie", description="CUTIE AI and assistant controls")
+    group = app_commands.Group(name="love-ai", description="LOVE AI and assistant controls")
 
     @group.command(name="ai", description="Open the private Gemini AI control panel")
     @app_commands.guild_only()
     async def ai_panel(interaction: discord.Interaction):
         if not is_guild_owner(interaction):
-            return await interaction.response.send_message("Only this server's owner can open the CUTIE AI control panel. 🔒", ephemeral=True)
+            return await interaction.response.send_message("Only this server's owner can open the LOVE AI control panel. 🔒", ephemeral=True)
         await init_db()
         settings = await get_settings(interaction.guild_id)
         await interaction.response.send_message(

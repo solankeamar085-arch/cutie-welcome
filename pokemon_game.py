@@ -41,10 +41,6 @@ async def init_db():
         # Existing rows at 900 seconds were created by the old default.
         await db.execute("UPDATE pokemon_guild_config SET despawn_seconds=7200 WHERE despawn_seconds=900")
         await db.execute("UPDATE pokemon_guild_config SET spawn_interval=7200 WHERE spawn_interval=1800")
-        wild_columns = {row[1] for row in await (await db.execute("PRAGMA table_info(pokemon_wild)")).fetchall()}
-        for column in ("message_id", "channel_id"):
-            if column not in wild_columns:
-                await db.execute(f"ALTER TABLE pokemon_wild ADD COLUMN {column} INTEGER")
         columns = {row[1] for row in await (await db.execute("PRAGMA table_info(pokemon_guild_config)")).fetchall()}
         for column, definition in {"catch_log_channel_id": "INTEGER", "leaderboard_channel_id": "INTEGER", "weekly_leaderboard_channel_id": "INTEGER", "weekly_leaderboard_next_at": "REAL NOT NULL DEFAULT 0"}.items():
             if column not in columns:
@@ -73,6 +69,12 @@ async def init_db():
                 message_id INTEGER, channel_id INTEGER
             )
         """)
+        # Create the table before inspecting/migrating its columns. Fresh installs
+        # do not have pokemon_wild yet, while older databases need these additions.
+        wild_columns = {row[1] for row in await (await db.execute("PRAGMA table_info(pokemon_wild)")).fetchall()}
+        for column in ("message_id", "channel_id"):
+            if column not in wild_columns:
+                await db.execute(f"ALTER TABLE pokemon_wild ADD COLUMN {column} INTEGER")
         await db.execute("""
             CREATE TABLE IF NOT EXISTS pokemon_spawn_state (
                 guild_id INTEGER PRIMARY KEY, next_spawn_at REAL NOT NULL DEFAULT 0

@@ -216,6 +216,10 @@ class AnimeSchedulerRegressionTests(unittest.IsolatedAsyncioTestCase):
                     )
                     await db.commit()
 
+                # The scheduler now queries weekly leaderboard columns too.
+                # Run the real migration after creating this legacy config schema.
+                await anime_cards.init_db()
+
                 fake_bot = object()
                 calls = []
 

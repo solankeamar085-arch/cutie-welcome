@@ -581,6 +581,17 @@ async def leaderboard_embed(guild_id):
     return embed
 
 
+async def weekly_leaderboard_embed(guild_id):
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("SELECT user_id,COUNT(*) AS claims FROM anime_spawn_claims WHERE guild_id=? AND claimed_at>=? GROUP BY user_id ORDER BY claims DESC,user_id ASC LIMIT 10",
+            (guild_id, time.time() - 7 * 86400))
+        rows = await cur.fetchall()
+    embed = discord.Embed(title="📅 Weekly Anime Card Top 10", color=PINK, timestamp=discord.utils.utcnow())
+    embed.description = "\n".join(f"**#{rank}** <@{user_id}> — **{claims}** cards claimed this week" for rank, (user_id, claims) in enumerate(rows, 1)) or "No Anime Cards claimed this week yet! 🎴"
+    embed.set_footer(text="LOVE Anime Cards • Last 7 days ♡")
+    return embed
+
+
 async def post_leaderboard(bot, guild_id):
     cfg = await get_config(guild_id)
     channel_id = cfg.get("leaderboard_channel_id")
@@ -637,7 +648,7 @@ async def run_spawn_scheduler(bot, now=None):
                     channel = None
             if isinstance(channel, discord.TextChannel):
                 try:
-                    await channel.send(embed=await leaderboard_embed(guild_id))
+                    await channel.send(embed=await weekly_leaderboard_embed(guild_id))
                     await update_config(guild_id, weekly_leaderboard_next_at=now + 7 * 86400)
                 except discord.HTTPException:
                     log.exception("Anime weekly leaderboard post failed for guild %s", guild_id)

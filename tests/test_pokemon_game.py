@@ -117,13 +117,16 @@ class PokemonGamePersistenceTests(unittest.TestCase):
         self.assertEqual(pokemon_game.REGION_STARTERS, expected)
         self.assertTrue(all(len(starters) == 3 for starters in pokemon_game.REGION_STARTERS.values()))
 
-    def test_start_command_opens_region_dropdown_before_starters(self):
-        source = inspect.getsource(pokemon_game.PokemonGame.start_command)
-        self.assertIn("RegionSelectView(ctx.guild.id, ctx.author.id)", source)
-        self.assertNotIn("StarterView(", source)
+    def test_journey_starts_from_wild_catch_button_not_prefix_command(self):
+        catch_view = inspect.getsource(pokemon_game.WildCatchView.catch_button)
+        self.assertIn("JourneyStartView(self.guild_id, interaction.user.id)", catch_view)
+        self.assertIn("Start Journey", inspect.getsource(pokemon_game.JourneyStartView))
         region_view = inspect.getsource(pokemon_game.RegionSelectView)
         self.assertIn("First Select • Choose your Pokémon Region", region_view)
         self.assertIn("StarterChoiceView", region_view)
+        setup_source = inspect.getsource(pokemon_game.PokemonGame.setup)
+        self.assertNotIn('name="cstart"', setup_source)
+        self.assertNotIn("self.start_command(ctx)", setup_source)
 
     def test_catch_button_is_one_click_and_does_not_open_name_modal(self):
         source = inspect.getsource(pokemon_game.WildCatchView.catch_button)

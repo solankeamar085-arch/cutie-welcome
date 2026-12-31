@@ -84,7 +84,7 @@ async def handle_message(message):
                 embed.set_thumbnail(url=item["banner_url"])
             else:
                 embed.set_image(url=item["banner_url"])
-        embed.set_footer(text="୨୧ CUTIE • Custom Trigger ♡")
+        embed.set_footer(text="୨୧ LOVE • Custom Trigger ♡")
         try:
             sent = await message.channel.send(embed=embed, files=files or None, allowed_mentions=discord.AllowedMentions.none())
             seconds = int(item["delete_after"])
@@ -158,7 +158,7 @@ class TriggerModal(discord.ui.Modal, title="🌸 Trigger Customization"):
             ),
             color=discord.Color(int(raw, 16)),
         )
-        success.set_footer(text="୨୧ CUTIE • Trigger Studio ♡")
+        success.set_footer(text="୨୧ LOVE • Trigger Studio ♡")
         await interaction.edit_original_response(content="🌸 💗 ✨", embed=success, view=TriggerSuccessView(self.guild_id))
 
 
@@ -343,7 +343,7 @@ class DeleteConfirm(discord.ui.View):
 
 def panel_embed(rows):
     e = discord.Embed(
-        title="୨୧ CUTIE • TRIGGER STUDIO ♡",
+        title="୨୧ LOVE • TRIGGER STUDIO ♡",
         description=(
             "Create custom phrase replies and manage them from this panel.\n\n"
             "✨ Add New • 🎨 Customize • 🖼️ Thumbnail/Banner • 🔁 Enable/Disable • 🗑️ Delete • 🔄 Refresh\n"
@@ -358,7 +358,7 @@ def panel_embed(rows):
             f"• {'🟢' if x['enabled'] else '⚪'} **{discord.utils.escape_markdown(x['trigger_text'])}** — "
             f"{'Never' if x['delete_after']==0 else str(x['delete_after'])+'s'}"
             for x in rows[:10]), inline=False)
-    e.set_footer(text="୨୧ CUTIE • Custom replies made cute ♡")
+    e.set_footer(text="୨୧ LOVE • Custom replies made cute ♡")
     return e
 
 
@@ -396,7 +396,7 @@ def register_command(bot):
             return await i.response.send_message("Host data storage mein image save nahi hui; retry karo 💗", ephemeral=True)
         return await animate_interaction_success(i, "Trigger Image Saved!", "🖼️ Image uploaded and saved! Trigger reply mein show hogi ♡", 0xECA9D2, "🖼️  ✧  💬  ✧  💗")
 
-    @bot.tree.command(name="trigger", description="Open CUTIE custom trigger and management panel")
+    @bot.tree.command(name="trigger", description="Open LOVE custom trigger and management panel")
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)
     async def trigger_command(i):

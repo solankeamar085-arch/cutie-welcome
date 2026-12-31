@@ -1,6 +1,7 @@
 import asyncio
 import inspect
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -329,6 +330,29 @@ class AnimeSpawnAtomicScheduleTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(any("INSERT INTO anime_active_spawn" in query for query in fake_db.statements))
         self.assertTrue(any("UPDATE anime_guild_config SET next_spawn_at" in query for query in fake_db.statements))
         self.assertEqual(fake_db.commits, 1)
+
+    async def test_one_click_claim_saves_collection_and_blocks_repeat(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db_path = Path(tmp) / "one-click-anime.sqlite3"
+            with patch.object(anime_cards, "DB_PATH", db_path), patch.object(anime_cards, "DATA_DIR", Path(tmp)):
+                await anime_cards.init_db()
+                async with aiosqlite.connect(db_path) as db:
+                    await db.execute("INSERT INTO anime_active_spawn(guild_id,character_name,anime_title,spawned_at,expires_at,message_id,channel_id) VALUES(?,?,?,?,?,?,?)",
+                        (1, "Gojo Satoru", "Jujutsu Kaisen", 100, time.time() + 600, 44, 55))
+                    await db.commit()
+                first = await anime_cards.claim_anime_card(1, 200, "Gojo Satoru", "Jujutsu Kaisen", 44)
+                second = await anime_cards.claim_anime_card(1, 200, "Gojo Satoru", "Jujutsu Kaisen", 44)
+                self.assertEqual(first, "claimed")
+                self.assertEqual(second, "duplicate")
+                async with aiosqlite.connect(db_path) as db:
+                    row = await (await db.execute("SELECT count FROM anime_collection WHERE guild_id=1 AND user_id=200")).fetchone()
+                self.assertEqual(row[0], 1)
+
+    async def test_claim_button_is_one_click_and_modal_is_removed(self):
+        source = inspect.getsource(anime_cards.SpawnCardView.collect)
+        self.assertIn("claim_anime_card(", source)
+        self.assertNotIn("send_modal", source)
+        self.assertNotIn("CollectAnimeModal", inspect.getsource(anime_cards))
 
 
 if __name__ == "__main__":

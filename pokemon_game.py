@@ -367,6 +367,32 @@ def pokemon_embed(name: str, sprite: str, description: str, title: str = "🌿 A
     return embed
 
 
+async def post_pokemon_leaderboard(bot, guild_id: int, weekly: bool = False):
+    config = await get_config(guild_id)
+    key = "weekly_leaderboard_channel_id" if weekly else "leaderboard_channel_id"
+    channel_id = config.get(key)
+    channel = bot.get_channel(channel_id) if channel_id else None
+    if channel_id and not isinstance(channel, discord.TextChannel):
+        try:
+            channel = await bot.fetch_channel(channel_id)
+        except (discord.HTTPException, discord.NotFound, discord.Forbidden):
+            channel = None
+    if not isinstance(channel, discord.TextChannel):
+        return False
+    rows = await leaderboard(guild_id, limit=10)
+    embed = discord.Embed(title=("📅 Weekly Pokémon Trainer Top 10" if weekly else "🏆 Pokémon Trainer Leaderboard"), color=discord.Color(0xA7D8F4), timestamp=discord.utils.utcnow())
+    embed.description = "\n".join(f"**#{rank}** <@{row['user_id']}> — highest Lv. {row['highest_level']} · caught {row['caught_count']} · total levels {row['total_levels']}" for rank, row in enumerate(rows, 1)) or "No trainers yet. Start your journey and catch Pokémon! 🌱"
+    embed.set_footer(text="LOVE Pokémon • Trainer rankings ♡")
+    try:
+        await channel.send(embed=embed)
+        if weekly:
+            await save_config(guild_id, weekly_leaderboard_next_at=time.time() + 7 * 86400)
+        return True
+    except discord.HTTPException:
+        log.exception("Could not post Pokémon leaderboard for guild %s", guild_id)
+        return False
+
+
 async def log_pokemon_catch(bot, guild_id: int, member, pokemon_name: str):
     config = await get_config(guild_id)
     channel_id = config.get("catch_log_channel_id")
@@ -385,6 +411,7 @@ async def log_pokemon_catch(bot, guild_id: int, member, pokemon_name: str):
         await channel.send(embed=embed)
     except discord.HTTPException:
         log.exception("Could not post Pokémon catch log in guild %s", guild_id)
+    await post_pokemon_leaderboard(bot, guild_id)
 
 
 class StarterView(discord.ui.View):
@@ -670,6 +697,8 @@ class PokemonGame:
             try:
                 for guild in list(self.bot.guilds):
                     config = await get_config(guild.id)
+                    if config.get("weekly_leaderboard_channel_id") and config.get("weekly_leaderboard_next_at", 0) <= time.time():
+                        await post_pokemon_leaderboard(self.bot, guild.id, weekly=True)
                     if not config["enabled"] or not config["spawn_channel_id"]:
                         continue
                     wild = await get_wild(guild.id)

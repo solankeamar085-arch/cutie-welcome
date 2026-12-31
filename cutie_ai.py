@@ -655,9 +655,9 @@ class BulkChannelDeleteApprovalView(discord.ui.View):
 def parse_owner_chat_action(text: str, guild: discord.Guild) -> dict[str, Any] | None:
     """Resolve a small set of explicit natural-language owner requests to the existing approval workflow."""
     value = text.strip()
-    # Accept normal owner chat phrasing such as "Cutie, please create a role named Test".
+    # Accept normal owner chat phrasing such as "LOVE, please create a role named Test".
     # The owner-only channel and guild-owner checks remain enforced by the caller.
-    value = __import__("re").sub(r"^(?:<@!?\d+>|cutie)\s*[,!:.-]?\s*", "", value, flags=__import__("re").IGNORECASE)
+    value = __import__("re").sub(r"^(?:<@!?\d+>|love|cutie)\s*[,!:.-]?\s*", "", value, flags=__import__("re").IGNORECASE)
     value = __import__("re").sub(r"^please\s+", "", value, flags=__import__("re").IGNORECASE)
     match = __import__("re").fullmatch(
         r"create (?:a )?role named (.{2,90}) with permissions ([a-z_, ]{3,300})",

@@ -1,6 +1,6 @@
-"""Shared staged success feedback for CUTIE Discord features.
+"""Shared staged success feedback for LOVE Discord features.
 
-Discord cannot animate plain text; CUTIE edits the same embed through a short
+Discord cannot animate plain text; LOVE edits the same embed through a short
 loading -> almost-ready -> success sequence, then leaves a feature-specific result.
 """
 import asyncio
@@ -21,22 +21,22 @@ def _discord_color(value):
 def success_embed(title, description, color=DEFAULT_COLOR, theme=DEFAULT_THEME):
     embed = discord.Embed(
         title=f"✨ {title}",
-        description=f"{theme}\n\n{description}\n\n╰┈➤ **Completed successfully • CUTIE** 💗",
+        description=f"{theme}\n\n{description}\n\n╰┈➤ **Completed successfully • LOVE** 💗",
         color=_discord_color(color),
         timestamp=discord.utils.utcnow(),
     )
-    embed.set_footer(text="CUTIE • Sweet little success 🌷")
+    embed.set_footer(text="LOVE • Sweet little success 🌷")
     return embed
 
 
-def loading_embed(title="CUTIE is working…", color=DEFAULT_COLOR, theme=DEFAULT_THEME):
+def loading_embed(title="LOVE is working…", color=DEFAULT_COLOR, theme=DEFAULT_THEME):
     embed = discord.Embed(
         title=f"⏳ {title}",
-        description=f"{theme}\n\nA little moment… CUTIE is processing your request ♡",
+        description=f"{theme}\n\nA little moment… LOVE is processing your request ♡",
         color=_discord_color(color),
         timestamp=discord.utils.utcnow(),
     )
-    embed.set_footer(text="CUTIE • Please wait a little 🌷")
+    embed.set_footer(text="LOVE • Please wait a little 🌷")
     return embed
 
 

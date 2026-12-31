@@ -384,6 +384,8 @@ async def post_pokemon_leaderboard(bot, guild_id: int, weekly: bool = False):
         except (discord.HTTPException, discord.NotFound, discord.Forbidden):
             channel = None
     if not isinstance(channel, discord.TextChannel):
+        if weekly and channel_id:
+            await save_config(guild_id, weekly_leaderboard_next_at=time.time() + 300)
         return False
     if weekly:
         async with aiosqlite.connect(DB_PATH) as db:
@@ -405,6 +407,8 @@ async def post_pokemon_leaderboard(bot, guild_id: int, weekly: bool = False):
         return True
     except discord.HTTPException:
         log.exception("Could not post Pokémon leaderboard for guild %s", guild_id)
+        if weekly:
+            await save_config(guild_id, weekly_leaderboard_next_at=time.time() + 300)
         return False
 
 
@@ -665,6 +669,7 @@ class PokemonGame:
             return await ctx.send("No wild Pokémon is here right now. Wait for the next spawn in the spawn channel! 🌱")
         embed = pokemon_embed(wild["pokemon_name"], wild["sprite_url"], f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}**!\n\n🎉 Added to your collection at Level 1.", "🎉 Pokémon caught!")
         await animate_prefix_success(ctx, "Pokémon Caught! 🎉", f"**{discord.utils.escape_markdown(ctx.author.display_name)}** caught **{wild['pokemon_name']}** and added it to their collection! 💗", 0xA7D8F4, "🎉  ✧  🌿  ✧  🎒", final_embed=embed)
+        await log_pokemon_catch(ctx.bot, ctx.guild.id, ctx.author, wild["pokemon_name"])
 
     async def start_command(self, ctx: commands.Context):
         if not ctx.guild:

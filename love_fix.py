@@ -211,6 +211,24 @@ class LogChannelSelect(discord.ui.ChannelSelect):
         await interaction.response.send_message(f"୨୧ Logs channel saved: {channel.mention}", ephemeral=True)
 
 
+async def send_fix_report(interaction: discord.Interaction, guild: discord.Guild,
+                          lines: list[str],
+                          findings: list[tuple[discord.Role, tuple[str, ...]]],
+                          *, auto_fix: bool) -> None:
+    """Send the Fix Now result without passing an invalid None view."""
+    report = report_embed(guild, lines)
+    if auto_fix:
+        await interaction.followup.send(embed=report, ephemeral=True)
+    else:
+        approval_view = RoleApprovalView(guild, findings)
+        await interaction.followup.send(
+            embed=report,
+            view=approval_view,
+            ephemeral=True,
+        )
+    await send_log_report(guild, lines)
+
+
 class LoveFixPanel(discord.ui.View):
     def __init__(self, guild_id: int):
         super().__init__(timeout=300)
@@ -238,9 +256,13 @@ class LoveFixPanel(discord.ui.View):
         settings = await get_settings(self.guild_id)
         lines, findings = await scan_and_report(interaction.guild, auto_fix=settings["auto_fix"])
         await save_settings(self.guild_id, last_scan_at=discord.utils.utcnow().isoformat())
-        view = None if settings["auto_fix"] else RoleApprovalView(interaction.guild, findings)
-        await interaction.followup.send(embed=report_embed(interaction.guild, lines), view=view, ephemeral=True)
-        await send_log_report(interaction.guild, lines)
+        await send_fix_report(
+            interaction,
+            interaction.guild,
+            lines,
+            findings,
+            auto_fix=settings["auto_fix"],
+        )
 
 
 async def panel_embed(guild: discord.Guild) -> discord.Embed:

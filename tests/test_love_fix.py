@@ -127,5 +127,42 @@ class LoveFixPermissionEditTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(edited.view_channel)
 
 
+class LoveFixResponseTests(unittest.IsolatedAsyncioTestCase):
+    async def test_auto_fix_response_omits_view_argument(self):
+        interaction = SimpleNamespace(
+            followup=SimpleNamespace(send=AsyncMock())
+        )
+        guild = SimpleNamespace()
+        report = object()
+        with patch.object(love_fix, "report_embed", return_value=report), \
+             patch.object(love_fix, "send_log_report", new=AsyncMock()):
+            await love_fix.send_fix_report(
+                interaction, guild, ["fixed"], [], auto_fix=True
+            )
+
+        interaction.followup.send.assert_awaited_once_with(
+            embed=report, ephemeral=True
+        )
+        self.assertNotIn("view", interaction.followup.send.await_args.kwargs)
+
+    async def test_manual_mode_keeps_approval_view(self):
+        interaction = SimpleNamespace(
+            followup=SimpleNamespace(send=AsyncMock())
+        )
+        guild = SimpleNamespace()
+        report = object()
+        approval_view = object()
+        with patch.object(love_fix, "report_embed", return_value=report), \
+             patch.object(love_fix, "RoleApprovalView", return_value=approval_view), \
+             patch.object(love_fix, "send_log_report", new=AsyncMock()):
+            await love_fix.send_fix_report(
+                interaction, guild, ["approval needed"], [], auto_fix=False
+            )
+
+        interaction.followup.send.assert_awaited_once_with(
+            embed=report, view=approval_view, ephemeral=True
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

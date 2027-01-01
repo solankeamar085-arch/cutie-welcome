@@ -1,0 +1,131 @@
+import unittest
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import discord
+
+import love_fix
+
+
+class ComparableRole:
+    def __init__(self, *, default=False, managed=False, members=None):
+        self.managed = managed
+        self.members = members or []
+        self._default = default
+
+    def is_default(self):
+        return self._default
+
+    def __ge__(self, other):
+        return False
+
+
+class LoveFixPermissionTests(unittest.TestCase):
+    def test_risky_permissions_detects_monitored_flags(self):
+        role = SimpleNamespace(
+            permissions=discord.Permissions(
+                administrator=True,
+                manage_guild=True,
+                manage_roles=True,
+                manage_channels=True,
+                ban_members=True,
+                kick_members=True,
+                manage_webhooks=True,
+            )
+        )
+        self.assertEqual(
+            love_fix.risky_permissions(role),
+            (
+                "Administrator",
+                "Manage Server",
+                "Manage Roles / permission overrides",
+                "Manage Channels",
+                "Ban Members",
+                "Kick Members",
+                "Manage Webhooks",
+            ),
+        )
+
+    def test_risky_permissions_ignores_unmonitored_permissions(self):
+        role = SimpleNamespace(permissions=discord.Permissions(send_messages=True, view_channel=True))
+        self.assertEqual(love_fix.risky_permissions(role), ())
+
+    def test_protected_role_checks(self):
+        guild = SimpleNamespace(owner_id=10, get_member=lambda _member_id: None)
+        bot_member = SimpleNamespace(id=99, roles=[], top_role=ComparableRole())
+
+        everyone = ComparableRole(default=True)
+        self.assertEqual(
+            love_fix.role_protection_reason(guild, everyone, bot_member),
+            "@everyone is protected",
+        )
+
+        managed = ComparableRole(managed=True)
+        self.assertEqual(
+            love_fix.role_protection_reason(guild, managed, bot_member),
+            "managed/integration role",
+        )
+
+        owner_role = ComparableRole(members=[SimpleNamespace(id=10)])
+        self.assertIn("server owner", love_fix.role_protection_reason(guild, owner_role, bot_member))
+
+        bot_role = ComparableRole(members=[bot_member])
+        bot_member.roles.append(bot_role)
+        self.assertIn("LOVE", love_fix.role_protection_reason(guild, bot_role, bot_member))
+
+    def test_higher_role_is_protected(self):
+        class HighRole(ComparableRole):
+            def __ge__(self, other):
+                return True
+
+        guild = SimpleNamespace(owner_id=10, get_member=lambda _member_id: None)
+        bot_member = SimpleNamespace(roles=[], top_role=ComparableRole())
+        self.assertIn(
+            "highest role",
+            love_fix.role_protection_reason(guild, HighRole(), bot_member),
+        )
+
+
+class LoveFixPermissionEditTests(unittest.IsolatedAsyncioTestCase):
+    async def test_settings_persist_per_guild(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "love-fix.sqlite3"
+            with patch.object(love_fix, "DB_PATH", database):
+                await love_fix.init_db()
+                await love_fix.save_settings(123, auto_fix=True, log_channel_id=456, set_channel=True)
+                await love_fix.save_settings(789, auto_fix=False)
+                self.assertEqual(
+                    await love_fix.get_settings(123),
+                    {"auto_fix": True, "log_channel_id": 456, "last_scan_at": None},
+                )
+                self.assertEqual(
+                    await love_fix.get_settings(789),
+                    {"auto_fix": False, "log_channel_id": None, "last_scan_at": None},
+                )
+
+    async def test_clear_permissions_preserves_unrelated_flags(self):
+        permissions = discord.Permissions(
+            administrator=True,
+            manage_roles=True,
+            send_messages=True,
+            view_channel=True,
+        )
+        role = SimpleNamespace(permissions=permissions, edit=AsyncMock())
+        removed = await love_fix.clear_dangerous_permissions(role)
+
+        self.assertEqual(
+            removed,
+            ("Administrator", "Manage Roles / permission overrides"),
+        )
+        edited = role.edit.await_args.kwargs["permissions"]
+        self.assertFalse(edited.administrator)
+        self.assertFalse(edited.manage_roles)
+        self.assertTrue(edited.send_messages)
+        self.assertTrue(edited.view_channel)
+
+
+if __name__ == "__main__":
+    unittest.main()

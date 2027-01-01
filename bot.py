@@ -25,6 +25,7 @@ import threat_questions
 import music
 import poll_system
 import cutie_ai
+import love_fix
 
 from welcome import build_welcome, format_message
 from bot_added_welcome import send_bot_added_welcome
@@ -44,6 +45,9 @@ class LoveBot(commands.Bot):
     async def setup_hook(self):
         await init_db()
         await cutie_ai.init_db()
+        await love_fix.init_db()
+        love_fix.register_commands(self)
+        self.love_fix_scheduler_task = asyncio.create_task(love_fix.scheduled_scans(self))
         await anime_cards.setup(self)
         await pokemon_game.setup(self)
         await trigger_system.setup(self)

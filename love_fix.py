@@ -184,10 +184,12 @@ class RoleApprovalView(discord.ui.View):
             except (discord.Forbidden, discord.HTTPException):
                 await interaction.response.send_message("Could not edit this role. Check LOVE's role hierarchy and Manage Roles permission.", ephemeral=True)
                 return
+            result_line = f"✅ **{discord.utils.escape_markdown(role.name)}** — approved fix removed: {', '.join(removed) or 'nothing; permissions may already be clear'}"
             await interaction.response.send_message(
-                f"✅ Updated **{discord.utils.escape_markdown(role.name)}**. Removed: {', '.join(removed) or 'nothing; permissions may already be clear'}.",
+                f"୨୧ Updated **{discord.utils.escape_markdown(role.name)}**. Removed: {', '.join(removed) or 'nothing; permissions may already be clear'}.",
                 ephemeral=True,
             )
+            await send_log_report(self.guild, [result_line])
         return callback
 
 

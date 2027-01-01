@@ -286,16 +286,12 @@ def register_commands(bot: commands.Bot) -> None:
     @app_commands.guild_only()
     @app_commands.checks.has_permissions(manage_guild=True)
     async def love_fix(interaction: discord.Interaction):
+        settings = await get_settings(interaction.guild_id)
         view = LoveFixPanel(interaction.guild_id)
+        view.auto_fix_button.label = "Auto Fix: ON" if settings["auto_fix"] else "Auto Fix: OFF"
+        view.auto_fix_button.style = discord.ButtonStyle.success if settings["auto_fix"] else discord.ButtonStyle.secondary
         await interaction.response.send_message(
             embed=await panel_embed(interaction.guild),
             view=view,
             ephemeral=True,
         )
-        settings = await get_settings(interaction.guild_id)
-        view.auto_fix_button.label = "Auto Fix: ON" if settings["auto_fix"] else "Auto Fix: OFF"
-        view.auto_fix_button.style = discord.ButtonStyle.success if settings["auto_fix"] else discord.ButtonStyle.secondary
-        try:
-            await interaction.edit_original_response(view=view)
-        except discord.HTTPException:
-            log.debug("Could not refresh initial /love-fix button labels")

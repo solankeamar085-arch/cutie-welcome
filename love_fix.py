@@ -86,9 +86,10 @@ def role_protection_reason(guild: discord.Guild, role: discord.Role,
         return "@everyone is protected"
     if role.managed:
         return "managed/integration role"
-    if guild.owner_id in {member.id for member in role.members}:
+    owner = guild.get_member(guild.owner_id)
+    if role in getattr(owner, "roles", ()) or guild.owner_id in {member.id for member in role.members}:
         return "role is assigned to the server owner"
-    if bot_member is not None and bot_member in role.members:
+    if bot_member is not None and role in bot_member.roles:
         return "role is assigned to LOVE; bot permissions are protected"
     if bot_member is None:
         return "LOVE's member record is unavailable"

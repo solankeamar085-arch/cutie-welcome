@@ -127,6 +127,58 @@ class LoveFixPermissionEditTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(edited.view_channel)
 
 
+class LoveFixBatchTests(unittest.IsolatedAsyncioTestCase):
+    async def test_auto_fix_processes_two_roles_per_batch_and_reports_progress(self):
+        roles = [
+            SimpleNamespace(id=i, name=f"Role {i}", permissions=discord.Permissions(administrator=True))
+            for i in range(1, 5)
+        ]
+        guild = SimpleNamespace(roles=roles, me=object(), id=55)
+        progress = []
+
+        async def record_progress(lines, processed, total):
+            progress.append((processed, total, len(lines)))
+
+        async def clear(role):
+            return ("Administrator",)
+
+        with patch.object(love_fix, "scan_roles", return_value=[
+            (role, ("Administrator",)) for role in roles
+        ]), \\
+             patch.object(love_fix, "role_protection_reason", return_value=None), \\
+             patch.object(love_fix, "clear_dangerous_permissions", side_effect=clear) as edit_role, \\
+             patch.object(love_fix.asyncio, "sleep", new=AsyncMock()) as sleep:
+            lines, findings = await love_fix.scan_and_report(
+                guild, auto_fix=True, batch_size=2, batch_delay=0.25,
+                progress_callback=record_progress
+            )
+
+        self.assertEqual(edit_role.await_count, 4)
+        self.assertEqual(sleep.await_count, 1)
+        self.assertEqual(progress, [(2, 4, 2), (4, 4, 4)])
+        self.assertEqual(len(findings), 4)
+        self.assertTrue(all("removed: Administrator" in line for line in lines))
+
+    async def test_batch_rechecks_protection_before_each_role_edit(self):
+        roles = [
+            SimpleNamespace(id=1, name="Safe", permissions=discord.Permissions(administrator=True)),
+            SimpleNamespace(id=2, name="Managed", permissions=discord.Permissions(administrator=True)),
+        ]
+        guild = SimpleNamespace(roles=roles, me=object(), id=55)
+        checks = iter([None, "managed/integration role"])
+        with patch.object(love_fix, "scan_roles", return_value=[
+            (role, ("Administrator",)) for role in roles
+        ]), \\
+             patch.object(love_fix, "role_protection_reason", side_effect=lambda *_: next(checks)), \\
+             patch.object(love_fix, "clear_dangerous_permissions", new=AsyncMock(return_value=("Administrator",))) as edit_role:
+            lines, _ = await love_fix.scan_and_report(
+                guild, auto_fix=True, batch_size=2, batch_delay=0
+            )
+
+        edit_role.assert_awaited_once_with(roles[0])
+        self.assertIn("Skipped: managed/integration role", lines[1])
+
+
 class LoveFixResponseTests(unittest.IsolatedAsyncioTestCase):
     async def test_auto_fix_response_omits_view_argument(self):
         interaction = SimpleNamespace(
@@ -145,18 +197,44 @@ class LoveFixResponseTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertNotIn("view", interaction.followup.send.await_args.kwargs)
 
-    async def test_manual_mode_keeps_approval_view(self):
+    async def test_manual_mode_explains_when_all_roles_are_protected(self):
         interaction = SimpleNamespace(
             followup=SimpleNamespace(send=AsyncMock())
         )
-        guild = SimpleNamespace()
+        guild = SimpleNamespace(me=object())
         report = object()
-        approval_view = object()
-        with patch.object(love_fix, "report_embed", return_value=report), \
-             patch.object(love_fix, "RoleApprovalView", return_value=approval_view), \
+        protected_role = object()
+        with patch.object(love_fix, "report_embed", return_value=report) as make_report, \
+             patch.object(love_fix, "role_protection_reason", return_value="managed/integration role"), \
              patch.object(love_fix, "send_log_report", new=AsyncMock()):
             await love_fix.send_fix_report(
-                interaction, guild, ["approval needed"], [], auto_fix=False
+                interaction,
+                guild,
+                ["🔒 **Example** — Administrator · Skipped: managed/integration role"],
+                [(protected_role, ("Administrator",))],
+                auto_fix=False,
+            )
+
+        self.assertEqual(make_report.call_count, 2)
+        updated_lines = make_report.call_args.args[1]
+        self.assertTrue(any("No approval buttons available" in line for line in updated_lines))
+        interaction.followup.send.assert_awaited_once_with(
+            embed=report, ephemeral=True
+        )
+
+    async def test_manual_mode_keeps_approval_view(self):
+        interaction = SimpleNamespace(followup=SimpleNamespace(send=AsyncMock()))
+        guild = SimpleNamespace(me=object())
+        report = object()
+        approval_view = object()
+        eligible_role = object()
+        with patch.object(love_fix, "report_embed", return_value=report), \\
+             patch.object(love_fix, "role_protection_reason", return_value=None), \\
+             patch.object(love_fix, "RoleApprovalView", return_value=approval_view), \\
+             patch.object(love_fix, "send_log_report", new=AsyncMock()):
+            await love_fix.send_fix_report(
+                interaction, guild, ["approval needed"],
+                [(eligible_role, ("Administrator",))], auto_fix=False
             )
 
         interaction.followup.send.assert_awaited_once_with(

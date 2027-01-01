@@ -22,12 +22,11 @@ log = logging.getLogger("love.fix")
 DANGEROUS_PERMISSIONS = (
     ("administrator", "Administrator"),
     ("manage_guild", "Manage Server"),
-    ("manage_roles", "Manage Roles"),
+    ("manage_roles", "Manage Roles / permission overrides"),
     ("manage_channels", "Manage Channels"),
     ("ban_members", "Ban Members"),
     ("kick_members", "Kick Members"),
     ("manage_webhooks", "Manage Webhooks"),
-    ("manage_permissions", "Manage Permissions"),
 )
 PERMISSION_NAMES = dict(DANGEROUS_PERMISSIONS)
 

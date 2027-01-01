@@ -114,26 +114,44 @@ def scan_roles(guild: discord.Guild) -> list[tuple[discord.Role, tuple[str, ...]
     return [(role, risky_permissions(role)) for role in guild.roles if risky_permissions(role)]
 
 
-async def scan_and_report(guild: discord.Guild, *, auto_fix: bool,
-                          approved_role_ids: Iterable[int] = ()) -> tuple[list[str], list[tuple[discord.Role, tuple[str, ...]]]]:
-    bot_member = guild.me
+async def scan_and_report(
+    guild: discord.Guild,
+    *,
+    auto_fix: bool,
+    approved_role_ids: Iterable[int] = (),
+    batch_size: int = 2,
+    batch_delay: float = 1.0,
+    progress_callback=None,
+) -> tuple[list[str], list[tuple[discord.Role, tuple[str, ...]]]]:
+    """Scan roles and, when enabled, edit eligible roles in small safe batches."""
     approved = set(approved_role_ids)
     lines: list[str] = []
     findings = scan_roles(guild)
-    for role, permissions in findings:
-        reason = role_protection_reason(guild, role, bot_member)
+    safe_batch_size = max(1, min(int(batch_size), 2))
+    for index, (role, permissions) in enumerate(findings, start=1):
+        # Recheck protection immediately before every edit.
+        reason = role_protection_reason(guild, role, guild.me)
         if reason:
             lines.append(f"🔒 **{discord.utils.escape_markdown(role.name)}** — {', '.join(permissions)} · Skipped: {reason}")
-            continue
-        if auto_fix or role.id in approved:
+        elif auto_fix or role.id in approved:
             try:
-                await clear_dangerous_permissions(role)
-                lines.append(f"✅ **{discord.utils.escape_markdown(role.name)}** — removed: {', '.join(permissions)}")
+                removed = await clear_dangerous_permissions(role)
+                lines.append(f"✅ **{discord.utils.escape_markdown(role.name)}** — removed: {', '.join(removed) or 'none; already clear'}")
             except (discord.Forbidden, discord.HTTPException) as exc:
                 log.warning("Could not fix role %s in guild %s: %s", role.id, guild.id, exc)
-                lines.append(f"⚠️ **{discord.utils.escape_markdown(role.name)}** — could not edit (check role hierarchy and permissions)")
+                lines.append(f"⚠️ **{discord.utils.escape_markdown(role.name)}** — could not edit (check LOVE's Manage Roles permission and role hierarchy)")
         else:
             lines.append(f"⚠️ **{discord.utils.escape_markdown(role.name)}** — {', '.join(permissions)} · Approval required")
+
+        if auto_fix and index % safe_batch_size == 0:
+            if progress_callback is not None:
+                await progress_callback(list(lines), index, len(findings))
+            if index < len(findings) and batch_delay > 0:
+                await asyncio.sleep(batch_delay)
+
+    if auto_fix and findings and len(findings) % safe_batch_size:
+        if progress_callback is not None:
+            await progress_callback(list(lines), len(findings), len(findings))
     return lines, findings
 
 
@@ -267,15 +285,29 @@ class LoveFixPanel(discord.ui.View):
     @discord.ui.button(label="Fix Now", style=discord.ButtonStyle.danger, emoji="🛡️", row=1)
     async def fix_now_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         await interaction.response.defer(ephemeral=True, thinking=True)
-        settings = await get_settings(self.guild_id)
-        lines, findings = await scan_and_report(interaction.guild, auto_fix=settings["auto_fix"])
+        async def update_progress(progress_lines: list[str], processed: int, total: int) -> None:
+            progress = list(progress_lines)
+            progress.append(f"⏳ Processed {processed}/{total} flagged roles. Checking the next small batch…")
+            await interaction.edit_original_response(
+                embed=report_embed(interaction.guild, progress, title="୨୧ LOVE • Fixing Permissions")
+            )
+
+        # A deliberate Fix Now click authorizes a one-time safe cleanup even when
+        # scheduled Auto Fix is OFF. The toggle only controls scheduled automatic fixes.
+        lines, findings = await scan_and_report(
+            interaction.guild,
+            auto_fix=True,
+            batch_size=2,
+            batch_delay=1.0,
+            progress_callback=update_progress,
+        )
         await save_settings(self.guild_id, last_scan_at=discord.utils.utcnow().isoformat())
         await send_fix_report(
             interaction,
             interaction.guild,
             lines,
             findings,
-            auto_fix=settings["auto_fix"],
+            auto_fix=True,
         )
 
 

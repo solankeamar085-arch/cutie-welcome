@@ -238,8 +238,17 @@ class LoveFixPanel(discord.ui.View):
         settings = await get_settings(self.guild_id)
         lines, findings = await scan_and_report(interaction.guild, auto_fix=settings["auto_fix"])
         await save_settings(self.guild_id, last_scan_at=discord.utils.utcnow().isoformat())
-        view = None if settings["auto_fix"] else RoleApprovalView(interaction.guild, findings)
-        await interaction.followup.send(embed=report_embed(interaction.guild, lines), view=view, ephemeral=True)
+        report = report_embed(interaction.guild, lines)
+        if settings["auto_fix"]:
+            # Auto-fix has already been applied; do not pass view=None to discord.py.
+            await interaction.followup.send(embed=report, ephemeral=True)
+        else:
+            approval_view = RoleApprovalView(interaction.guild, findings)
+            await interaction.followup.send(
+                embed=report,
+                view=approval_view,
+                ephemeral=True,
+            )
         await send_log_report(interaction.guild, lines)
 
 

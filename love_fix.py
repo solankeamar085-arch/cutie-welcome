@@ -2,7 +2,7 @@
 
 The module never edits @everyone, managed roles, the guild owner, or roles at/above
 LOVE's highest role. Auto-fix is limited to eligible roles and only clears the
-eight explicitly monitored permission flags.
+seven Discord permission flags (Manage Permissions is covered by Manage Roles).
 """
 from __future__ import annotations
 

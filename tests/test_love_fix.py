@@ -10,6 +10,19 @@ import discord
 import love_fix
 
 
+class ComparableRole:
+    def __init__(self, *, default=False, managed=False, members=None):
+        self.managed = managed
+        self.members = members or []
+        self._default = default
+
+    def is_default(self):
+        return self._default
+
+    def __ge__(self, other):
+        return False
+
+
 class LoveFixPermissionTests(unittest.TestCase):
     def test_risky_permissions_detects_monitored_flags(self):
         role = SimpleNamespace(
@@ -42,42 +55,34 @@ class LoveFixPermissionTests(unittest.TestCase):
 
     def test_protected_role_checks(self):
         guild = SimpleNamespace(owner_id=10, get_member=lambda _member_id: None)
-        bot_member = SimpleNamespace(id=99, roles=[], top_role=SimpleNamespace())
+        bot_member = SimpleNamespace(id=99, roles=[], top_role=ComparableRole())
 
-        everyone = SimpleNamespace(is_default=lambda: True, managed=False, members=[])
+        everyone = ComparableRole(default=True)
         self.assertEqual(
             love_fix.role_protection_reason(guild, everyone, bot_member),
             "@everyone is protected",
         )
 
-        managed = SimpleNamespace(is_default=lambda: False, managed=True, members=[])
+        managed = ComparableRole(managed=True)
         self.assertEqual(
             love_fix.role_protection_reason(guild, managed, bot_member),
             "managed/integration role",
         )
 
-        owner_role = SimpleNamespace(
-            is_default=lambda: False, managed=False,
-            members=[SimpleNamespace(id=10)],
-        )
+        owner_role = ComparableRole(members=[SimpleNamespace(id=10)])
         self.assertIn("server owner", love_fix.role_protection_reason(guild, owner_role, bot_member))
 
-        bot_role = SimpleNamespace(
-            is_default=lambda: False, managed=False, members=[bot_member],
-        )
+        bot_role = ComparableRole(members=[bot_member])
+        bot_member.roles.append(bot_role)
         self.assertIn("LOVE", love_fix.role_protection_reason(guild, bot_role, bot_member))
 
     def test_higher_role_is_protected(self):
-        class HighRole:
-            managed = False
-            members = []
-            def is_default(self):
-                return False
+        class HighRole(ComparableRole):
             def __ge__(self, other):
                 return True
 
         guild = SimpleNamespace(owner_id=10, get_member=lambda _member_id: None)
-        bot_member = SimpleNamespace(roles=[], top_role=SimpleNamespace())
+        bot_member = SimpleNamespace(roles=[], top_role=ComparableRole())
         self.assertIn(
             "highest role",
             love_fix.role_protection_reason(guild, HighRole(), bot_member),

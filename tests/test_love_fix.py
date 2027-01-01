@@ -38,8 +38,8 @@ class LoveFixPermissionTests(unittest.TestCase):
         self.assertEqual(love_fix.risky_permissions(role), ())
 
     def test_protected_role_checks(self):
-        guild = SimpleNamespace(owner_id=10)
-        bot_member = SimpleNamespace(id=99, top_role=SimpleNamespace())
+        guild = SimpleNamespace(owner_id=10, get_member=lambda _member_id: None)
+        bot_member = SimpleNamespace(id=99, roles=[], top_role=SimpleNamespace())
 
         everyone = SimpleNamespace(is_default=lambda: True, managed=False, members=[])
         self.assertEqual(
@@ -73,8 +73,8 @@ class LoveFixPermissionTests(unittest.TestCase):
             def __ge__(self, other):
                 return True
 
-        guild = SimpleNamespace(owner_id=10)
-        bot_member = SimpleNamespace(top_role=SimpleNamespace())
+        guild = SimpleNamespace(owner_id=10, get_member=lambda _member_id: None)
+        bot_member = SimpleNamespace(roles=[], top_role=SimpleNamespace())
         self.assertIn(
             "highest role",
             love_fix.role_protection_reason(guild, HighRole(), bot_member),

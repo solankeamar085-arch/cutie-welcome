@@ -220,12 +220,26 @@ async def send_fix_report(interaction: discord.Interaction, guild: discord.Guild
     if auto_fix:
         await interaction.followup.send(embed=report, ephemeral=True)
     else:
-        approval_view = RoleApprovalView(guild, findings)
-        await interaction.followup.send(
-            embed=report,
-            view=approval_view,
-            ephemeral=True,
-        )
+        eligible = [
+            role for role, _permissions in findings
+            if role_protection_reason(guild, role, guild.me) is None
+        ]
+        if eligible:
+            approval_view = RoleApprovalView(guild, findings)
+            await interaction.followup.send(
+                embed=report,
+                view=approval_view,
+                ephemeral=True,
+            )
+        else:
+            if findings:
+                lines = list(lines) + [
+                    "ℹ️ **No approval buttons available:** every flagged role is protected "
+                    "(managed/integration, owner-assigned, LOVE-assigned, or above LOVE's role). "
+                    "Discord does not allow LOVE to edit managed integration roles."
+                ]
+                report = report_embed(guild, lines)
+            await interaction.followup.send(embed=report, ephemeral=True)
     await send_log_report(guild, lines)
 
 

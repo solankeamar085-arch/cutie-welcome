@@ -1,4 +1,7 @@
 import unittest
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -82,6 +85,22 @@ class LoveFixPermissionTests(unittest.TestCase):
 
 
 class LoveFixPermissionEditTests(unittest.IsolatedAsyncioTestCase):
+    async def test_settings_persist_per_guild(self):
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "love-fix.sqlite3"
+            with patch.object(love_fix, "DB_PATH", database):
+                await love_fix.init_db()
+                await love_fix.save_settings(123, auto_fix=True, log_channel_id=456, set_channel=True)
+                await love_fix.save_settings(789, auto_fix=False)
+                self.assertEqual(
+                    await love_fix.get_settings(123),
+                    {"auto_fix": True, "log_channel_id": 456, "last_scan_at": None},
+                )
+                self.assertEqual(
+                    await love_fix.get_settings(789),
+                    {"auto_fix": False, "log_channel_id": None, "last_scan_at": None},
+                )
+
     async def test_clear_permissions_preserves_unrelated_flags(self):
         permissions = discord.Permissions(
             administrator=True,

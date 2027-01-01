@@ -145,6 +145,31 @@ class LoveFixResponseTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertNotIn("view", interaction.followup.send.await_args.kwargs)
 
+    async def test_manual_mode_explains_when_all_roles_are_protected(self):
+        interaction = SimpleNamespace(
+            followup=SimpleNamespace(send=AsyncMock())
+        )
+        guild = SimpleNamespace(me=object())
+        report = object()
+        protected_role = object()
+        with patch.object(love_fix, "report_embed", return_value=report) as make_report, \
+             patch.object(love_fix, "role_protection_reason", return_value="managed/integration role"), \
+             patch.object(love_fix, "send_log_report", new=AsyncMock()):
+            await love_fix.send_fix_report(
+                interaction,
+                guild,
+                ["🔒 **Example** — Administrator · Skipped: managed/integration role"],
+                [(protected_role, ("Administrator",))],
+                auto_fix=False,
+            )
+
+        self.assertEqual(make_report.call_count, 2)
+        updated_lines = make_report.call_args.args[1]
+        self.assertTrue(any("No approval buttons available" in line for line in updated_lines))
+        interaction.followup.send.assert_awaited_once_with(
+            embed=report, ephemeral=True
+        )
+
     async def test_manual_mode_keeps_approval_view(self):
         interaction = SimpleNamespace(
             followup=SimpleNamespace(send=AsyncMock())

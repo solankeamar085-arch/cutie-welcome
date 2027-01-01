@@ -39,7 +39,7 @@ class LoveFixPermissionTests(unittest.TestCase):
 
     def test_protected_role_checks(self):
         guild = SimpleNamespace(owner_id=10)
-        bot_member = SimpleNamespace(top_role=SimpleNamespace())
+        bot_member = SimpleNamespace(id=99, top_role=SimpleNamespace())
 
         everyone = SimpleNamespace(is_default=lambda: True, managed=False, members=[])
         self.assertEqual(
